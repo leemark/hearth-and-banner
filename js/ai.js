@@ -4,7 +4,7 @@
    in CACHE is recomputed on demand, so saved games carry on without it. */
 (function (root) {
   const D = (typeof module !== 'undefined' && typeof require !== 'undefined') ? require('./data.js') : root.DATA;
-  const { UNITS, BUILDINGS, TECHS, NODES, LEVELS, POP_MAX } = D;
+  const { UNITS, BUILDINGS, TECHS, NODES, LEVELS, POP_MAX } = D, { sin, cos, atan2 } = D.EXACT;
   const R4 = ['f', 'w', 'g', 's'];
   const SEC = 20;
 
@@ -270,7 +270,7 @@
     for (let r = r0; r <= r1; r++) {
       const n = Math.max(8, Math.round(r * 4)), a0 = rnd(A) * 6.283;
       for (let i = 0; i < n; i++) {
-        const a = a0 + i / n * 6.283, x = Math.round(X + Math.cos(a) * r - sz / 2), y = Math.round(Y + Math.sin(a) * r - sz / 2);
+        const a = a0 + i / n * 6.283, x = Math.round(X + cos(a) * r - sz / 2), y = Math.round(Y + sin(a) * r - sz / 2);
         if (x < 2 || y < 2 || x + sz > W - 2 || y + sz > W - 2) continue;
         let v = r + rnd(A) * 1.5; if (bias) v += hyp(x + sz / 2, y + sz / 2, bias.x, bias.y) * bias.k;
         if (v >= bs || !lane(S, x, y, sz)) continue;
@@ -557,10 +557,10 @@
   const fighting = u => u.ord && (u.ord.t === 'attack' || u.ord.t === 'amove') || u.st === 'attack';
   function rallyAt(S) {
     const { sim, p, A } = S; if (A.rp && sim.tick < A.rpT) return A.rp;
-    const e = foePos(S) || { x: sim.W / 2, y: sim.W / 2 }, H = S.home, a0 = Math.atan2(e.y - H.y, e.x - H.x), g = reach(S);
+    const e = foePos(S) || { x: sim.W / 2, y: sim.W / 2 }, H = S.home, a0 = atan2(e.y - H.y, e.x - H.x), g = reach(S);
     A.rp = { x: H.x, y: H.y + 4 };
     out: for (const r of [11, 9, 13, 7]) for (const da of [0, .4, -.4, .8, -.8, 1.3, -1.3]) {
-      const x = Math.floor(H.x + Math.cos(a0 + da) * r), y = Math.floor(H.y + Math.sin(a0 + da) * r);
+      const x = Math.floor(H.x + cos(a0 + da) * r), y = Math.floor(H.y + sin(a0 + da) * r);
       if (x < 1 || y < 1 || x >= sim.W - 1 || y >= sim.W - 1 || !g[y * sim.W + x] || !sim.free(x, y, p)) continue; A.rp = { x: x + .5, y: y + .5 }; break out;
     }
     A.rpT = sim.tick + 1200; A.ral = {}; return A.rp;
@@ -600,8 +600,8 @@
       }
       if (!c || A.flee[v.id] > sim.tick) continue;
       const tc = S.tcs[0]; let gx, gy;
-      if (tc && hyp(v.x, v.y, cx(tc), cy(tc)) > 5) { const a = Math.atan2(cy(tc) - c.y, cx(tc) - c.x); gx = cx(tc) + Math.cos(a) * 3.6; gy = cy(tc) + Math.sin(a) * 3.6; }
-      else { const a = Math.atan2(v.y - c.y, v.x - c.x); gx = v.x + Math.cos(a) * 6; gy = v.y + Math.sin(a) * 6; }
+      if (tc && hyp(v.x, v.y, cx(tc), cy(tc)) > 5) { const a = atan2(cy(tc) - c.y, cx(tc) - c.x); gx = cx(tc) + cos(a) * 3.6; gy = cy(tc) + sin(a) * 3.6; }
+      else { const a = atan2(v.y - c.y, v.x - c.x); gx = v.x + cos(a) * 6; gy = v.y + sin(a) * 6; }
       if (tc && hyp(v.x, v.y, cx(tc), cy(tc)) < 5 && us + 2 > foe) continue; // safe enough by the centre, keep working
       if (sim.cmd(p, { c: 'move', ids: [v.id], x: clamp(gx, 1, sim.W - 2), y: clamp(gy, 1, sim.W - 2) }) === true) { A.flee[v.id] = sim.tick + 130; S.busy.add(v.id); }
     }
@@ -723,6 +723,6 @@
     if (S.vils.length) { if (!S.want) S.want = wants(S); employ(S); }
   }
 
-  const AI = { think, STYLE };
+  const AI = { forget: sim => CACHE.delete(sim), think, STYLE };
   if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof window !== 'undefined' ? window : globalThis);

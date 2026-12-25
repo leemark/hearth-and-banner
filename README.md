@@ -1,6 +1,6 @@
 # Hearth & Banner
 
-A single-player medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through four ages, either in peace with your neighbours or at war with them.
+A medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through four ages, either in peace with your neighbours or at war with them.
 
 **Play it online:** https://leemark.github.io/hearth-and-banner/
 
@@ -29,6 +29,12 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Five ways to win:** finish the discoveries, build three of the five wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
+
+## Playing with a friend
+Choose **Play with a friend** on the title screen, make an invite link and send it. You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
+
+- The world lives in the browser of the person who made the link, and only runs while they have the game open. It is saved there, apart from the ordinary save, and the same link works again next time.
+- The two browsers connect directly with [PeerJS](https://peerjs.com), loaded only when you invite or join. Its free public service introduces them, so nobody needs an account. The two players can see each other's internet address, and the service sees both. Some office or mobile networks block such connections.
 
 ## Your Captain and the wilds
 Every player starts with a Captain, who gains levels from nearby fights and discoveries. War cry (level 1) makes nearby soldiers hit harder and run faster, Earthbreaker (level 2) hurts and stuns enemies around the Captain, and Hearthlight (level 3) heals nearby friends. A fallen Captain returns to your town centre after 60 seconds at the same level.

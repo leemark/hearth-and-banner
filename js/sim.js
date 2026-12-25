@@ -4,7 +4,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, NODES, PEOPLES, LEVELS, SPELLS, HERO_XP } = D;
+  const { UNITS, BUILDINGS, TECHS, NODES, PEOPLES, LEVELS, SPELLS, HERO_XP } = D, { hyp, sin, cos, atan2 } = D.EXACT;
   const DT = .05, REACH = .8;
   const getMapgen = () => root.MAPGEN || (inNode ? require('./mapgen.js') : null);
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
@@ -23,6 +23,7 @@
       if (!o) return;
       this.map = o.map || 'green'; this.size = o.size || 'medium'; this.seed = (o.seed || 1) >>> 0;
       this.W = D.SIZES[this.size].w; this.tick = 0; this.nid = 1; this.rng = this.seed || 1;
+      this.me = 0; // whose eyes the screen looks through; never saved, and never read by the rules
       this.over = null; this.revealed = !!o.revealed; this.mission = null; this.peace = null; // set by campaign.js: { id, k, got, v }
       this.ents = new Map(); this.units = []; this.blds = []; this.nodes = []; this.sites = []; this.proj = []; this.ev = [];
       if (o.mode === 'stand') { // one town against waves of raiders, who are a player without a town
@@ -31,9 +32,10 @@
       }
       const g = getMapgen().generate({ map: this.map, W: this.W, seed: this.seed, players: o.players.length });
       this.terr = g.terr; this.starts = g.starts;
+      this.fogs = []; o.players.forEach((q, i) => { if (!i || q.human) this.fogs[i] = new Uint8Array(this.W * this.W); });
       this.grids();
       this.players = o.players.map((q, i) => ({
-        i, p: i, people: q.people || 'thornwick', level: q.level || null, raid: !!q.raid, name: q.name || (i ? 'Rival ' + i : 'You'), color: D.COLORS[i],
+        i, p: i, human: q.human && i ? true : undefined, people: q.people || 'thornwick', level: q.level || null, raid: !!q.raid, name: q.name || (i ? 'Rival ' + i : 'You'), color: D.COLORS[i],
         res: o.rich ? { f: 800, w: 800, g: 500, s: 500 } : { f: 200, w: 200, g: 100, s: 150 },
         age: 1, techs: {}, pop: 0, cap: 10, out: false, ai: {}, price: { f: 100, w: 100, s: 130 }, alert: null, alertT: -999,
         perks: q.perks || [], heroLv: q.lv || 0, heroXp: q.xp || 0, lvCap: q.lvCap || 5,
@@ -43,7 +45,7 @@
       this.starts.slice(0, o.players.length).forEach((s, p) => {
         if (this.players[p].raid) return;
         if (o.players[p].bare) { this.addHero(p, s.x + 2, s.y + 2); return; } // a mission without a town
-        const tc = this.addBld('tc', p, s.x, s.y, true); if (p === 0) tc.seen = true;
+        this.addBld('tc', p, s.x, s.y, true);
         const spots = [[-1, 1], [-1, 2.6], [1, 5], [2.6, 5]];
         for (const [dx, dy] of spots) this.addUnit('villager', p, s.x + dx + .5, s.y + dy + .5);
         this.addUnit('scout', p, s.x + 5.2, s.y + 5.2); this.addHero(p, s.x + 4.2, s.y + 5.4);
@@ -55,13 +57,15 @@
     grids() {
       const N = this.W * this.W;
       this.block = new Uint8Array(N); this.nodeAt = new Int32Array(N); this.bldAt = new Int32Array(N); this.gateP = new Uint8Array(N);
-      if (!this.fog) this.fog = new Uint8Array(N);
       for (let i = 0; i < N; i++) if (this.terr[i] === 4) this.block[i] = 1;
       this.pg = new Float32Array(N); this.ps = new Uint32Array(N); this.pc = new Uint32Array(N); this.pf = new Int32Array(N); this.pstamp = 0;
       this.hi = new Int32Array(N * 4 + 8); this.hk = new Float32Array(N * 4 + 8);
       this.BW = Math.ceil(this.W / 2); this.bh = new Int32Array(this.BW * this.BW).fill(-1); this.bn = new Int32Array(1024);
       this.uc = {}; this.pathWork = 0; this.pw = [0, 0, 0, 0, 0, 0]; this.pwMax = 4000;
     }
+    get fog() { return this.fogs[this.me] || this.fogs[0]; }
+    saw(e) { return !!(e.seen & 1 << this.me); } // seen holds one bit for each person
+    seers() { return this.players.filter(P => P.p === 0 || P.human); } // the people, as against computer players
     rand() { let t = this.rng = (this.rng + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
     emit(e, o) { if (this.ev.length > 600) this.ev.length = 0; o.e = e; this.ev.push(o); }
 
@@ -78,7 +82,7 @@
     }
     heroOf(p) { const h = this.ents.get(this.players[p].heroId); return h && !h.dead ? h : null; }
     learnXp(p, n, x, y) { // deeds near the Captain teach
-      const P = this.players[p]; if (!P || !P.heroId) return; const h = this.heroOf(p); if (!h || (x != null && Math.hypot(h.x - x, h.y - y) > 10)) return;
+      const P = this.players[p]; if (!P || !P.heroId) return; const h = this.heroOf(p); if (!h || (x != null && hyp(h.x - x, h.y - y) > 10)) return;
       const cap = P.level === 'easy' ? Math.min(P.lvCap || 5, Math.max(1, ...this.players.map(q => (q.level || q.wild || q.raid ? 0 : q.heroLv || 0)))) : P.lvCap || 5; h.xp += n; // on Easy a rival Captain never outgrows yours
       if (h.lv >= cap && cap < 5) h.xp = Math.min(h.xp, HERO_XP[cap + 1] - 1); P.heroXp = h.xp;
       while (h.lv < cap && h.xp >= HERO_XP[h.lv + 1]) { const was = this.us(p, 'hero').hp; h.lv++; P.heroLv = h.lv; this.uc = {}; h.hp += this.us(p, 'hero').hp - was; this.emit('level', { x: h.x, y: h.y, p, lv: h.lv, id: h.id }); }
@@ -86,7 +90,7 @@
     cast(p, h, a) {
       const S = SPELLS[a]; if (!h || h.dead || h.t !== 'hero' || !S) return 'Your Captain is not on the field';
       if (h.lv < S.lv) return 'Needs level ' + S.lv; if (h.cds[a] > this.tick) return 'Not ready yet'; if (h.stun > this.tick) return 'The Captain is stunned';
-      const perk = k => (this.players[p].perks || []).includes(k); h.cds[a] = this.tick + S.cd * 20; const near = []; this.around(h.x, h.y, S.r, u => { if (Math.hypot(u.x - h.x, u.y - h.y) <= S.r) near.push(u); });
+      const perk = k => (this.players[p].perks || []).includes(k); h.cds[a] = this.tick + S.cd * 20; const near = []; this.around(h.x, h.y, S.r, u => { if (hyp(u.x - h.x, u.y - h.y) <= S.r) near.push(u); });
       for (const u of near) {
         if (a === 'cry' && u.p === p && u.t !== 'villager') u.buff = this.tick + (perk('horn') ? 400 : 240);
         if (a === 'light' && u.p === p && !UNITS[u.t].cls.includes('siege')) u.hp = Math.min(this.us(p, u.t).hp, u.hp + (35 + 10 * h.lv) * (perk('lantern') ? 1.6 : 1));
@@ -95,7 +99,7 @@
       this.emit('cast', { a, x: h.x, y: h.y, p, id: h.id, r: S.r }); return true;
     }
     heroFight(p, h, mx) { // abilities for Captains nobody is steering
-      let foes = 0, close = 0; this.around(h.x, h.y, 5, u => { if (!this.foe(p, u.p)) return; const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < 5) foes++; if (d < 2.6) close++; });
+      let foes = 0, close = 0; this.around(h.x, h.y, 5, u => { if (!this.foe(p, u.p)) return; const d = hyp(u.x - h.x, u.y - h.y); if (d < 5) foes++; if (d < 2.6) close++; });
       if (foes >= 3) this.cast(p, h, 'cry'); if (close >= 2) this.cast(p, h, 'strike'); if (foes && h.hp < mx * .55) this.cast(p, h, 'light'); return foes;
     }
     heroTick() { // every second: regrowth, returning, and the computer players' Captains
@@ -105,13 +109,13 @@
         if (P.heroAt) { if (this.tick < P.heroAt) continue; const tc = this.blds.find(b => b.p === P.p && b.t === 'tc' && b.done && !b.dead); if (!tc) continue; const f = this.nearFree(tc.x + 2, tc.y + tc.sz + .7, P.p, 20); if (!f) continue; const n = this.addHero(P.p, f[0], f[1]); this.emit('heroback', { x: n.x, y: n.y, p: P.p, id: n.id }); continue; }
         if (!h) continue; const mx = this.us(P.p, 'hero').hp; if (h.hp < mx && (!h.ord || h.ord.t !== 'attack')) h.hp = Math.min(mx, h.hp + 2);
         if (!P.level) continue;
-        const foes = this.heroFight(P.p, h, mx), town = (x, y, r) => this.starts.some((s, i) => i !== P.p && this.players[i] && !this.players[i].out && Math.hypot(x - s.x, y - s.y) < r);
+        const foes = this.heroFight(P.p, h, mx), town = (x, y, r) => this.starts.some((s, i) => i !== P.p && this.players[i] && !this.players[i].out && hyp(x - s.x, y - s.y) < r);
         const alone = !(P.ai && P.ai.wave && P.ai.wave.ids.includes(h.id)) && (this.tick < 13000 || P.rove);
         if (alone && town(h.x, h.y, 17) && !(h.ord && h.ord.t === 'move')) { const H = this.starts[P.p], f = this.nearFree(H.x + 2, H.y + 5, P.p, 20); if (f) { this.give(h, { t: 'move', x: f[0], y: f[1] }); continue; } } // an explorer does not pick fights in somebody's town
-        const home = this.starts[P.p]; if (h.hp < mx * .3 && home && Math.hypot(h.x - home.x, h.y - home.y) > 12 && (!h.ord || h.ord.t !== 'move')) { const f = this.nearFree(home.x + 2, home.y + 5, P.p, 20); if (f) this.give(h, { t: 'move', x: f[0], y: f[1] }); }
+        const home = this.starts[P.p]; if (h.hp < mx * .3 && home && hyp(h.x - home.x, h.y - home.y) > 12 && (!h.ord || h.ord.t !== 'move')) { const f = this.nearFree(home.x + 2, home.y + 5, P.p, 20); if (f) this.give(h, { t: 'move', x: f[0], y: f[1] }); }
         else if (!h.ord && (this.tick < 13000 || P.rove) && h.hp > mx * .8) { // early on it goes looking for treasure
-          if (this.sites.some(t => !t.done && t.owner !== P.p && (t.t === 'ruin' || t.t === 'shrine') && Math.hypot(t.x - h.x, t.y - h.y) < 1.5)) continue; // busy exploring
-          let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.owner === P.p || (t.t === 'camp' && h.lv < 2) || (!P.rove && town(t.x, t.y, 20))) continue; const d = Math.hypot(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
+          if (this.sites.some(t => !t.done && t.owner !== P.p && (t.t === 'ruin' || t.t === 'shrine') && hyp(t.x - h.x, t.y - h.y) < 1.5)) continue; // busy exploring
+          let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.owner === P.p || (t.t === 'camp' && h.lv < 2) || (!P.rove && town(t.x, t.y, 20))) continue; const d = hyp(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
         }
       }
       for (const u of this.units) if (this.players[u.p].wild && !u.ord) { const m = UNITS[u.t].hp; if (u.hp < m) u.hp = Math.min(m, u.hp + 2); }
@@ -124,12 +128,12 @@
     putSite(t, guards, cx, cy, r0, r1, H, w = this.players.findIndex(P => P.wild)) { // one place to find, between r0 and r1 from a point, away from the homes H
         const W = this.W;
         for (let k = 0; k < 90; k++) {
-          const a = this.rand() * 6.283, d = r0 + this.rand() * (r1 - r0), x = Math.floor(cx + Math.cos(a) * d) + .5, y = Math.floor(cy + Math.sin(a) * d) + .5;
-          if (x < 4 || y < 4 || x > W - 4 || y > W - 4 || H.some(h => Math.hypot(h[0] - x, h[1] - y) < (t === 'chest' && !guards.length ? 12 : 17)) || this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 8)) continue;
+          const a = this.rand() * 6.283, d = r0 + this.rand() * (r1 - r0), x = Math.floor(cx + cos(a) * d) + .5, y = Math.floor(cy + sin(a) * d) + .5;
+          if (x < 4 || y < 4 || x > W - 4 || y > W - 4 || H.some(h => hyp(h[0] - x, h[1] - y) < (t === 'chest' && !guards.length ? 12 : 17)) || this.sites.some(s => hyp(s.x - x, s.y - y) < 8)) continue;
           let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1; i++) if (!this.free(x + i, y + j, -1)) { ok = false; break; }
           if (!ok || this.findPath(x, y, H[0][0] - 2, H[0][1] - 2, H[0][0] + 2, H[0][1] + 2, REACH, -1).part) continue;
-          const s = { id: this.nid++, k: 's', t, x, y, done: false, owner: -1, cap: null, seen: false, by: -1, guard: [] }; this.sites.push(s); this.ents.set(s.id, s);
-          for (const g of guards) { const q = this.rand() * 6.283, f = this.nearFree(x + Math.cos(q) * 1.6, y + Math.sin(q) * 1.6, w); if (f) s.guard.push(this.addUnit(g, g !== 'wolf' && this.mission && this.mission.guards ? this.mission.guards : w, f[0], f[1]).id); }
+          const s = { id: this.nid++, k: 's', t, x, y, done: false, owner: -1, cap: null, seen: 0, by: -1, guard: [] }; this.sites.push(s); this.ents.set(s.id, s);
+          for (const g of guards) { const q = this.rand() * 6.283, f = this.nearFree(x + cos(q) * 1.6, y + sin(q) * 1.6, w); if (f) s.guard.push(this.addUnit(g, g !== 'wolf' && this.mission && this.mission.guards ? this.mission.guards : w, f[0], f[1]).id); }
           return s;
         }
         return null;
@@ -148,7 +152,7 @@
       const w = this.players.findIndex(P => P.wild);
       for (const s of this.sites) {
         if (s.done) continue; const R = s.t === 'shrine' ? 2.6 : 1.7, who = new Set(); let hero = null;
-        this.around(s.x, s.y, R, u => { if (Math.hypot(u.x - s.x, u.y - s.y) > R || u.t === 'villager') return; who.add(u.p); if (u.t === 'hero') hero = u; });
+        this.around(s.x, s.y, R, u => { if (hyp(u.x - s.x, u.y - s.y) > R || u.t === 'villager') return; who.add(u.p); if (u.t === 'hero') hero = u; });
         let band = false; for (const q of who) if (this.players[q].raid) { who.delete(q); band = true; } // raiders take nothing, but they stand in the way
         const guarded = band || who.has(w) || s.guard.some(g => this.ents.has(g)); who.delete(w); const p = who.size === 1 ? [...who][0] : -1;
         if (s.t === 'chest') { if (p >= 0) this.loot(s, p); continue; }
@@ -168,7 +172,7 @@
         if (k === 0) { const t = free[this.rand() * free.length | 0]; this.learn(p, t, { x: s.x - 1, y: s.y - 1, sz: 2 }); text = `The Captain found ancient writings: ${TECHS[t].n} is yours`; }
         else if (k === 1) { const t = P.age > 2 ? 'knight' : P.age > 1 ? 'archer' : 'footman'; for (let i = 0; i < 3; i++) { const f = this.nearFree(s.x + i - 1, s.y + 1.5, p); if (f) { const u = this.addUnit(t, p, f[0], f[1]); P.stats.trained++; this.emit('trained', { t, x: u.x, y: u.y, p, id: u.id }); } } text = `Three ${UNITS[t].n.toLowerCase().replace('footman', 'footmen').replace(/(archer|knight)$/, '$1s')} sheltering in the ruin join you`; }
         else if (k === 2) { add('g', 130); add('s', 100); text = 'The Captain found 130 gold and 100 stone'; }
-        else { if (p === 0) for (let i = 0; i < this.fog.length; i++) if (!this.fog[i] && Math.hypot(i % this.W - s.x, (i / this.W | 0) - s.y) < 24) this.fog[i] = 1; for (const c of this.sites) if (p === 0 && Math.hypot(c.x - s.x, c.y - s.y) < 24) c.seen = true; add('g', 60); text = 'An old map shows the lands around, and 60 gold lay beside it'; }
+        else { const F = this.fogs[p]; if (F) { for (let i = 0; i < F.length; i++) if (!F[i] && hyp(i % this.W - s.x, (i / this.W | 0) - s.y) < 24) F[i] = 1; for (const c of this.sites) if (hyp(c.x - s.x, c.y - s.y) < 24) c.seen |= 1 << p; } add('g', 60); text = 'An old map shows the lands around, and 60 gold lay beside it'; }
       }
       if (this.peace) getPeace().fame(this, p, 8);
       this.emit('loot', { t: s.t, x: s.x, y: s.y, p, text });
@@ -176,7 +180,7 @@
 
     addBld(t, p, x, y, done) {
       const B = BUILDINGS[t], s = this.bs(p, t);
-      const b = { id: this.nid++, k: 'b', t, p, x, y, sz: B.sz, hp: done ? s.hp : Math.max(1, s.hp * .05), done: !!done, prog: done ? 1 : 0, queue: [], rally: null, seen: p === 0, cd: 0, hurt: -999, nb: 0, nbl: 0 };
+      const b = { id: this.nid++, k: 'b', t, p, x, y, sz: B.sz, hp: done ? s.hp : Math.max(1, s.hp * .05), done: !!done, prog: done ? 1 : 0, queue: [], rally: null, seen: this.fogs[p] ? 1 << p : 0, cd: 0, hurt: -999, nb: 0, nbl: 0 };
       if (B.gar) b.gar = [];
       if (t === 'farm') { b.food = this.farmFood(p); b.worker = 0; }
       this.ents.set(b.id, b); this.blds.push(b); this.stampB(b, true); return b;
@@ -290,18 +294,18 @@
       for (let r = 1; r <= R; r++) {
         for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
           if (Math.max(Math.abs(i), Math.abs(j)) !== r || cx + i < 0 || cy + j < 0 || !this.free(cx + i, cy + j, p)) continue;
-          const d = Math.hypot(cx + i + .5 - x, cy + j + .5 - y); if (d < bd) { bd = d; best = [cx + i + .5, cy + j + .5]; }
+          const d = hyp(cx + i + .5 - x, cy + j + .5 - y); if (d < bd) { bd = d; best = [cx + i + .5, cy + j + .5]; }
         }
         if (best) return best;
       }
       return null;
     }
     canPlace(p, t, x, y) {
-      const sz = BUILDINGS[t].sz, W = this.W; x |= 0; y |= 0;
+      const sz = BUILDINGS[t].sz, W = this.W, F = this.fogs[p] || this.fogs[0]; x |= 0; y |= 0;
       if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return false;
       for (let j = y; j < y + sz; j++) for (let i = x; i < x + sz; i++) {
         const k = j * W + i;
-        if (!this.players[p].level && !this.revealed && !this.fog[k]) return false;
+        if (!this.players[p].level && !this.revealed && !F[k]) return false;
         if (this.terr[k] === 4 || this.nodeAt[k]) return false;
         for (const c of this.sites) if (Math.abs(c.x - i - .5) < 1.6 && Math.abs(c.y - j - .5) < 1.6) return false;
         if (this.bldAt[k]) { const b = this.ents.get(this.bldAt[k]); if (!(t === 'gate' && b && b.p === p && BUILDINGS[b.t].wall)) return false; }
@@ -318,13 +322,13 @@
     }
     nearestNode(kind, x, y, R = 20, skip, p) {
       let best = null, bd = R;
-      const isType = !!NODES[kind];
+      const isType = !!NODES[kind], F = this.fogs[p];
       for (const n of this.nodes) {
         if (n.dead || n.id === skip || (isType ? n.t !== kind : NODES[n.t].r !== kind)) continue;
         const nx = NODES[n.t].animal ? n.x : n.x + .5, ny = NODES[n.t].animal ? n.y : n.y + .5;
         const dx = nx - x, dy = ny - y; if (Math.abs(dx) >= bd || Math.abs(dy) >= bd) continue;
-        const d = Math.hypot(dx, dy); if (d >= bd) continue;
-        if (p === 0 && !this.revealed && !this.fog[(ny | 0) * this.W + (nx | 0)]) continue;
+        const d = hyp(dx, dy); if (d >= bd) continue;
+        if (F && !this.revealed && !F[(ny | 0) * this.W + (nx | 0)]) continue;
         if (this.openNode(n)) { bd = d; best = n; }
       }
       return best;
@@ -343,10 +347,10 @@
       for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) for (let k = this.bh[j * BW + i]; k >= 0; k = this.bn[k]) { const u = this.units[k]; if (u && !u.dead) fn(u); }
     }
     enemyNear(p, x, y, r) {
-      let best = null, bd = r;
+      let best = null, bd = r; const F = this.fogs[p];
       this.around(x, y, r, u => {
-        if (!this.foe(p, u.p)) return; const d = Math.hypot(u.x - x, u.y - y);
-        if (d < bd && (p !== 0 || this.revealed || this.fog[(u.y | 0) * this.W + (u.x | 0)] === 2)) { bd = d; best = u; }
+        if (!this.foe(p, u.p)) return; const d = hyp(u.x - x, u.y - y);
+        if (d < bd && (!F || this.revealed || F[(u.y | 0) * this.W + (u.x | 0)] === 2)) { bd = d; best = u; }
       });
       return best;
     }
@@ -390,7 +394,7 @@
       return { pts: out, part: goal < 0 };
     }
     clear(a, b, p) {
-      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < .01) return true;
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = hyp(dx, dy); if (L < .01) return true;
       const nx = -dy / L * .24, ny = dx / L * .24, n = Math.ceil(L / .2);
       for (let i = 0; i <= n; i++) { const x = a[0] + dx * i / n, y = a[1] + dy * i / n; if ((i && !this.free(x, y, p)) || (i > 1 && (!this.free(x + nx, y + ny, p) || !this.free(x - nx, y - ny, p)))) return false; }
       return true;
@@ -407,8 +411,8 @@
         if (!r.pts.length) { u.fail++; u.rt = this.tick + 14; return u.fail > 2 ? -1 : 0; }
         u.path = r.pts; u.ct = this.tick; u.cx = u.x; u.cy = u.y;
       }
-      const w = u.path[u.pi], dx = w[0] - u.x, dy = w[1] - u.y, d = Math.hypot(dx, dy), step = this.us(u.p, u.t).spd * DT * (u.buff > this.tick ? 1.25 : 1);
-      u.st = 'walk'; if (d > .01) u.f = Math.atan2(dy, dx);
+      const w = u.path[u.pi], dx = w[0] - u.x, dy = w[1] - u.y, d = hyp(dx, dy), step = this.us(u.p, u.t).spd * DT * (u.buff > this.tick ? 1.25 : 1);
+      u.st = 'walk'; if (d > .01) u.f = atan2(dy, dx);
       if (d <= step) {
         u.x = w[0]; u.y = w[1];
         if (++u.pi >= u.path.length) { u.path = null; u.fail++; if (u.part) { u.rt = this.tick + 16; if (u.fail > 1) return -1; } else if (u.fail > 4) return -1; }
@@ -417,12 +421,12 @@
         if (!this.free(nx, ny, u.p) && this.free(u.x, u.y, u.p)) {
           u.fail += .5; u.rt = this.tick + 3; if (u.fail > 4) { u.path = null; return -1; }
           const cx = Math.floor(u.x) + .5, cy = Math.floor(u.y) + .5; // clipped a corner: step to the middle of this tile, then look for a way again
-          if (Math.hypot(cx - u.x, cy - u.y) > .1) { u.path = [[cx, cy]]; u.pi = 0; u.part = false; } else u.path = null;
+          if (hyp(cx - u.x, cy - u.y) > .1) { u.path = [[cx, cy]]; u.pi = 0; u.part = false; } else u.path = null;
           return 0;
         }
         u.x = nx; u.y = ny;
       }
-      if (this.tick - u.ct >= 24) { if (Math.hypot(u.x - u.cx, u.y - u.cy) < .35) { u.path = null; u.fail++; if (u.fail > 3) return -1; } u.ct = this.tick; u.cx = u.x; u.cy = u.y; }
+      if (this.tick - u.ct >= 24) { if (hyp(u.x - u.cx, u.y - u.cy) < .35) { u.path = null; u.fail++; if (u.fail > 3) return -1; } u.ct = this.tick; u.cx = u.x; u.cy = u.y; }
       return 0;
     }
 
@@ -438,10 +442,10 @@
         case 'move': case 'amove': {
           if (!U.length) return 'No units selected';
           const n = U.length, cx = U.reduce((a, u) => a + u.x, 0) / n, cy = U.reduce((a, u) => a + u.y, 0) / n;
-          let ang = Math.atan2(o.y - cy, o.x - cx); if (Math.hypot(o.y - cy, o.x - cx) < 1) ang = .785;
+          let ang = atan2(o.y - cy, o.x - cx); if (hyp(o.y - cy, o.x - cx) < 1) ang = .785;
           const big = U.some(u => UNITS[u.t].rad > .3), gap = big ? .95 : .72, cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.8)));
           const rank = u => UNITS[u.t].cls.includes('siege') ? 3 : UNITS[u.t].rng ? 2 : u.t === 'villager' ? 4 : UNITS[u.t].cls.includes('cav') ? 0 : 1;
-          const c = Math.cos(ang), s = Math.sin(ang), side = u => -(u.x - cx) * s + (u.y - cy) * c;
+          const c = cos(ang), s = sin(ang), side = u => -(u.x - cx) * s + (u.y - cy) * c;
           const S = U.slice().sort((a, b) => rank(a) - rank(b) || a.id - b.id), rows = Math.ceil(n / cols);
           for (let r = 0; r < rows; r++) {
             const row = S.slice(r * cols, r * cols + cols).sort((a, b) => side(a) - side(b));
@@ -492,7 +496,7 @@
         case 'drop': for (const u of vil) if (u.carry) this.give(u, { t: 'drop', prev: this.prevJob(u) }, o.q); return true;
         case 'cast': return this.cast(p, this.ents.get(o.id) || this.heroOf(p), o.a);
         case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
-        case 'route': case 'send': case 'gift': case 'study': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
+        case 'route': case 'send': case 'gift': case 'ask': case 'study': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'patrol': for (const u of U) { const f = this.nearFree(o.x, o.y, p) || [u.x, u.y]; this.give(u, { t: 'patrol', x: f[0], y: f[1], x2: u.x, y2: u.y }, o.q); } return true;
         case 'hold': for (const u of U) { u.hold = !!o.on; if (o.on && u.ord && u.ord.t !== 'attack') this.give(u, null); } return true;
         case 'garrison': {
@@ -562,9 +566,9 @@
         case 'route': getPeace().route(this, u, o); break;
         case 'heal': {
           const e = this.ents.get(o.id), mx = e && !e.dead ? this.us(e.p, e.t).hp : 0;
-          if (!mx || e.hp >= mx || (o.auto && o.hx != null && Math.hypot(u.x - o.hx, u.y - o.hy) > 12)) { if (o.back) this.setOrd(u, o.back); else this.next(u); break; }
+          if (!mx || e.hp >= mx || (o.auto && o.hx != null && hyp(u.x - o.hx, u.y - o.hy) > 12)) { if (o.back) this.setOrd(u, o.back); else this.next(u); break; }
           const r = this.goTo(u, e.x, e.y, e.x, e.y, s.hr); if (r < 0) { (u.bad = u.bad || {})[e.id] = this.tick + 600; if (o.back) this.setOrd(u, o.back); else this.next(u); } if (r <= 0) break;
-          u.st = 'work'; u.wk = 'heal'; u.f = Math.atan2(e.y - u.y, e.x - u.x); e.hp = Math.min(mx, e.hp + s.heal * DT); if ((this.tick + u.id) % 20 === 0) this.emit('heal', { x: e.x, y: e.y, p: u.p }); break;
+          u.st = 'work'; u.wk = 'heal'; u.f = atan2(e.y - u.y, e.x - u.x); e.hp = Math.min(mx, e.hp + s.heal * DT); if ((this.tick + u.id) % 20 === 0) this.emit('heal', { x: e.x, y: e.y, p: u.p }); break;
         }
         case 'garrison': {
           const b = this.ents.get(o.id), cap = b && b.gar ? BUILDINGS[b.t].gar : 0; if (!b || b.dead || !b.done || b.gar.length >= cap) { this.resume(u, o); break; }
@@ -582,7 +586,7 @@
           const mx = this.bs(b.p, b.t).hp; if (b.done && b.hp >= mx) { this.afterBuild(u, o, b); break; }
           const r = this.goTo(u, b.x, b.y, b.x + b.sz, b.y + b.sz, REACH);
           if (r < 0) { this.next(u); break; } if (!r) break;
-          const m = this.mid(b); u.f = Math.atan2(m[1] - u.y, m[0] - u.x); u.st = 'work'; u.wk = 'build'; b.nb++;
+          const m = this.mid(b); u.f = atan2(m[1] - u.y, m[0] - u.x); u.st = 'work'; u.wk = 'build'; b.nb++;
           if ((this.tick + u.id * 3) % 16 === 0) this.emit('hammer', { x: u.x, y: u.y, p: u.p });
           const f = (this.peace ? getPeace().mul(this, u.p, 'build') : 1) * (b.nbl > 1 ? (1 + .65 * (b.nbl - 1)) / b.nbl : 1);
           if (!b.done) { const d = DT * f / BUILDINGS[b.t].time; b.prog += d; b.hp = Math.min(mx, b.hp + d * mx * .95); if (b.prog >= 1) this.finish(b); }
@@ -639,7 +643,7 @@
       const r = this.goTo(u, ...this.rect(e), REACH);
       if (r < 0) { o.miss = (o.miss || 0) + 1; const n = this.nearestNode(e.t, u.x, u.y, 9, e.id, u.p); if (n && o.miss < 5) { o.id = n.id; o.x = n.x; o.y = n.y; u.fail = 0; u.path = null; } else this.next(u); return; }
       if (!r) return;
-      const N = NODES[e.t], m = this.mid(e); u.f = Math.atan2(m[1] - u.y, m[0] - u.x); e.held = this.tick; o.miss = 0;
+      const N = NODES[e.t], m = this.mid(e); u.f = atan2(m[1] - u.y, m[0] - u.x); e.held = this.tick; o.miss = 0;
       this.dig(u, o, N.rate, N.r, n => { e.n -= n; if (e.n <= 0 && !e.dead) { this.drop(e); if (!N.animal) { const i = e.y * this.W + e.x; this.block[i] = 0; this.nodeAt[i] = 0; } if (e.t === 'tree') this.emit('treefall', { x: e.x + .5, y: e.y + .5 }); } }, cap);
     }
     capc(p) { const k = p + 'cap'; return this.uc[k] || (this.uc[k] = this.cap(p)); }
@@ -653,12 +657,12 @@
 
     /* ---------- healing and sheltering ---------- */
     findWounded(u, s, o) {
-      let best = null, bd = 9; this.around(u.x, u.y, 7, e => { if (e.p !== u.p || e === u || (u.bad && u.bad[e.id] > this.tick) || (u.hold && Math.hypot(e.x - u.x, e.y - u.y) > s.hr) || UNITS[e.t].cls.includes('siege')) return; const mx = this.us(e.p, e.t).hp; if (e.hp > mx - 1) return; const d = Math.hypot(e.x - u.x, e.y - u.y) + e.hp / mx * 4; if (d < bd + 4 && (!best || d < bd)) { bd = d; best = e; } });
+      let best = null, bd = 9; this.around(u.x, u.y, 7, e => { if (e.p !== u.p || e === u || (u.bad && u.bad[e.id] > this.tick) || (u.hold && hyp(e.x - u.x, e.y - u.y) > s.hr) || UNITS[e.t].cls.includes('siege')) return; const mx = this.us(e.p, e.t).hp; if (e.hp > mx - 1) return; const d = hyp(e.x - u.x, e.y - u.y) + e.hp / mx * 4; if (d < bd + 4 && (!best || d < bd)) { bd = d; best = e; } });
       if (!best) return false; this.setOrd(u, { t: 'heal', id: best.id, auto: 1, back: o || null, hx: o ? null : u.x, hy: o ? null : u.y }); return true;
     }
     leave(b, i, work) {
       const u = b.gar.splice(i, 1)[0]; if (!u) return; const a = this.rand() * 6.28, c = b.sz / 2;
-      const f = this.nearFree(b.x + c + Math.cos(a) * (c + .7), b.y + c + Math.sin(a) * (c + .7), u.p, 20) || [b.x + c, b.y + c];
+      const f = this.nearFree(b.x + c + cos(a) * (c + .7), b.y + c + sin(a) * (c + .7), u.p, 20) || [b.x + c, b.y + c];
       delete u.dead; u.x = u.px = f[0]; u.y = u.py = f[1]; u.st = 'idle'; this.ents.set(u.id, u); if (!this.units.includes(u)) this.units.push(u); this.setOrd(u, work ? u.back || null : null); u.q = []; u.back = null;
     }
     shelters(p) { return this.blds.filter(b => b.p === p && b.gar && b.done && !b.dead); }
@@ -667,7 +671,7 @@
     acquire(u, s, r, ex, unitsOnly) {
       let best = null, bd = 1e9; const only = s.only === 'b';
       if (!only) this.around(u.x, u.y, r, e => {
-        if (!this.foe(u.p, e.p) || (this.peace && this.players[u.p].wild && (e.t === 'villager' || e.t === 'trader')) || (u.bad && u.bad[e.id] > this.tick)) return; let d = Math.hypot(e.x - u.x, e.y - u.y); if (d > r || (s.min && d < s.min)) return;
+        if (!this.foe(u.p, e.p) || (this.peace && this.players[u.p].wild && (e.t === 'villager' || e.t === 'trader')) || (u.bad && u.bad[e.id] > this.tick)) return; let d = hyp(e.x - u.x, e.y - u.y); if (d > r || (s.min && d < s.min)) return;
         const c = UNITS[e.t].cls; if (s.bonus) for (const k in s.bonus) if (c.includes(k)) d -= 1.5; if (e.t === 'villager') d += 1.5;
         if (d < bd) { bd = d; best = e; }
       });
@@ -687,16 +691,16 @@
     }
     attack(u, s, o) {
       const e = this.ents.get(o.id); if (!e || e.dead) return this.endAttack(u, s, o, true);
-      if (o.auto && o.hx != null && Math.hypot(u.x - o.hx, u.y - o.hy) > 11) return this.endAttack(u, s, o);
+      if (o.auto && o.hx != null && hyp(u.x - o.hx, u.y - o.hy) > 11) return this.endAttack(u, s, o);
       const rad = e.k === 'u' ? UNITS[e.t].rad : 0, rg = (s.rng || REACH - .15) + (e.k === 'u' ? rad + s.rad * .5 : .15), R = this.rect(e), d = rectDist(u.x, u.y, ...R);
       if (o.auto && u.hold && d > rg) return this.endAttack(u, s, o);
-      if (u.p === 0 && e.k === 'u' && !this.revealed && !this.fog[(e.y | 0) * this.W + (e.x | 0)]) return this.endAttack(u, s, o);
+      if (this.fogs[u.p] && e.k === 'u' && !this.revealed && !this.fogs[u.p][(e.y | 0) * this.W + (e.x | 0)]) return this.endAttack(u, s, o);
       if (o.auto && e.k === 'b' && !s.only && (this.tick + u.id) % 20 === 0 && this.acquire(u, s, 5, { back: o.back, hx: o.hx, hy: o.hy, auto: 1 }, true)) return;
       if (s.min && d < s.min && e.k === 'u') { if (o.auto) return this.endAttack(u, s, o); return; }
       const r = this.goTo(u, ...R, rg);
       if (r < 0) { (u.bad = u.bad || {})[e.id] = this.tick + 600; if (o.auto && o.n > 6) return this.endAttack(u, s, o); return this.breakIn(u, s, o.auto && o.back ? o.back : o, 5) || this.endAttack(u, s, o); }
       if (!r) { u.sw = 0; return; }
-      const m = this.mid(e); u.f = Math.atan2(m[1] - u.y, m[0] - u.x); u.st = 'attack';
+      const m = this.mid(e); u.f = atan2(m[1] - u.y, m[0] - u.x); u.st = 'attack';
       if (u.sw > 0) { if (--u.sw === 0) this.strike(u, s, e); }
       else if (u.cd <= 0) { u.cd = s.cd; u.at = this.tick; u.sw = 7; }
     }
@@ -707,7 +711,7 @@
       } else { this.hurt(e, s, u.p, u); if (s.cls.includes('siege')) this.emit('hit', { x: u.x, y: u.y, p: e.p, k: 'siege', b: true }); }
     }
     shoot(k, x, y, tx, ty, src, s, e) {
-      const dist = Math.max(.5, Math.hypot(tx - x, ty - y));
+      const dist = Math.max(.5, hyp(tx - x, ty - y));
       this.proj.push({ x, y, sx: x, sy: y, tx, ty, k, t: 0, dist, p: src.p, src: src.id, id: k === 'rock' ? 0 : e.id, s: { atk: s.atk, ty: k === 'rock' ? 'm' : 'p', bonus: s.bonus || null, area: s.area || 0, cls: s.cls || [] }, h: src.k === 'b' ? 1 : 0 });
       this.emit('shot', { x, y, k, p: src.p });
     }
@@ -719,7 +723,7 @@
         if (a.t < 1) continue; dead = a.dead = true; const src = this.ents.get(a.src);
         if (a.k === 'rock') {
           this.emit('impact', { x: a.tx, y: a.ty });
-          this.around(a.tx, a.ty, a.s.area, u => { const d = Math.hypot(u.x - a.tx, u.y - a.ty); if (d <= a.s.area && (u.p === a.p || this.foe(a.p, u.p))) this.hurt(u, a.s, a.p, src, 1 - .5 * d / a.s.area); });
+          this.around(a.tx, a.ty, a.s.area, u => { const d = hyp(u.x - a.tx, u.y - a.ty); if (d <= a.s.area && (u.p === a.p || this.foe(a.p, u.p))) this.hurt(u, a.s, a.p, src, 1 - .5 * d / a.s.area); });
           for (const b of this.blds) if (!b.dead && this.foe(a.p, b.p) && this.dist(b, a.tx, a.ty) < .4) this.hurt(b, a.s, a.p, src);
         } else if (e && !e.dead) this.hurt(e, a.s, a.p, src);
       }
@@ -756,7 +760,7 @@
         if (b.cd > 0) b.cd -= DT;
         else if ((this.tick + b.id) % 4 === 0) {
           const c = b.sz / 2; let e = null, bd = 1e9; const r = B.rng + c;
-          this.around(b.x + c, b.y + c, r, u => { if (!this.foe(b.p, u.p)) return; let d = Math.hypot(u.x - b.x - c, u.y - b.y - c); if (d > r) return; if (UNITS[u.t].cls.includes('siege')) d += 20; if (d < bd) { bd = d; e = u; } });
+          this.around(b.x + c, b.y + c, r, u => { if (!this.foe(b.p, u.p)) return; let d = hyp(u.x - b.x - c, u.y - b.y - c); if (d > r) return; if (UNITS[u.t].cls.includes('siege')) d += 20; if (d < bd) { bd = d; e = u; } });
           if (e) { const n = b.gar ? Math.min(5, b.gar.reduce((k, u) => k + (u.t === 'villager' || UNITS[u.t].cls.includes('arc') ? 1 : 0), 0)) : 0; b.cd = B.cd / (1 + .6 * n); this.shoot('arrow', b.x + c, b.y + c, e.x, e.y, b, B, e); }
         }
       }
@@ -767,7 +771,7 @@
       q.left -= DT; if (q.left > 0) return; b.queue.shift();
       if (q.k === 't') return this.learn(b.p, q.id, b);
       const ry = b.rally, c = b.sz / 2, tx = ry ? ry.x : b.x + c + 1, ty = ry ? ry.y : b.y + b.sz + 4; let best = null, bd = 1e9;
-      for (let j = -1; j <= b.sz; j++) for (let i = -1; i <= b.sz; i++) if (i < 0 || j < 0 || i === b.sz || j === b.sz) { const x = b.x + i + .5, y = b.y + j + .5; if (x < 0 || y < 0 || !this.free(x, y, b.p)) continue; const d = Math.hypot(x - tx, y - ty) + this.rand() * .8; if (d < bd) { bd = d; best = [x, y]; } }
+      for (let j = -1; j <= b.sz; j++) for (let i = -1; i <= b.sz; i++) if (i < 0 || j < 0 || i === b.sz || j === b.sz) { const x = b.x + i + .5, y = b.y + j + .5; if (x < 0 || y < 0 || !this.free(x, y, b.p)) continue; const d = hyp(x - tx, y - ty) + this.rand() * .8; if (d < bd) { bd = d; best = [x, y]; } }
       if (!best) best = this.nearFree(b.x + c, b.y + c, b.p, 20) || [b.x + c, b.y + c];
       const u = this.addUnit(q.id, b.p, best[0], best[1]); P.pop++; P.stats.trained++; this.emit('trained', { t: q.id, x: u.x, y: u.y, p: b.p, id: u.id });
       if (ry) {
@@ -796,22 +800,25 @@
       for (const P of this.players) P.cap = Math.min(D.POP_MAX, P.cap);
     }
     see() {
-      const F = this.fog, W = this.W; if (this.revealed) { F.fill(2); for (const b of this.blds.concat(this.sites)) b.seen = true; return; }
+      for (const P of this.seers()) this.look(P.p, this.fogs[P.p]);
+    }
+    look(p, F) {
+      const W = this.W, bit = 1 << p; if (this.revealed) { F.fill(2); for (const b of this.blds.concat(this.sites)) b.seen |= bit; return; }
       for (let i = 0; i < F.length; i++) if (F[i] === 2) F[i] = 1;
       const stamp = (cx, cy, r) => { const r2 = r * r, y0 = Math.max(0, Math.ceil(cy - r - .5)), y1 = Math.min(W - 1, Math.floor(cy + r - .5)); for (let y = y0; y <= y1; y++) { const dy = y + .5 - cy, w = Math.sqrt(Math.max(0, r2 - dy * dy)), x0 = Math.max(0, Math.ceil(cx - w - .5)), x1 = Math.min(W - 1, Math.floor(cx + w - .5)); F.fill(2, y * W + x0, Math.max(y * W + x0, y * W + x1 + 1)); } };
-      for (const u of this.units) if (u.p === 0 && !u.dead) stamp(u.x, u.y, UNITS[u.t].los);
-      for (const b of this.blds) if (b.p === 0 && !b.dead) stamp(b.x + b.sz / 2, b.y + b.sz / 2, (b.done ? BUILDINGS[b.t].los : 2) + b.sz / 2);
-      for (const c of this.sites) if (!c.seen && F[(c.y | 0) * W + (c.x | 0)] === 2) c.seen = true;
-      for (const b of this.blds) if (!b.seen) { out: for (let y = b.y; y < b.y + b.sz; y++) for (let x = b.x; x < b.x + b.sz; x++) if (F[y * W + x] === 2) { b.seen = true; break out; } }
+      for (const u of this.units) if (u.p === p && !u.dead) stamp(u.x, u.y, UNITS[u.t].los);
+      for (const b of this.blds) if (b.p === p && !b.dead) stamp(b.x + b.sz / 2, b.y + b.sz / 2, (b.done ? BUILDINGS[b.t].los : 2) + b.sz / 2);
+      for (const c of this.sites) if (!(c.seen & bit) && F[(c.y | 0) * W + (c.x | 0)] === 2) c.seen |= bit;
+      for (const b of this.blds) if (!(b.seen & bit)) { out: for (let y = b.y; y < b.y + b.sz; y++) for (let x = b.x; x < b.x + b.sz; x++) if (F[y * W + x] === 2) { b.seen |= bit; break out; } }
     }
     separate() {
       const U = this.units; this.buckets();
       for (let i = 0; i < U.length; i++) {
         const a = U[i]; if (a.dead || a.st === 'work') continue; const ra = UNITS[a.t].rad;
         this.around(a.x, a.y, 1.1, b => {
-          if (b.id <= a.id || b.st === 'work') return; const m = ra + UNITS[b.t].rad; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= m) return;
+          if (b.id <= a.id || b.st === 'work') return; const m = ra + UNITS[b.t].rad; let dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy); if (d >= m) return;
           if (a.t === 'villager' && b.t === 'villager' && a.st === 'walk' && b.st === 'walk') return;
-          if (d < .01) { const t = (a.id * 2.4) % 6.28; dx = Math.cos(t); dy = Math.sin(t); d = 1; }
+          if (d < .01) { const t = (a.id * 2.4) % 6.28; dx = cos(t); dy = sin(t); d = 1; }
           const wa = a.p !== b.p ? .5 : a.st === 'attack' ? .1 : a.st === 'idle' ? .75 : .4, wb = a.p !== b.p ? .5 : b.st === 'attack' ? .1 : b.st === 'idle' ? .75 : .4, k = Math.min(.09, (m - Math.min(d, m)) * .45) / d;
           const ax = a.x - dx * k * wa, ay = a.y - dy * k * wa, bx = b.x + dx * k * wb, by = b.y + dy * k * wb;
           if (ax > 0 && ay > 0 && this.free(ax, ay, a.p)) { a.x = ax; a.y = ay; } if (bx > 0 && by > 0 && this.free(bx, by, b.p)) { b.x = bx; b.y = by; }
@@ -821,8 +828,8 @@
     herd() {
       for (const n of this.animals || []) {
         if (n.dead) continue; n.px = n.x; n.py = n.y; if (n.n < n.max || (n.held && this.tick - n.held < 40)) continue;
-        if (this.rand() < .004) { const a = this.rand() * 6.28, x = n.x + Math.cos(a) * 1.4, y = n.y + Math.sin(a) * 1.4; if (x > 1 && y > 1 && this.free(x, y, -1) && this.clear([n.x, n.y], [x, y], -1)) { n.tx = x; n.ty = y; } }
-        const dx = n.tx - n.x, dy = n.ty - n.y, d = Math.hypot(dx, dy); if (d > .05) { const k = Math.min(d, .5 * DT) / d; if (this.free(n.x + dx * k, n.y + dy * k, -1)) { n.x += dx * k; n.y += dy * k; n.f = Math.atan2(dy, dx); } else { n.tx = n.x; n.ty = n.y; } }
+        if (this.rand() < .004) { const a = this.rand() * 6.28, x = n.x + cos(a) * 1.4, y = n.y + sin(a) * 1.4; if (x > 1 && y > 1 && this.free(x, y, -1) && this.clear([n.x, n.y], [x, y], -1)) { n.tx = x; n.ty = y; } }
+        const dx = n.tx - n.x, dy = n.ty - n.y, d = hyp(dx, dy); if (d > .05) { const k = Math.min(d, .5 * DT) / d; if (this.free(n.x + dx * k, n.y + dy * k, -1)) { n.x += dx * k; n.y += dy * k; n.f = atan2(dy, dx); } else { n.tx = n.x; n.ty = n.y; } }
       }
     }
     end(p, why) { this.over = { winner: p, why }; this.emit('over', { winner: p, why }); }
@@ -848,15 +855,15 @@
     rim(home, p) { // somewhere on the edge of the map with a way through to a town
       const W = this.W, [hx, hy] = this.mid(home);
       for (let i = 0; i < 30; i++) {
-        const a = this.rand() * 6.283, f = this.nearFree(Math.max(1.5, Math.min(W - 2.5, W / 2 + Math.cos(a) * W * .7)), Math.max(1.5, Math.min(W - 2.5, W / 2 + Math.sin(a) * W * .7)), p, 8);
-        if (!f || Math.hypot(f[0] - hx, f[1] - hy) < 24) continue; const q = this.findPath(f[0], f[1], ...this.rect(home), REACH, p); if (i < 24 && q.part) continue; return f;
+        const a = this.rand() * 6.283, f = this.nearFree(Math.max(1.5, Math.min(W - 2.5, W / 2 + cos(a) * W * .7)), Math.max(1.5, Math.min(W - 2.5, W / 2 + sin(a) * W * .7)), p, 8);
+        if (!f || hyp(f[0] - hx, f[1] - hy) < 24) continue; const q = this.findPath(f[0], f[1], ...this.rect(home), REACH, p); if (i < 24 && q.part) continue; return f;
       }
       return null;
     }
-    reveal(x, y, r) {
-      const W = this.W; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(W - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(W - 1, x + r); i++) if (Math.hypot(i - x, j - y) <= r && !this.fog[j * W + i]) this.fog[j * W + i] = 1;
-      for (const c of this.sites) if (Math.hypot(c.x - x, c.y - y) <= r) c.seen = true;
-      for (const b of this.blds) if (this.dist(b, x, y) <= r) b.seen = true;
+    reveal(x, y, r, p = 0) {
+      const W = this.W, F = this.fogs[p]; if (!F) return; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(W - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(W - 1, x + r); i++) if (hyp(i - x, j - y) <= r && !F[j * W + i]) F[j * W + i] = 1;
+      for (const c of this.sites) if (hyp(c.x - x, c.y - y) <= r) c.seen |= 1 << p;
+      for (const b of this.blds) if (this.dist(b, x, y) <= r) b.seen |= 1 << p;
     }
     hunt(list, p) { // idle raiders go for the nearest thing of yours
       for (const u of list) if (!u.ord) { let e = null, bd = 1e9; for (const l of [this.blds, this.units]) for (const c of l) if (c.p === 0 && !c.dead && !BUILDINGS[c.t]?.wall) { const d = this.dist(c, u.x, u.y); if (d < bd) { bd = d; e = c; } } if (e) { const m = this.mid(e), f = this.nearFree(m[0], m[1], p); if (f) this.give(u, { t: 'amove', x: f[0], y: f[1] }); } }
@@ -875,7 +882,7 @@
         if (!ok) { P.out = true; this.emit('defeat', { p: P.p }); for (const b of this.blds) if (b.p === P.p && !b.dead) this.killB(b, -1); for (const u of this.units) if (u.p === P.p && !u.dead) this.killU(u, -1); }
       }
       if (this.mission) return; // the mission decides
-      const live = this.players.filter(P => !P.out && !P.wild); if (!this.over && this.players.filter(P => !P.wild).length > 1) { if (live.length <= 1) this.end(live.length ? live[0].p : -1, 'conquest'); else if (this.players[0].out && !this.players[0].level) this.end(live[0].p, 'conquest'); }
+      const live = this.players.filter(P => !P.out && !P.wild); if (!this.over && this.players.filter(P => !P.wild).length > 1) { if (live.length <= 1) this.end(live.length ? live[0].p : -1, 'conquest'); else if (this.players[0].out && !this.players[0].level && this.seers().every(P => P.out)) this.end(live[0].p, 'conquest'); }
     }
     step() {
       this.tick++; this.pathWork = 0; this.pw = [0, 0, 0, 0, 0, 0]; this.pwMax = 12000 / (1 + this.players.length); // fair share of path finding for everyone
@@ -894,19 +901,27 @@
     /* ---------- saving ---------- */
     toJSON() {
       this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission', 'peace']) o[k] = this[k];
-      o.terr = Array.from(this.terr).join(''); o.fog = Array.from(this.fog).join('');
+      o.terr = Array.from(this.terr).join(''); o.fog = Array.from(this.fogs[0]).join(''); for (const P of this.seers()) if (P.p) (o.fogs = o.fogs || {})[P.p] = Array.from(this.fogs[P.p]).join('');
       o.units = this.units.map(u => Object.assign({}, u, { path: null })); o.blds = this.blds;
       o.nodes = this.nodes.map(n => NODES[n.t].animal ? n : [n.id, n.t, n.x, n.y, n.n]); return o;
     }
     static load(j) {
       if (typeof j === 'string') j = JSON.parse(j); else j = JSON.parse(JSON.stringify(j)); const s = new Sim();
       for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'units', 'blds']) s[k] = j[k];
-      s.terr = Uint8Array.from(j.terr, Number); s.fog = Uint8Array.from(j.fog, Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids();
+      s.terr = Uint8Array.from(j.terr, Number); s.me = 0; s.fogs = [Uint8Array.from(j.fog, Number)]; for (const p in j.fogs || {}) s.fogs[p] = Uint8Array.from(j.fogs[p], Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids();
       s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
       for (const b of s.blds) s.stampB(b, true); for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);
       s.dirty = true; s.flush(); return s;
     }
   }
+  /* Two people share a world by running the same simulation. A saved copy forgets paths and caches, so when one side
+     sends its world the sender takes the copy too: from then on both sides hold exactly the same thing. */
+  Sim.prototype.adopt = function (j) { const me = this.me, ev = this.ev, s = Sim.load(j), A = getAI(); for (const k of Object.keys(this)) if (!(k in s)) delete this[k]; Object.assign(this, s); this.me = me; this.ev = ev; if (A && A.forget) A.forget(this); return this; };
+  const word = new Float64Array(1), half = new Uint32Array(word.buffer);
+  Sim.prototype.hash = function () { // two worlds with the same hash are, for all purposes, the same
+    let h = 2166136261; const add = v => { word[0] = +v || 0; h = Math.imul(h ^ half[0], 16777619); h = Math.imul(h ^ half[1], 16777619); };
+    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
+  };
   const SIM = { Sim, DT, load: Sim.load };
   if (inNode) module.exports = SIM; else root.SIM = SIM;
 })(typeof window !== 'undefined' ? window : globalThis);

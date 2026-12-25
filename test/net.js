@@ -1,0 +1,29 @@
+// node test/net.js [seed] [minutes] : two worlds joined by a slow, jittery pretend line. Bots give both people's orders; the worlds must stay identical.
+const SIM = require('../js/sim.js'), AI = require('../js/ai.js'), NET = require('../js/net.js'), assert = require('assert');
+const seed = +process.argv[2] || 5, mins = +process.argv[3] || 6; let now = 0, rs = seed; const rnd = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+const wire = () => { let q = [], last = 0; return { put(s) { last = Math.max(last, now + 40 + rnd() * 160); q.push([last, s]); }, take(fn) { while (q.length && q[0][0] <= now) fn(q.shift()[1]); }, drop() { q = []; } }; };
+const A = wire(), B = wire(); let bytes = 0, big = 0;
+const sim = new SIM.Sim({ map: 'green', size: 'small', seed, mode: 'peace', level: 'normal', players: [{ people: 'thornwick', level: null, name: 'Ann' }, { people: 'eshar', level: null, name: 'Ben', human: true }, { people: 'karhold', level: 'normal', name: 'Baron Hask' }] });
+const refused = [], host = new NET.HOST(sim, m => { const s = JSON.stringify(m); if (m.k === 'world') big = s.length; else bytes += s.length; for (const p of NET.cut(s)) A.put(p); });
+const guest = new NET.GUEST(m => { for (const p of NET.cut(JSON.stringify(m))) B.put(p); }, { no: t => refused.push(t) });
+const gin = NET.joiner(m => guest.hear(m, j => { const s = SIM.load(j); s.me = 1; return s; })), hin = NET.joiner(m => host.hear(m, now));
+// a person's stand-in: the computer player's own thinking, with its orders sent the way a person's are
+const play = (s, p, order) => { const P = s.players[p], real = s.cmd; P.level = 'hard'; const L = []; s.cmd = (q, o) => (q !== p ? real.call(s, q, o) : L.length < 8 ? (L.push(JSON.parse(JSON.stringify(o))), true) : 'Enough for now'); const { uc, pw, pathWork } = s; s.uc = {}; s.pw = pw.slice(); const rng = s.rng, keep = JSON.stringify(P.ai); s.ghost = s.ghost || {}; P.ai = s.ghost[p] || {}; try { AI.think(s, p); } finally { s.ghost[p] = P.ai; P.ai = JSON.parse(keep); s.rng = rng; Object.assign(s, { uc, pw, pathWork }); delete s.cmd; P.level = null; } L.forEach(order); };
+host.world(now); let worst = 0, cut = 0;
+for (let i = 0; i < mins * 60 * 60; i++) {
+  now += 1000 / 60; A.take(gin); if (!cut) B.take(hin);
+  if (i % 60 === 0 && guest.sim && !cut) guest.send({ k: 'a', t: guest.sim.tick });
+  host.advance(1000 / 60, now, 1e9); if (guest.sim) { guest.advance(1000 / 60, 1e9); worst = Math.max(worst, guest.lag); }
+  if (i % 30 === 7) play(host.sim, 0, o => host.cmd(0, o)); if (i % 30 === 19 && guest.sim && !cut) play(guest.sim, 1, o => guest.cmd(o));
+  if (i === 60 * 60 * 2) { cut = 1; A.drop(); B.drop(); } // the line goes dead for a while, then comes back
+  if (i === 60 * 60 * 2 + 60 * 20) { assert(!host.live, 'the host noticed'); cut = 0; A.drop(); B.drop(); host.world(now); }
+}
+for (let i = 0; i < 60 * 3; i++) { now += 1000 / 60; A.take(gin); B.take(hin); if (i % 60 === 0) guest.send({ k: 'a', t: guest.sim.tick }); if (i < 60) host.advance(1000 / 60, now, 1e9); guest.advance(1000 / 60, 1e9); }
+const s = host.sim, g = guest.sim, S = x => x.players.slice(0, 3).map(P => `${P.name}: age ${P.age}, ${P.pop} people, ${Object.keys(P.disc).length} discoveries`).join(' | ');
+console.log(S(s)); console.log(`tick ${s.tick}/${g.tick}, furthest behind ${worst} ticks, world ${Math.round(big / 1024)} KB, orders ${(bytes / 1024 / mins).toFixed(1)} KB a minute, repairs ${guest.fixes}, refused ${refused.length}`, [...new Set(refused)].slice(0, 5));
+assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash()); assert.strictEqual(JSON.stringify(g.toJSON()), JSON.stringify(s.toJSON()), 'the whole world is the same'); assert.strictEqual(guest.fixes, 0); assert(s.players[1].pop > 8, 'the friend’s orders arrive');
+// a copy that has drifted is noticed and replaced
+g.players[0].res.w += 5; assert.notStrictEqual(s.hash(), g.hash());
+for (let i = 0; i < 60 * 15; i++) { now += 1000 / 60; A.take(gin); B.take(hin); if (i % 60 === 0) guest.send({ k: 'a', t: guest.sim.tick }); if (i < 60 * 12) host.advance(1000 / 60, now, 1e9); guest.advance(1000 / 60, 1e9); }
+assert.strictEqual(guest.fixes, 1, 'drift noticed once'); assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash(), 'and repaired');
+console.log('ok');

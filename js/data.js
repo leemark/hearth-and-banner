@@ -172,6 +172,15 @@
     plate: { n: 'Castle plate', d: 'The Captain has 3 more armour against everything.', fx: { ma: 3, pa: 3 }, ic: 'armor' },
     oath: { n: 'Hearth oath', d: 'A fallen Captain returns in 25 seconds instead of 60.', ic: 'light' },
   };
-  const DATA = { RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, CHARMS, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
+  /* Browsers round sin, cos, atan2 and hypot differently in the last digit. Two people in one world need every
+     digit the same, so the simulation uses these, built only from exact operations. */
+  const PI = Math.PI, hyp = (x, y) => Math.sqrt(x * x + y * y);
+  const sin = x => { x -= Math.round(x / (2 * PI)) * 2 * PI; if (x > PI / 2) x = PI - x; else if (x < -PI / 2) x = -PI - x; const q = x * x; return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110 * (1 - q / 156 * (1 - q / 210))))))); };
+  const cos = x => sin(x + PI / 2);
+  const atan = z => { z = z / (1 + Math.sqrt(1 + z * z)); z = z / (1 + Math.sqrt(1 + z * z)); const q = z * z; return 4 * z * (1 - q * (1 / 3 - q * (1 / 5 - q * (1 / 7 - q * (1 / 9 - q * (1 / 11 - q * (1 / 13 - q / 15))))))); };
+  const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
+  const EXACT = { hyp, sin, cos, atan2 };
+
+  const DATA = { EXACT, RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, CHARMS, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

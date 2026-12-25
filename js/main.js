@@ -1,7 +1,7 @@
 'use strict';
 /* Glue: the frame loop, starting, pausing, saving and leaving games. */
 (function () {
-  const KEY = 'hearth-and-banner-save', STEP = SIM.DT * 1000;
+  const KEY = 'hearth-and-banner-save', SHARED = 'hearth-and-banner-shared', STEP = SIM.DT * 1000;
   let acc = 0, last = 0, uiAt = 0, autoAt = 0, memSave = null;
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
@@ -41,11 +41,18 @@
       use(new SIM.Sim({ map, size: 'small', seed, rich: true, revealed: true, players: [{ people: 'sunmere', level: 'hard', name: 'A' }, { people: 'karhold', level: 'hard', name: 'B' }] }), true);
       const s = GAME.sim.starts[0]; GAME.home = { x: s.x + 2, y: s.y + 2 }; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = 1.1; demoCam(performance.now()); prime();
     },
-    setSpeed(v) { GAME.speed = v; },
-    pause(b) { GAME.paused = !!b; },
+    setSpeed(v) { if (net()) NET.rate(v, GAME.paused); else GAME.speed = v; },
+    pause(b, both) { if (net()) { if (both) NET.rate(GAME.speed, !!b); return; } GAME.paused = !!b; }, // in a shared world, opening a window does not stop your friend
+    /* Playing with a friend: the host's browser holds the world, saved apart from the ordinary game. */
+    hostNew(o) { hosting = o; NET.host(NET.newRoom(), o.name, null, hello => { hosting.friend = hello; return makeShared(); }); },
+    hostNow() { NET.world(makeShared()); },
+    shared() { try { const j = JSON.parse(localStorage.getItem(SHARED)); return j && j.net ? { friend: j.net.friend } : null; } catch (e) { return null; } },
+    loadShared() {
+      try { const j = JSON.parse(localStorage.getItem(SHARED)); if (!j || !j.net) return false; NET.leave(); restore(j); NET.host(j.net.room, j.net.name, GAME.sim); NET.core.speed = GAME.speed; return true; } catch (e) { console.error(e); return false; }
+    },
     cmd(o) {
       if (!GAME.sim || GAME.demo) return 'No game';
-      const r = GAME.sim.cmd(0, o);
+      const r = net() ? NET.cmd(GAME.sim.me, o) : GAME.sim.cmd(0, o);
       if (typeof r === 'string') { if (has('UI', 'toast')) UI.toast(r, 'error'); if (has('AUDIO', 'ui')) AUDIO.ui('error'); }
       return r;
     },
@@ -62,14 +69,32 @@
       for (const u of m.units.slice()) if (u.p === 0) m.killU(u, -1);
       m.flush(); m.judge(); GAME.paused = false;
     },
-    quit() { if (GAME.sim && !GAME.demo && !GAME.sim.over) save(true); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu(); },
+    quit() { if (GAME.sim && !GAME.demo && !GAME.sim.over) save(true); if (window.NET) NET.leave(); if (/join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu(); },
   };
+  let hosting = null; const net = () => !!window.NET && NET.active && !GAME.demo;
+  function makeShared() {
+    const o = hosting, f = o.friend || {}, seed = (Math.random() * 1e9 | 0) + 1, all = Object.keys(DATA.PEOPLES), rest = all.filter(k => k !== o.people && k !== f.people), fp = f.people || rest[seed % rest.length], left = all.filter(k => k !== o.people && k !== fp);
+    const players = [{ people: o.people, level: null, name: o.name }, { people: fp, level: null, name: f.name || 'Your friend', human: true }];
+    for (let i = 0; i < o.extra; i++) players.push({ people: left[(seed + i) % left.length], level: 'normal', name: RIVALS[i] });
+    GAME.opts = { shared: true }; GAME.speed = 1; use(new SIM.Sim({ map: o.map, size: o.size, seed, players, rich: o.rich, mode: 'peace', level: 'normal' }), false); settle(); setTimeout(() => save(true), 50); return GAME.sim;
+  }
+  function settle() { const s = GAME.sim.starts[GAME.sim.me]; UI.lobbyOver(); VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); }
+  function netNews(kind, x) {
+    if (kind === 'world') { if (x) { GAME.opts = { shared: true }; use(NET.core.sim, false); settle(); UI.net('state', 'joining'); } else { VIEW.fresh(); } kind = 'rate'; x = GAME.sim.me; }
+    if (kind === 'rate' && NET.core) { GAME.speed = NET.core.speed; GAME.paused = NET.core.paused; }
+    UI.net(kind, x); if (kind === 'state' && NET.role === 'host' && NET.state === 'playing') save(true);
+    if (kind === 'state' && NET.state === 'off' && !GAME.demo && GAME.sim.me) GAME.quit(); // a guest has no world without the host
+  }
   function restore(j) {
     use(SIM.load(j.sim), false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; prime(); return true;
   }
   function pack() { return { v: 1, sim: GAME.sim.toJSON(), opts: GAME.opts, cam: { x: VIEW.cam.x, y: VIEW.cam.y, z: VIEW.cam.z }, speed: GAME.speed }; }
   function save() {
     if (!GAME.sim || GAME.demo || GAME.sim.over) return false;
+    if (GAME.opts && GAME.opts.shared) { // only the host keeps a shared world
+      if (!net() || NET.role !== 'host') return false; const F = GAME.sim.players[1];
+      try { localStorage.setItem(SHARED, JSON.stringify(Object.assign(pack(), { net: { room: NET.room, name: NET.name, friend: F.name } }))); return true; } catch (e) { return false; }
+    }
     const t = JSON.stringify(pack()); memSave = t; try { localStorage.setItem(KEY, t); } catch (e) { /* kept in memory for this visit */ } return true;
   }
   function demoCam(now) { const h = GAME.home, a = now / 26000; const d = innerWidth > 900 ? innerWidth * .27 / VIEW.cam.z / 64 : 0; VIEW.cam.x = h.x - d + Math.sin(a) * 2; VIEW.cam.y = h.y + d + Math.cos(a * 1.3) * 2; } // keep the town beside the menu
@@ -94,20 +119,22 @@
         const seen = sim.revealed || sim.fog[(e.y | 0) * sim.W + (e.x | 0)] === 2;
         const dx = ((e.x - e.y) - (c.x - c.y)) * 32 * c.z / innerWidth, dy = ((e.x + e.y) - (c.x + c.y)) * 16 * c.z / innerHeight;
         vol = Math.max(0, 1.15 - Math.max(Math.abs(dx), Math.abs(dy)) * 1.5) * (seen ? 1 : 0); pan = Math.max(-1, Math.min(1, dx * 1.6));
-        if (e.p === 0 && ['loot', 'capture', 'level', 'herodown', 'heroback'].includes(e.e)) vol = Math.max(vol, .8);
+        if (e.p === sim.me && ['loot', 'capture', 'level', 'herodown', 'heroback'].includes(e.e)) vol = Math.max(vol, .8);
         if (['age', 'wonder', 'alert', 'wave', 'built', 'trained', 'tech', 'raid'].includes(e.e)) vol = Math.max(vol, .7);
       }
-      if (SOFT[e.e]) { if ((e.p === 0 || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: 0 }, e.e === 'thanks' ? .5 : .8, 0); continue; }
+      if (SOFT[e.e]) { if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: 0 }, e.e === 'thanks' ? .5 : .8, 0); continue; }
       if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? 0 : e.p }) : e, Math.min(1, vol), pan);
     }
-    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; memSave = null; try { localStorage.removeItem(KEY); } catch (e) { /* fine */ } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
+    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; const sh = GAME.opts && GAME.opts.shared; if (!sh) memSave = null; try { if (!sh) localStorage.removeItem(KEY); } catch (e) { /* fine */ } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
   }
   let bad = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(200, now - last); last = now; const sim = GAME.sim; if (!sim) return;
     try {
-      if (!GAME.paused) {
+      let part = 1;
+      if (net()) part = NET.advance(dt, now);
+      else if (!GAME.paused) {
         const warm = GAME.demo && sim.tick < 4200; acc += dt * (warm ? 30 : GAME.demo ? 1 : GAME.speed);
         const t0 = performance.now(); let n = 0;
         while (acc >= STEP) { sim.step(); acc -= STEP; if (++n > 2 && performance.now() - t0 > (warm ? 9 : 24)) { acc = Math.min(acc, STEP); break; } }
@@ -115,7 +142,7 @@
       }
       events(sim);
       if (GAME.demo) demoCam(now);
-      VIEW.draw(GAME.paused ? 1 : Math.min(1, acc / STEP), now, sim);
+      VIEW.draw(net() ? (GAME.paused ? 1 : part) : GAME.paused ? 1 : Math.min(1, acc / STEP), now, sim);
       if (now - uiAt > 95) { uiAt = now; UI.update(sim); }
       if (!GAME.demo && !GAME.paused && now - autoAt > 60000) { autoAt = now; save(true); }
       bad = 0;
@@ -126,11 +153,15 @@
     let ok = false; if (state && state.v === 1) { try { ok = restore(state); } catch (e) { console.error(e); } }
     if (!ok) { GAME.startDemo(); UI.showMenu(); }
     requestAnimationFrame(t => { last = t; frame(t); });
+    if (window.NET) {
+      NET.on = netNews; NET.keepTime((ms, now) => { NET.advance(ms, now, 60); if (GAME.sim) events(GAME.sim); });
+      const door = () => { const m = /^#join=([a-z0-9]{6,40})$/.exec(location.hash); if (m && !(net() && NET.room && NET.room.code === m[1])) { if (!GAME.demo) GAME.quit(); UI.knock(m[1]); } }; door(); addEventListener('hashchange', door);
+    }
   }
   // Leaving the tab never loses more than a moment of play.
   addEventListener('pagehide', () => save(true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => (GAME.sim && !GAME.demo && !GAME.sim.over ? pack() : {}));
+  if (hot && hot.snapshot) hot.snapshot(() => (GAME.sim && !GAME.demo && !net() && !GAME.sim.over ? pack() : {}));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 })();

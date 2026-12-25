@@ -2,11 +2,13 @@
 /* Peaceful games: nobody attacks. Towns learn discoveries, send traders to each other, build wonders and
    make friends. sim.peace holds all state as plain JSON; run() is called once a second by the sim.
    sim.peace = { f: {'0-1': friendship 0..100}, met: {1: tick}, want: {1: {r, n, until}}, won: {goal: tick},
-                 fame: [per player], earned: [per player], rate: [knowledge a minute], charm: [per player], gift: {1: tick} } */
+                 fame: [per player], earned: [per player], rate: [knowledge a minute], charm: [per player], gift: {1: tick} }
+   met, want, won, gift and next are the first player's. When a friend plays too, theirs are in sim.peace.of[their number];
+   of(s, p) gives the right ones. */
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, DISC } = D;
+  const { UNITS, BUILDINGS, DISC } = D, { hyp, atan2 } = D.EXACT;
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
   const STEPS = [0, 20, 50, 85], RANK = ['Strangers', 'Good neighbours', 'Friends', 'Allies'];
   const WHO = { 'Lady Ysolde': 'ysolde', 'Baron Hask': 'hask', 'Queen Maerwen': 'maerwen' };
@@ -18,13 +20,13 @@
   const ASK = { f: 'Our stores are low and the winter is long.', w: 'We are raising new roofs and the forest is far.', g: 'Our mint stands idle.', s: 'Our masons have run out of stone.' };
 
   const GOALS = [
-    { id: 'learning', n: 'A golden age', t: 'Work through the discoveries to the last one', now: s => [Object.keys(s.players[0].disc || {}).length, Object.keys(DISC).length], ok: s => !!(s.players[0].disc || {}).golden, win: 'Every question your people asked has led to a better one. Travellers come from far away just to listen.' },
-    { id: 'wonders', n: 'City of wonders', t: 'Build three wonders', now: s => [marvels(s, 0).length, 3], win: 'Three wonders stand over your rooftops, and nobody who has seen them forgets where they are.' },
-    { id: 'friends', n: 'One table', t: 'Become allies with every neighbour', now: s => { const l = others(s, 0); return [l.filter(q => rank(s, 0, q) >= 3).length, l.length]; }, win: 'There is no border left that anybody bothers to guard. The roads are full of friends.' },
-    { id: 'trade', n: 'Merchant town', t: 'Earn 3,000 gold from trade routes', now: s => [Math.floor(s.peace.earned[0]), 3000], win: 'Your coins are taken everywhere and your carts are known on every road.' },
-    { id: 'renown', n: 'A town of renown', t: 'Reach 800 renown', now: s => [Math.floor(s.peace.fame[0]), 800], win: 'They sing about your town in places you have never heard of.' },
+    { id: 'learning', n: 'A golden age', t: 'Work through the discoveries to the last one', now: (s, p = 0) => [Object.keys(s.players[p].disc || {}).length, Object.keys(DISC).length], ok: (s, p = 0) => !!(s.players[p].disc || {}).golden, win: 'Every question your people asked has led to a better one. Travellers come from far away just to listen.' },
+    { id: 'wonders', n: 'City of wonders', t: 'Build three wonders', now: (s, p = 0) => [marvels(s, p).length, 3], win: 'Three wonders stand over your rooftops, and nobody who has seen them forgets where they are.' },
+    { id: 'friends', n: 'One table', t: 'Become allies with every neighbour', now: (s, p = 0) => { const l = others(s, p); return [l.filter(q => rank(s, p, q) >= 3).length, l.length]; }, win: 'There is no border left that anybody bothers to guard. The roads are full of friends.' },
+    { id: 'trade', n: 'Merchant town', t: 'Earn 3,000 gold from trade routes', now: (s, p = 0) => [Math.floor(s.peace.earned[p]), 3000], win: 'Your coins are taken everywhere and your carts are known on every road.' },
+    { id: 'renown', n: 'A town of renown', t: 'Reach 800 renown', now: (s, p = 0) => [Math.floor(s.peace.fame[p]), 800], win: 'They sing about your town in places you have never heard of.' },
   ];
-  const met = (g, s) => { if (g.ok) return g.ok(s); const [a, b] = g.now(s); return b > 0 && a >= b; };
+  const met = (g, s, p) => { if (g.ok) return g.ok(s, p); const [a, b] = g.now(s, p); return b > 0 && a >= b; };
 
   const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
   const others = (s, p) => s.players.filter(P => P.p !== p && !P.wild && !P.raid && !P.out).map(P => P.p);
@@ -34,12 +36,14 @@
   const marvels = (s, p) => s.blds.filter(b => b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel);
   const sum = (s, p, k) => { let n = 0; for (const m of s.fx(p)) if (m[k]) n += m[k]; return n; };
   const mul = (s, p, k) => { let n = 1; for (const m of s.fx(p)) if (m[k]) n *= m[k]; return n; };
-  const say = (s, q, text) => { const P = s.players[q]; s.emit('say', { who: WHO[P.name] || 'ysolde', text, col: P.color, name: P.name }); };
+  const of = (s, p) => (p === 0 ? s.peace : (s.peace.of || {})[p]); // what one person has met, been asked for and won; nothing for computer players
+  const say = (s, p, q, text) => { const P = s.players[q]; if (P.level) s.emit('say', { p, who: WHO[P.name] || 'ysolde', text, col: P.color, name: P.name }); };
   const town = (s, q) => s.blds.find(b => b.p === q && b.t === 'tc' && b.done && !b.dead);
-  const knows = (s, p, q) => p !== 0 || !!s.peace.met[q];
+  const knows = (s, p, q) => !of(s, p) || !!of(s, p).met[q];
 
   function setup(s) {
     s.peace = { f: {}, met: {}, want: {}, won: {}, fame: s.players.map(() => 0), earned: s.players.map(() => 0), rate: s.players.map(() => 0), charm: s.players.map(() => 0), gift: {}, next: 0 };
+    for (const P of s.seers()) if (P.p) (s.peace.of = s.peace.of || {})[P.p] = { met: {}, want: {}, won: {}, gift: {}, next: 0 };
     for (const P of s.players) { P.disc = {}; P.study = { cur: null, got: {}, spare: 4 }; }
   }
   function fame(s, p, n) { if (s.peace.fame[p] != null) s.peace.fame[p] += n; }
@@ -49,23 +53,25 @@
     const k = key(a, b), was = rankOf(s.peace.f[k] || 0); if (n > 0) n *= Math.max(mul(s, a, 'warm'), mul(s, b, 'warm'));
     const v = s.peace.f[k] = Math.max(0, Math.min(100, (s.peace.f[k] || 0) + n)), now = rankOf(v); if (now <= was) return;
     for (const p of [a, b]) fame(s, p, 15 * now);
-    const q = a === 0 ? b : b === 0 ? a : 0; if (!q) return; // from here on: what a neighbour does for you
-    const P = s.players[0], t = town(s, q), line = (TALK[WHO[s.players[q].name]] || TALK.ysolde)[now]; let gift = '';
-    if (now === 1 && t) { s.reveal(t.x + 2, t.y + 2, 15); gift = 'You can see their town on the map'; }
+    for (const p of [a, b]) if (of(s, p)) closer(s, p, p === a ? b : a, now);
+  }
+  function closer(s, p, q, now) { // what a neighbour does for somebody at the screen
+    const P = s.players[p], t = town(s, q), line = (TALK[WHO[s.players[q].name]] || TALK.ysolde)[now]; let gift = '';
+    if (now === 1 && t) { s.reveal(t.x + 2, t.y + 2, 15, p); gift = 'You can see their town on the map'; }
     if (now === 2) {
-      const l = Object.keys(D.TECHS).filter(id => !D.TECHS[id].to && ['tc', 'lumber', 'mill', 'mine'].includes(D.TECHS[id].at) && !s.lock(0, 't', id)), h = town(s, 0);
-      if (l.length && h) { const id = l[s.rand() * l.length | 0]; s.learn(0, id, h); gift = 'They teach you ' + D.TECHS[id].n; } else { P.res.g += 200; gift = 'They send 200 gold'; }
+      const l = Object.keys(D.TECHS).filter(id => !D.TECHS[id].to && ['tc', 'lumber', 'mill', 'mine'].includes(D.TECHS[id].at) && !s.lock(p, 't', id)), h = town(s, p);
+      if (l.length && h) { const id = l[s.rand() * l.length | 0]; s.learn(p, id, h); gift = 'They teach you ' + D.TECHS[id].n; } else { P.res.g += 200; gift = 'They send 200 gold'; }
     }
     if (now === 3) { for (const r of D.RES) P.res[r] += 250; gift = 'They send 250 of everything'; }
-    say(s, q, line); s.emit('friends', { q, p: 0, rank: now, text: `${RANK[now]} with ${s.players[q].name}`, gift });
+    say(s, p, q, line); s.emit('friends', { q, p, rank: now, text: `${RANK[now]} with ${s.players[q].name}`, gift });
   }
 
   /* ---------- trade routes ---------- */
   const dropAt = (s, p, x, y) => { let b = null, bd = 1e9; for (const c of s.blds) if (c.p === p && (c.t === 'market' || c.t === 'exchange' || c.t === 'tc') && c.done && !c.dead) { const d = s.dist(c, x, y) + (c.t === 'tc' ? 6 : 0); if (d < bd) { bd = d; b = c; } } return b; };
-  const worth = (s, p, a, b) => { const A = s.mid(a), B = s.mid(b), d = Math.hypot(A[0] - B[0], A[1] - B[1]); return Math.max(5, Math.round(d * .6 * (1 + .15 * rank(s, a.p, b.p)) * mul(s, p, 'trade'))); };
+  const worth = (s, p, a, b) => { const A = s.mid(a), B = s.mid(b), d = hyp(A[0] - B[0], A[1] - B[1]); return Math.max(5, Math.round(d * .6 * (1 + .15 * rank(s, a.p, b.p)) * mul(s, p, 'trade'))); };
   function send(s, u, b, q) { const o = { t: 'route', id: b.id, q: b.p, back: false }; if (q) s.give(u, o, true); else s.give(u, o); u.went = true; }
   function auto(s, u) { // a new trader sets out for the best town it knows
-    let b = null, best = -1; for (const q of others(s, u.p)) { if (!knows(s, u.p, q)) continue; const t = town(s, q); if (!t) continue; const v = 100 - s.units.filter(o => o.p === u.p && o.ord && o.ord.t === 'route' && o.ord.q === q).length * 40 + rank(s, u.p, q) * 5 + (q === 0 ? 12 : 0); if (v > best) { best = v; b = t; } }
+    let b = null, best = -1; for (const q of others(s, u.p)) { if (!knows(s, u.p, q)) continue; const t = town(s, q); if (!t) continue; const v = 100 - s.units.filter(o => o.p === u.p && o.ord && o.ord.t === 'route' && o.ord.q === q).length * 40 + rank(s, u.p, q) * 5 + (of(s, q) ? 12 : 0); if (v > best) { best = v; b = t; } }
     if (b) send(s, u, b); return !!b;
   }
   function route(s, u, o) { // one step of a trader's round
@@ -73,20 +79,20 @@
     if (!goal || goal.dead) { if (o.back) { o.h = 0; return; } const t = town(s, o.q); if (t && t.id !== o.id) { o.id = t.id; return; } u.went = false; return s.next(u); }
     if (o.rest > s.tick) { u.st = 'idle'; return; }
     const r = s.goTo(u, goal.x, goal.y, goal.x + goal.sz, goal.y + goal.sz, REACH + .2); if (r < 0) { u.fail = 0; u.rt = s.tick + 60; return; } if (!r) return;
-    const m = s.mid(goal); u.f = Math.atan2(m[1] - u.y, m[0] - u.x); o.rest = s.tick + 24;
+    const m = s.mid(goal); u.f = atan2(m[1] - u.y, m[0] - u.x); o.rest = s.tick + 24;
     if (!o.back) {
       const h = dropAt(s, u.p, u.x, u.y); if (!h) return; const n = worth(s, u.p, h, goal); u.carry = { r: 'g', n }; o.back = true; o.h = h.id;
-      const Q = s.players[goal.p]; if (Q) { const g = Math.round(n * .35); Q.res.g += g; if (s.peace.earned[goal.p] != null) s.peace.earned[goal.p] += g; if (goal.p === 0) s.emit('traded', { p: 0, x: u.x, y: u.y, n: g }); }
-      if (u.p === 0 || goal.p === 0) meet(s, u.p || goal.p); warm(s, u.p, goal.p, .6); fame(s, u.p, 1); s.learnXp(u.p, 1);
+      const Q = s.players[goal.p]; if (Q) { const g = Math.round(n * .35); Q.res.g += g; if (s.peace.earned[goal.p] != null) s.peace.earned[goal.p] += g; if (of(s, goal.p)) s.emit('traded', { p: goal.p, x: u.x, y: u.y, n: g }); }
+      meet(s, u.p, goal.p); meet(s, goal.p, u.p); warm(s, u.p, goal.p, .6); fame(s, u.p, 1); s.learnXp(u.p, 1);
     } else {
-      if (u.carry) { const n = u.carry.n; s.deposit(u); s.peace.earned[u.p] += n; if (u.p === 0) s.emit('traded', { p: 0, x: u.x, y: u.y, n }); }
+      if (u.carry) { const n = u.carry.n; s.deposit(u); s.peace.earned[u.p] += n; if (of(s, u.p)) s.emit('traded', { p: u.p, x: u.x, y: u.y, n }); }
       o.back = false; o.h = 0; if (u.q.length) s.next(u);
     }
   }
-  function meet(s, q) {
-    if (!q || s.peace.met[q]) return; s.peace.met[q] = s.tick || 1; fame(s, 0, 15); const t = town(s, q), P = s.players[q];
-    say(s, q, (TALK[WHO[P.name]] || TALK.ysolde).meet); if (t) s.reveal(t.x + 2, t.y + 2, 4);
-    s.emit('met', { q, p: 0, x: t ? t.x + 2 : null, y: t ? t.y + 2 : null, text: `You have met ${P.name} of ${D.PEOPLES[P.people].n}` }); s.peace.next = Math.max(s.peace.next, s.tick + 45 * SEC);
+  function meet(s, p, q) {
+    const E = of(s, p); if (!E || E.met[q]) return; E.met[q] = s.tick || 1; fame(s, p, 15); const t = town(s, q), P = s.players[q];
+    say(s, p, q, (TALK[WHO[P.name]] || TALK.ysolde).meet); if (t) s.reveal(t.x + 2, t.y + 2, 4, p);
+    s.emit('met', { q, p, x: t ? t.x + 2 : null, y: t ? t.y + 2 : null, text: `You have met ${P.name} of ${D.PEOPLES[P.people].n}` }); E.next = Math.max(E.next, s.tick + 45 * SEC);
   }
 
   /* ---------- discoveries ---------- */
@@ -96,8 +102,8 @@
   }
   function learned(s, p, id) {
     const P = s.players[p], T = DISC[id], h = town(s, p); P.disc[id] = s.tick || 1; delete P.study.got[id]; if (P.study.cur === id) P.study.cur = null; s.uc = {}; s.count(); fame(s, p, 5 * T.tier);
-    if (T.map && p === 0) { for (let i = 0; i < s.fog.length; i++) if (!s.fog[i]) s.fog[i] = 1; for (const e of s.sites.concat(s.blds)) e.seen = true; for (const q of others(s, 0)) meet(s, q); }
-    if (p === 0) { const next = P.study.plan && P.study.plan.find(k => !lock(s, p, k)); if (next) { P.study.cur = next; P.study.plan = P.study.plan.filter(k => k !== next); } }
+    if (T.map && of(s, p)) { const F = s.fogs[p]; for (let i = 0; i < F.length; i++) if (!F[i]) F[i] = 1; for (const e of s.sites.concat(s.blds)) e.seen |= 1 << p; for (const q of others(s, p)) meet(s, p, q); }
+    if (of(s, p)) { const next = P.study.plan && P.study.plan.find(k => !lock(s, p, k)); if (next) { P.study.cur = next; P.study.plan = P.study.plan.filter(k => k !== next); } }
     s.emit('found', { id, p, x: h ? h.x + 2 : null, y: h ? h.y + 2 : null });
   }
   // knowledge a minute, with the parts the panel lists
@@ -118,7 +124,7 @@
   // Different kinds of pleasant places near a home; four are enough for anybody.
   function charmOf(s, b) {
     const x = b.x + b.sz / 2, y = b.y + b.sz / 2, k = new Set();
-    for (const c of s.blds) { const t = BUILDINGS[c.t].charm; if (t && c.p === b.p && c.done && !c.dead && !k.has(t) && Math.hypot(c.x + c.sz / 2 - x, c.y + c.sz / 2 - y) <= CHARM_R + c.sz / 2) k.add(t); }
+    for (const c of s.blds) { const t = BUILDINGS[c.t].charm; if (t && c.p === b.p && c.done && !c.dead && !k.has(t) && hyp(c.x + c.sz / 2 - x, c.y + c.sz / 2 - y) <= CHARM_R + c.sz / 2) k.add(t); }
     return [...k].slice(0, 4);
   }
   function charm(s, p) { let n = 0; for (const b of s.blds) if (b.p === p && b.t === 'house' && b.done && !b.dead) { b.ch = charmOf(s, b); n += b.ch.length; } s.peace.charm[p] = n; }
@@ -136,16 +142,19 @@
       if (P.level && (s.tick / SEC + p) % 12 === 0) neighbour(s, P);
     }
     for (const u of s.units) if (u.t === 'trader' && !u.ord && !u.went && !u.dead) auto(s, u);
-    for (const q of others(s, 0)) if (!E.met[q]) {
-      if (s.blds.some(b => b.p === q && b.seen) || s.units.some(u => u.p === q && s.fog[(u.y | 0) * s.W + (u.x | 0)] === 2)) meet(s, q);
+    for (const P of s.seers()) if (!P.out) person(s, P.p, of(s, P.p));
+  }
+  function person(s, p, E) {
+    const F = s.fogs[p], bit = 1 << p; for (const q of others(s, p)) if (!E.met[q]) {
+      if (s.blds.some(b => b.p === q && b.seen & bit) || s.units.some(u => u.p === q && F[(u.y | 0) * s.W + (u.x | 0)] === 2)) meet(s, p, q);
     }
     // now and then a neighbour asks for something
     for (const q in E.want) if (E.want[q].until < s.tick || s.players[q].out) delete E.want[q];
     if (s.tick >= E.next) {
-      const l = others(s, 0).filter(q => E.met[q] && !E.want[q] && friend(s, 0, q) < 100); E.next = s.tick + (100 + s.rand() * 60) * SEC;
-      if (l.length) { const q = l[s.rand() * l.length | 0], r = D.RES[s.rand() * (s.players[0].age > 1 ? 4 : 2) | 0], n = 50 + 25 * s.players[0].age; E.want[q] = { r, n, until: s.tick + 240 * SEC }; say(s, q, `${ASK[r]} Could you spare ${n} ${D.RES_NAME[r].toLowerCase()}?`); s.emit('want', { q, p: 0 }); }
+      const l = others(s, p).filter(q => s.players[q].level && E.met[q] && !E.want[q] && friend(s, p, q) < 100), age = s.players[p].age; E.next = s.tick + (100 + s.rand() * 60) * SEC;
+      if (l.length) { const q = l[s.rand() * l.length | 0], r = D.RES[s.rand() * (age > 1 ? 4 : 2) | 0], n = 50 + 25 * age; E.want[q] = { r, n, until: s.tick + 240 * SEC }; say(s, p, q, `${ASK[r]} Could you spare ${n} ${D.RES_NAME[r].toLowerCase()}?`); s.emit('want', { q, p }); }
     }
-    for (const g of GOALS) if (!E.won[g.id] && met(g, s)) { E.won[g.id] = s.tick; s.emit('peacewin', { id: g.id, p: 0, n: Object.keys(E.won).length }); }
+    for (const g of GOALS) if (!E.won[g.id] && met(g, s, p)) { E.won[g.id] = s.tick; s.emit('peacewin', { id: g.id, p, n: Object.keys(E.won).length }); }
   }
   function neighbour(s, P) { // rivals keep a couple of traders on the road
     const m = s.blds.find(b => b.p === P.p && b.t === 'market' && b.done && !b.dead); if (!m || m.queue.length || !others(s, P.p).length) return;
@@ -154,14 +163,19 @@
 
   /* ---------- orders ---------- */
   function cmd(s, p, o, U) {
-    const P = s.players[p], E = s.peace, q = o.q;
+    const P = s.players[p], E = of(s, p), q = o.q, Q = s.players[q];
     if (o.c === 'route') {
-      const b = s.ents.get(o.id), l = U.filter(u => u.t === 'trader'); if (!l.length) return 'Only traders can do that'; if (!b || b.k !== 'b' || b.p === p || !E.fame[b.p] && E.fame[b.p] !== 0) return 'Choose a neighbour’s town';
+      const b = s.ents.get(o.id), l = U.filter(u => u.t === 'trader'); if (!l.length) return 'Only traders can do that'; if (!b || b.k !== 'b' || b.p === p || s.peace.fame[b.p] == null) return 'Choose a neighbour’s town';
       const t = b.t === 'market' && b.done ? b : town(s, b.p); if (!t) return 'They have nowhere to trade'; for (const u of l) send(s, u, t, o.shift); return true;
     }
     if (o.c === 'study') { const T = DISC[o.id]; if (!T) return 'Unknown discovery'; const why = lock(s, p, o.id); if (why && !/^Needs [^,]*$/.test(why)) return why; if (why === 'Already known') return why; plan(s, p, o.id); return true; }
-    if (!others(s, p).includes(q) || !E.met[q]) return 'You have not met them yet';
-    if (o.c === 'send') { const w = E.want[q]; if (!w) return 'They need nothing just now'; if (P.res[w.r] < w.n) return 'Not enough ' + D.RES_NAME[w.r].toLowerCase(); P.res[w.r] -= w.n; s.players[q].res[w.r] += w.n; delete E.want[q]; fame(s, p, 10); s.emit('thanks', { q, p, text: s.players[q].name + ' thanks you for your help' }); warm(s, p, q, 8); return true; }
+    if (!E || !others(s, p).includes(q) || !E.met[q]) return 'You have not met them yet';
+    if (o.c === 'send') { const w = E.want[q]; if (!w) return 'They need nothing just now'; if (P.res[w.r] < w.n) return 'Not enough ' + D.RES_NAME[w.r].toLowerCase(); P.res[w.r] -= w.n; s.players[q].res[w.r] += w.n; delete E.want[q]; fame(s, p, 10); if (of(s, q)) s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${w.n} ${D.RES_NAME[w.r].toLowerCase()}` }); s.emit('thanks', { q, p, text: s.players[q].name + ' thanks you for your help' }); warm(s, p, q, 8); return true; }
+    if (Q.human || !Q.level) { // the neighbour is a person: share anything, and ask for anything
+      const r = D.RES.includes(o.r) ? o.r : 'g', what = '100 ' + D.RES_NAME[r].toLowerCase(), F = of(s, q);
+      if (o.c === 'gift') { if (P.res[r] < 100) return 'Not enough ' + D.RES_NAME[r].toLowerCase(); P.res[r] -= 100; Q.res[r] += 100; s.emit('thanks', { q, p, text: `You sent ${Q.name} ${what}` }); s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${what}` }); if (!((E.gift[q] || 0) > s.tick)) { E.gift[q] = s.tick + 60 * SEC; warm(s, p, q, 4); } return true; }
+      if (o.c === 'ask') { if (F.want[p]) return `${Q.name} has not answered your last request yet`; if (!F.met[p]) return `${Q.name} has not met you yet`; F.want[p] = { r, n: 100, until: s.tick + 180 * SEC }; s.emit('gifted', { q: p, p: q, ask: 1, text: `${P.name} asks for ${what}` }); s.emit('thanks', { q, p, text: `You asked ${Q.name} for ${what}` }); return true; }
+    }
     if (o.c === 'gift') { if ((E.gift[q] || 0) > s.tick) return 'They are still enjoying your last gift'; if (P.res.g < 100) return 'Not enough gold'; if (friend(s, p, q) >= 100) return 'You could not be closer'; P.res.g -= 100; s.players[q].res.g += 100; E.gift[q] = s.tick + 60 * SEC; s.emit('thanks', { q, p, text: s.players[q].name + ' is pleased with your gift' }); warm(s, p, q, 4); return true; }
     return 'Unknown order';
   }
@@ -171,6 +185,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
+  const PEACE = { of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);

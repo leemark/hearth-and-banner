@@ -125,7 +125,8 @@
   const form = Object.assign({ map: 'green', size: 'medium', opponents: 1, level: 'easy', people: 'thornwick', rich: false, mode: 'peace' }, store.get('form', {}));
   if (!['stand', 'conquest'].includes(form.mode)) form.mode = 'peace';
   if (!D.MAPS[form.map]) form.map = 'green'; if (!D.SIZES[form.size]) form.size = 'medium'; if (!D.LEVELS[form.level]) form.level = 'easy'; if (!D.PEOPLES[form.people]) form.people = 'thornwick';
-  const me = () => sim.players[0];
+  let ME = 0; // your number among the players: 0, or 1 as a guest in a friend's world
+  const me = () => sim.players[ME], my = () => PC().of(sim, ME), NT = () => (has('NET') && NET.active ? NET : null);
   const set = (el, k, v) => { if (el['_' + k] !== v) { el['_' + k] = v; if (k === 'html') el.innerHTML = v; else if (k === 'text') el.textContent = v; else if (k === 'w') el.style.width = v; else if (k === 'hidden') el.hidden = v; else if (k === 'cls') el.className = v; else el.setAttribute(k, v); } };
   const time = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
   const dt = () => (has('SIM') && SIM.DT) || .05;
@@ -182,24 +183,24 @@
   }
 
   /* ---------- commands ---------- */
-  const cmd = o => (G().cmd ? G().cmd(o) : sim.cmd(0, o));
+  const cmd = o => (G().cmd ? G().cmd(o) : sim.cmd(ME, o));
   const err = t => { UI.toast(t, 'bad'); snd('error'); };
   const setMode = m => { if (V().setMode) V().setMode(m); else V().mode = m; };
-  const mine = es => es.length && es.every(e => e.k !== 'r' && e.p === 0);
+  const mine = es => es.length && es.every(e => e.k !== 'r' && e.p === ME);
   function unitStats(t, own) {
     const s = sim && own !== false && sim.us ? sim.us(own || 0, t) : D.UNITS[t], u = D.UNITS[t];
     const bon = u.bonus ? Object.entries(u.bonus).map(([k, v]) => `+${v} vs ${({ bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers', inf: 'infantry', vil: 'villagers', siege: 'siege' })[k]}`).join(', ') : '';
     return `Health ${num(s.hp)} · ${u.heal ? `Heals ${num(s.heal || u.heal)} a second` : 'Attack ' + num(s.atk)}${s.rng ? ' · Range ' + num(s.rng) : ''} · Armour ${num(s.ma)}/${num(s.pa)} · Speed ${num(s.spd)}${bon ? '<br>' + bon : ''}`;
   }
   function place(t) {
-    const c = sim.costOf('b', t), m = sim.missing(0, c);
+    const c = sim.costOf('b', t), m = sim.missing(ME, c);
     if (m) return err('Not enough ' + D.RES_NAME[m].toLowerCase());
     snd('click'); setMode({ m: 'place', t });
   }
   function shortest(bs) { return bs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a)); }
   function train(bs, id, n) {
     for (let i = 0; i < n; i++) {
-      if (i && sim.missing(0, sim.costOf('u', id))) break;
+      if (i && sim.missing(ME, sim.costOf('u', id))) break;
       if (cmd({ c: 'train', b: shortest(bs).id, id }) !== true) break;
       if (!i) snd('click');
     }
@@ -209,8 +210,8 @@
     try { n = sim.nearestNode(res, u.x, u.y, 40, 0, 0); } catch (e) { n = null; }
     if (n && typeof n === 'number') n = sim.ents.get(n);
     if (!n && res === 'f') {
-      const busy = new Set(sim.units.filter(o => o.p === 0 && o.ord).map(o => o.ord.id));
-      n = sim.blds.filter(b => b.p === 0 && b.t === 'farm' && b.done && !busy.has(b.id)).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+      const busy = new Set(sim.units.filter(o => o.p === ME && o.ord).map(o => o.ord.id));
+      n = sim.blds.filter(b => b.p === ME && b.t === 'farm' && b.done && !busy.has(b.id)).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
     }
     if (!n) return err(`No ${D.RES_NAME[res].toLowerCase()} within reach. ${res === 'f' ? 'Build a farm.' : ''}`);
     if (cmd({ c: 'gather', ids, id: n.id }) === true) snd('order');
@@ -218,7 +219,7 @@
   /* The Captain: found on the map, or inside a shelter. */
   function hero() {
     const h = sim.ents.get(me().heroId); if (h && h.hp > 0) return h;
-    for (const b of sim.blds) if (b.p === 0 && b.gar) for (const u of b.gar) if (u.t === 'hero') return u;
+    for (const b of sim.blds) if (b.p === ME && b.gar) for (const u of b.gar) if (u.t === 'hero') return u;
     return null;
   }
   const coolOf = (h, a) => Math.max(0, Math.ceil((((h.cds || {})[a] || 0) - sim.tick) * dt()));
@@ -266,7 +267,7 @@
   function bell() { if (cmd({ c: 'bell' }) === true) snd('order'); refresh(); }
   function repair(ids) {
     const u = sim.ents.get(ids[0]);
-    const b = sim.blds.filter(b => b.p === 0 && (!b.done || b.hp < sim.bs(0, b.t).hp - 1)).map(b => [Math.hypot(b.x + b.sz / 2 - u.x, b.y + b.sz / 2 - u.y), b]).sort((a, b) => a[0] - b[0])[0];
+    const b = sim.blds.filter(b => b.p === ME && (!b.done || b.hp < sim.bs(ME, b.t).hp - 1)).map(b => [Math.hypot(b.x + b.sz / 2 - u.x, b.y + b.sz / 2 - u.y), b]).sort((a, b) => a[0] - b[0])[0];
     if (!b) return err('Nothing needs building or repair');
     if (cmd({ c: 'help', ids, id: b[1].id }) === true) snd('order');
   }
@@ -289,8 +290,8 @@
       const vil = es.every(e => e.t === 'villager'), anyVil = es.some(e => e.t === 'villager');
       if (vil && page !== 'orders') {
         (page === 'town' ? D.CITY_MENU : page === 'build' ? D.BUILD_MENU.filter(t => !sim.peace || t !== 'wonder') : D.WALL_MENU).forEach((t, i) => {
-          const b = D.BUILDINGS[t], s = sim.bs ? sim.bs(0, t) : b;
-          put(i, { kind: 'make', art: ['b', t, color, Math.max(age, b.age)], name: b.n, cost: sim.costOf('b', t), lock: sim.lock(0, 'b', t), desc: b.d, stats: `Health ${num(s.hp)}${b.pop ? ' · Room for ' + b.pop : ''}${b.atk ? ' · Attack ' + num(s.atk || b.atk) + ' · Range ' + num(s.rng || b.rng) : ''} · ${b.sz}×${b.sz} tiles`, act: () => place(t) });
+          const b = D.BUILDINGS[t], s = sim.bs ? sim.bs(ME, t) : b;
+          put(i, { kind: 'make', art: ['b', t, color, Math.max(age, b.age)], name: b.n, cost: sim.costOf('b', t), lock: sim.lock(ME, 'b', t), desc: b.d, stats: `Health ${num(s.hp)}${b.pop ? ' · Room for ' + b.pop : ''}${b.atk ? ' · Attack ' + num(s.atk || b.atk) + ' · Range ' + num(s.rng || b.rng) : ''} · ${b.sz}×${b.sz} tiles`, act: () => place(t) });
         });
         return out;
       }
@@ -301,15 +302,15 @@
         order(2, 'repair', 'Help build or repair', 'Goes to the nearest unfinished or damaged building.', () => repair(ids));
         [['f', 'Gather food'], ['w', 'Chop wood'], ['g', 'Mine gold'], ['s', 'Quarry stone']].forEach(([r, n], i) => order(5 + i, r, n, 'Sends them to the nearest source.', () => nearest(ids, r)));
       } else if (PC() && es.every(e => e.t === 'trader')) {
-        const P = PC(), h = sim.blds.find(b => b.p === 0 && b.t === 'market' && b.done) || P.town(sim, 0), l = P.others(sim, 0).filter(q => sim.peace.met[q]);
-        l.forEach((q, i) => { const t = P.town(sim, q); if (t) order(i, 'cart', 'Trade with ' + sim.players[q].name, `Goes back and forth between your market and their town. Each round trip brings about ${h ? P.worth(sim, 0, h, t) : 0} gold and warms your friendship.`, () => { if (cmd({ c: 'route', ids, id: t.id }) === true) { snd('order'); if (V().flash) V().flash(t); } }, { badge: h ? '+' + P.worth(sim, 0, h, t) : '', on: es.every(e => e.ord && e.ord.t === 'route' && e.ord.q === q) }); });
+        const P = PC(), h = sim.blds.find(b => b.p === ME && b.t === 'market' && b.done) || P.town(sim, ME), l = P.others(sim, ME).filter(q => my().met[q]);
+        l.forEach((q, i) => { const t = P.town(sim, q); if (t) order(i, 'cart', 'Trade with ' + sim.players[q].name, `Goes back and forth between your market and their town. Each round trip brings about ${h ? P.worth(sim, ME, h, t) : 0} gold and warms your friendship.`, () => { if (cmd({ c: 'route', ids, id: t.id }) === true) { snd('order'); if (V().flash) V().flash(t); } }, { badge: h ? '+' + P.worth(sim, ME, h, t) : '', on: es.every(e => e.ord && e.ord.t === 'route' && e.ord.q === q) }); });
       } else {
         const held = es.every(e => e.hold);
         order(2, 'patrol', 'Patrol', 'Walk back and forth between here and a place you choose, and fight on the way.', () => { snd('click'); setMode({ m: 'patrol' }); });
         order(5, 'hold', held ? 'Hold ground: on' : 'Hold ground: off', held ? 'They fight what is in reach and never chase. Press to let them chase again.' : 'Stand here and fight only what is in reach.', () => { if (cmd({ c: 'hold', ids, on: !es.every(e => e.hold) }) === true) snd('order'); }, { on: held });
         order(0, 'amove', 'Attack-move', 'March to a place and fight everything on the way.', () => { snd('click'); setMode({ m: 'amove' }); });
       }
-      order(10, 'shelter', 'Shelter', 'Go inside a town centre, watchtower or castle. They heal there, and archers and villagers add arrows.', () => { snd('click'); setMode({ m: 'garrison' }); }, { lock: sim.blds.some(b => b.p === 0 && b.done && D.BUILDINGS[b.t].gar) ? null : 'Needs a town centre, tower or castle' });
+      order(10, 'shelter', 'Shelter', 'Go inside a town centre, watchtower or castle. They heal there, and archers and villagers add arrows.', () => { snd('click'); setMode({ m: 'garrison' }); }, { lock: sim.blds.some(b => b.p === ME && b.done && D.BUILDINGS[b.t].gar) ? null : 'Needs a town centre, tower or castle' });
       if (anyVil) order(sim.peace ? 9 : 3, 'drop', 'Return cargo', 'Carries the load to the nearest drop-off.', () => { if (cmd({ c: 'drop', ids }) === true) snd('order'); }, { lock: es.some(e => e.carry && e.carry.n > 0) ? null : 'Not carrying anything' });
       if (es.some(e => e.t === 'hero')) Object.entries(D.SPELLS || {}).forEach(([a, S], i) => {
         const h = es.find(e => e.t === 'hero'), left = coolOf(h, a);
@@ -324,25 +325,25 @@
     if (same) {
       (B.trains || []).forEach((id, i) => {
         const u = D.UNITS[id], n = done.reduce((a, b) => a + b.queue.filter(q => q.id === id).length, 0);
-        put(i, { kind: 'make', art: ['u', id, color, age], name: 'Train ' + u.n.toLowerCase(), cost: sim.costOf('u', id), lock: sim.lock(0, 'u', id), desc: u.d + (touch() ? '' : ' Shift for five.'), stats: unitStats(id), badge: n ? String(n) : '', act: sh => train(done, id, sh ? 5 : 1) });
+        put(i, { kind: 'make', art: ['u', id, color, age], name: 'Train ' + u.n.toLowerCase(), cost: sim.costOf('u', id), lock: sim.lock(ME, 'u', id), desc: u.d + (touch() ? '' : ' Shift for five.'), stats: unitStats(id), badge: n ? String(n) : '', act: sh => train(done, id, sh ? 5 : 1) });
       });
       let slot = B.trains || t === 'market' ? 5 : 0;
       if (t === 'market') {
         slot = 10;
         ['f', 'w', 's'].forEach((r, i) => {
           const n = D.RES_NAME[r].toLowerCase(), cost = { g: buyPrice(r) }, get = sellPrice(r);
-          put(i, { kind: 'trade', icon: r, sign: '+', name: `Buy 100 ${n}`, cost, badge: String(cost.g), desc: 'Each purchase raises the price.', act: sh => { for (let k = 0; k < (sh ? 5 : 1); k++) if ((k && sim.missing(0, { g: buyPrice(r) })) || cmd({ c: 'trade', buy: r }) !== true) break; snd('click'); } });
+          put(i, { kind: 'trade', icon: r, sign: '+', name: `Buy 100 ${n}`, cost, badge: String(cost.g), desc: 'Each purchase raises the price.', act: sh => { for (let k = 0; k < (sh ? 5 : 1); k++) if ((k && sim.missing(ME, { g: buyPrice(r) })) || cmd({ c: 'trade', buy: r }) !== true) break; snd('click'); } });
           put(5 + i, { kind: 'trade', icon: r, sign: '−', name: `Sell 100 ${n}`, cost: { [r]: 100 }, badge: '+' + get, desc: `Brings ${get} gold. ` + 'Each sale lowers the price.', act: sh => { for (let k = 0; k < (sh ? 5 : 1); k++) if ((k && me().res[r] < 100) || cmd({ c: 'trade', sell: r }) !== true) break; snd('click'); } });
         });
       }
-      if (sim.peace && t === 'market') { const n = done.reduce((a, b) => a + b.queue.length, 0); put(3, { kind: 'make', art: ['u', 'trader', color, Math.max(2, age)], name: 'Train trader', cost: sim.costOf('u', 'trader'), lock: sim.lock(0, 'u', 'trader'), desc: D.UNITS.trader.d + ' Sets out by itself for a town you have met.', stats: `Health ${D.UNITS.trader.hp}`, badge: n ? String(n) : '', act: sh => train(done, 'trader', sh ? 5 : 1) }); }
-      for (const id of sim.techsAt(0, t)) {
+      if (sim.peace && t === 'market') { const n = done.reduce((a, b) => a + b.queue.length, 0); put(3, { kind: 'make', art: ['u', 'trader', color, Math.max(2, age)], name: 'Train trader', cost: sim.costOf('u', 'trader'), lock: sim.lock(ME, 'u', 'trader'), desc: D.UNITS.trader.d + ' Sets out by itself for a town you have met.', stats: `Health ${D.UNITS.trader.hp}`, badge: n ? String(n) : '', act: sh => train(done, 'trader', sh ? 5 : 1) }); }
+      for (const id of sim.techsAt(ME, t)) {
         const T = D.TECHS[id]; let i = slot;
         const inq = done.some(b => b.queue.some(q => q.id === id));
         if (T.to) i = 4; else slot++;
         while (!T.to && out[i]) i = slot++;
         if (i > 13) break;
-        put(i, { kind: 'tech', icon: T.to ? 'crown' : T.ic, name: T.to ? 'Advance to the ' + T.n : T.n, cost: sim.costOf('t', id), lock: inq ? 'Under way' : sim.lock(0, 't', id), desc: T.d, stats: `Takes ${T.time} seconds`, big: !!T.to, act: () => { if (cmd({ c: 'research', b: shortest(done).id, id }) === true) snd('click'); } });
+        put(i, { kind: 'tech', icon: T.to ? 'crown' : T.ic, name: T.to ? 'Advance to the ' + T.n : T.n, cost: sim.costOf('t', id), lock: inq ? 'Under way' : sim.lock(ME, 't', id), desc: T.d, stats: `Takes ${T.time} seconds`, big: !!T.to, act: () => { if (cmd({ c: 'research', b: shortest(done).id, id }) === true) snd('click'); } });
       }
     }
     if (es.some(e => D.BUILDINGS[e.t].gar)) order(12, 'out', 'Everyone out', 'Sends everyone inside back to what they were doing.', () => { for (const b of es) if ((b.gar || []).length && cmd({ c: 'ungarrison', b: b.id }) !== true) break; snd('order'); }, { lock: es.some(e => (e.gar || []).length) ? null : 'Nobody is inside' });
@@ -374,7 +375,7 @@
   function drawCmds(es) {
     cmds = build(es);
     for (let i = 0; i < 15; i++) {
-      const c = cmds[i], o = btns[i], poor = c && c.cost && !c.lock && sim.missing(0, c.cost);
+      const c = cmds[i], o = btns[i], poor = c && c.cost && !c.lock && sim.missing(ME, c.cost);
       const sig = c ? [c.name, c.kind, c.icon, c.art, c.lock, poor, c.badge, c.danger, c.on, c.cool].join('|') : '';
       if (sig === o.sig) continue; o.sig = sig;
       if (!c) { o.b.className = 'cb empty'; o.b.tabIndex = -1; o.b.removeAttribute('aria-label'); continue; }
@@ -436,11 +437,11 @@
   const maxHp = e => (sim.maxHp ? sim.maxHp(e) : e.k === 'u' ? sim.us(e.p, e.t).hp : sim.bs(e.p, e.t).hp);
   const hpCls = f => (f > .6 ? '' : f > .3 ? 'mid' : 'low');
   function drawSite(e) {
-    const S = D.SITES[e.t], own = e.owner >= 0 ? sim.players[e.owner] : null, c = e.cap, pk = [e.id, e.owner, e.done].join(), who = p => (p === 0 ? 'you' : esc(names(p)));
+    const S = D.SITES[e.t], own = e.owner >= 0 ? sim.players[e.owner] : null, c = e.cap, pk = [e.id, e.owner, e.done].join(), who = p => (p === ME ? 'you' : esc(names(p)));
     if (one.pk !== pk) { one.pk = pk; paint(one.cv, 's', e.t, own ? own.color : null, !!e.done); }
     set(one.h, 'text', S.n);
     set(one.sub, 'html', e.t === 'shrine' ? (own ? `<i class="dot" style="background:${own.color}"></i>Held by ${who(e.owner)}` : 'Nobody holds it') : e.done ? { chest: 'Already claimed', camp: 'Cleared', ruin: 'Explored' }[e.t] : { chest: 'Unclaimed', camp: 'Guarded', ruin: 'Unexplored' }[e.t]);
-    set(one.bar, 'hidden', !c); if (c) { set(one.bar.firstChild, 'w', Math.round(c.v * 100) + '%'); set(one.bar.firstChild, 'cls', 'node'); set(one.bar.lastChild, 'text', `${e.t === 'shrine' ? 'Claimed' : 'Searched'} by ${c.p === 0 ? 'you' : names(c.p)}: ${Math.round(c.v * 100)}%`); }
+    set(one.bar, 'hidden', !c); if (c) { set(one.bar.firstChild, 'w', Math.round(c.v * 100) + '%'); set(one.bar.firstChild, 'cls', 'node'); set(one.bar.lastChild, 'text', `${e.t === 'shrine' ? 'Claimed' : 'Searched'} by ${c.p === ME ? 'you' : names(c.p)}: ${Math.round(c.v * 100)}%`); }
     set(one.stats, 'html', e.done ? '' : `<p class="desc">${esc(S.d)}</p>`); set(one.work, 'hidden', true);
   }
   function drawSel(es) {
@@ -467,7 +468,7 @@
       const N = D.NODES[e.t], f = e.n / (e.max || N.amt); set(one.h, 'text', N.n); set(one.sub, 'html', 'Gives ' + D.RES_NAME[N.r].toLowerCase());
       set(bar, 'w', f * 100 + '%'); set(bar, 'cls', 'node'); set(btx, 'text', `${Math.ceil(e.n)} left`); set(one.stats, 'html', ''); set(one.work, 'hidden', true); return;
     }
-    const pl = sim.players[e.p], own = e.p === 0, mx = maxHp(e), f = Math.max(0, Math.min(1, e.hp / mx)), stat = (i, v, l) => `<span title="${l}">${ic(i)}<b>${v}</b><small>${l}</small></span>`;
+    const pl = sim.players[e.p], own = e.p === ME, mx = maxHp(e), f = Math.max(0, Math.min(1, e.hp / mx)), stat = (i, v, l) => `<span title="${l}">${ic(i)}<b>${v}</b><small>${l}</small></span>`;
     set(bar, 'w', Math.round(f * 1000) / 10 + '%'); set(bar, 'cls', hpCls(f)); set(btx, 'text', `${Math.ceil(e.hp)} / ${Math.round(mx)}`);
     const who = own ? '' : `<i class="dot" style="background:${pl.color}"></i>${esc(pl.name || D.PEOPLES[pl.people].n)}`;
     if (e.k === 'u') {
@@ -508,7 +509,7 @@
 
   /* ---------- top bar ---------- */
   function makeTop() {
-    for (const r of D.RES) { const el = $('#r-' + r); el.innerHTML = ic(r) + '<b>0</b><small></small>'; tipOn(el, () => { if (!sim) return ''; const n = sim.workers(0)[r]; return `<h3>${D.RES_NAME[r]}</h3><p>${n || 'No'} villager${n === 1 ? '' : 's'} gathering.</p>`; }); }
+    for (const r of D.RES) { const el = $('#r-' + r); el.innerHTML = ic(r) + '<b>0</b><small></small>'; tipOn(el, () => { if (!sim) return ''; const n = sim.workers(ME)[r]; return `<h3>${D.RES_NAME[r]}</h3><p>${n || 'No'} villager${n === 1 ? '' : 's'} gathering.</p>`; }); }
     $('#r-pop').innerHTML = ic('pop') + '<b>0/0</b>';
     tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${!me().cap ? 'You are on the march, without a town.' : me().pop >= me().cap ? (me().cap >= D.POP_MAX ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
     $('#b-idle').innerHTML = ic('idle') + '<b>0</b>'; press($('#b-idle'), () => cycle('v')); tipOn($('#b-idle'), () => '<h3>Idle villagers<kbd>.</kbd></h3><p>Jumps to the next villager with nothing to do.</p>');
@@ -518,10 +519,10 @@
     press($('#mode button'), () => { setMode(null); refresh(); });
   }
   function drawTop() {
-    const p = me(), w = sim.workers(0);
+    const p = me(), w = sim.workers(ME);
     for (const r of D.RES) { const el = $('#r-' + r); set(el.children[1], 'text', String(Math.floor(p.res[r]))); set(el.children[2], 'text', w[r] ? String(w[r]) : ''); }
     set($('#r-pop').children[1], 'text', p.cap ? p.pop + '/' + p.cap : String(p.pop)); set($('#r-pop'), 'cls', 'res pop' + (!p.cap ? '' : p.pop >= p.cap ? ' full' : p.cap - p.pop <= 2 ? ' near' : ''));
-    let adv = null; for (const b of sim.blds) if (b.p === 0 && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
+    let adv = null; for (const b of sim.blds) if (b.p === ME && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
     const a = $('#age'), f = adv ? 1 - adv.left / adv.total : 0; set(a.children[0], 'text', D.AGES[p.age]); set(a.children[1], 'text', adv ? `${D.TECHS[adv.id].n} ${Math.floor(f * 100)}%` : ''); set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : '');
     set($('#clock'), 'text', time(sim.tick * dt()));
     const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
@@ -537,7 +538,7 @@
   function wonderLeft(b) { const v = b.wonderT; return v == null ? D.WONDER_TIME : v; }
 
   function cycle(kind) {
-    const list = kind === 'h' ? sim.blds.filter(b => b.p === 0 && b.t === 'tc') : sim.units.filter(u => u.p === 0 && (u.t === 'villager') === (kind === 'v') && u.st === 'idle' && !u.ord);
+    const list = kind === 'h' ? sim.blds.filter(b => b.p === ME && b.t === 'tc') : sim.units.filter(u => u.p === ME && (u.t === 'villager') === (kind === 'v') && u.st === 'idle' && !u.ord);
     if (!list.length) return UI.toast(kind === 'v' ? 'No idle villagers' : kind === 'h' ? 'You have no town centre' : 'No idle soldiers');
     let i = list.findIndex(u => u.id > (cyc[kind] || 0)); if (i < 0) i = 0;
     const u = list[i]; cyc[kind] = u.id; snd('select');
@@ -545,26 +546,26 @@
   }
 
   /* ---------- adviser ---------- */
-  const own = (t, done) => sim.blds.filter(b => b.p === 0 && (!t || t.includes(b.t)) && (!done || b.done)).length;
+  const own = (t, done) => sim.blds.filter(b => b.p === ME && (!t || t.includes(b.t)) && (!done || b.done)).length;
   const STEPS0 = [
     ['Gather food', 'Select your villagers, then % the berries or sheep near your town centre.', () => me().stats.gathered.f > 0],
-    ['Train villagers until you have 8', 'Select the town centre and train more. Never let it stand idle.', () => sim.units.filter(u => u.p === 0 && u.t === 'villager').length >= 8],
+    ['Train villagers until you have 8', 'Select the town centre and train more. Never let it stand idle.', () => sim.units.filter(u => u.p === ME && u.t === 'villager').length >= 8],
     ['Build a house', 'Select a villager, choose Build, then House. Each one makes room for five.', () => own(['house'], 1) > 0],
-    ['Explore with your Captain', 'Send your Captain (Y) to a treasure, bandit camp or ruin beyond the fields.', () => !sim.sites || !sim.sites.length || sim.sites.some(s => (s.done && s.by === 0) || s.owner === 0)],
+    ['Explore with your Captain', 'Send your Captain (Y) to a treasure, bandit camp or ruin beyond the fields.', () => !sim.sites || !sim.sites.length || sim.sites.some(s => (s.done && s.by === 0) || s.owner === ME)],
     ['Chop wood', 'Send three or four villagers to the trees.', () => me().stats.gathered.w > 0],
     ['Build a mill or lumber camp', 'Place it right beside the food or trees so nobody walks far.', () => own(['mill', 'lumber'], 1) > 0],
     ['Build a barracks', 'It costs 150 wood and trains your first soldiers.', () => own(['barracks'], 1) > 0],
     ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
-    ['Train an army of 8', 'Mix spearmen and archers. Attack-move sends them out to fight.', () => sim.units.filter(u => u.p === 0 && u.t !== 'villager').length >= 8],
+    ['Train an army of 8', 'Mix spearmen and archers. Attack-move sends them out to fight.', () => sim.units.filter(u => u.p === ME && u.t !== 'villager').length >= 8],
   ];
   const PSTEPS = [
     STEPS0[0], STEPS0[1],
     ['Choose a discovery', 'Press the book at the top right (K). Your people think it over while they work.', () => me().study.cur || Object.keys(me().disc).length > 0],
     STEPS0[2], STEPS0[4],
-    ['Meet a neighbour', 'Send your Captain (Y) out to explore. The other towns are friendly.', () => Object.keys(sim.peace.met).length > 0], STEPS0[5],
+    ['Meet a neighbour', 'Send your Captain (Y) out to explore. The other towns are friendly.', () => Object.keys(my().met).length > 0], STEPS0[5],
     ['Plant a garden', 'Discover Pottery first. Then select a villager, choose Town, and set the garden among your houses.', () => own(['garden'], 1) > 0],
     ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
-    ['Send out a trader', 'Build a market and train a trader there. It finds its own way to a neighbour.', () => sim.peace.earned[0] > 0 || sim.units.some(u => u.p === 0 && u.t === 'trader')],
+    ['Send out a trader', 'Build a market and train a trader there. It finds its own way to a neighbour.', () => sim.peace.earned[ME] > 0 || sim.units.some(u => u.p === ME && u.t === 'trader')],
     ['Build a library', 'Discover Writing first. Libraries bring new discoveries sooner.', () => own(['library'], 1) > 0],
   ];
   function drawGoals() {
@@ -611,7 +612,7 @@
   const perkHtml = i => `<fieldset class="perks"><legend>Choose a keepsake for your Captain</legend><div>${CAMPAIGN.MISSIONS[i].perks.map(k => `<button type="button" data-p="${k}" aria-pressed="${G().progress().perks[i] === k}"><b>${D.PERKS[k].n}</b><small>${D.PERKS[k].d}</small></button>`).join('')}</div></fieldset>`;
   function wirePerks(d, i) { d.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { snd('click'); G().pickPerk(i, b.dataset.p); d.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); })); }
   function missionOver() {
-    const m = sim.mission, i = CAMPAIGN.indexOf(m.id), M = CAMPAIGN.MISSIONS[i], win = sim.over.winner === 0, last = i === CAMPAIGN.MISSIONS.length - 1, P = me().stats;
+    const m = sim.mission, i = CAMPAIGN.indexOf(m.id), M = CAMPAIGN.MISSIONS[i], win = sim.over.winner === ME, last = i === CAMPAIGN.MISSIONS.length - 1, P = me().stats;
     const li = g => `<li class="${m.got[g.id] ? 'ok' : 'no'}"><i>${m.got[g.id] ? ic('check') : ''}</i>${g.t}${g.opt ? ' <small>extra</small>' : ''}</li>`;
     openDialog('over', `<h1 class="${win ? 'won' : 'lost'}">${win ? (last ? 'The road ends' : 'Victory') : 'Defeat'}</h1><p class="lead">${win ? M.win : esc(m.text) + ' ' + M.lose}</p>
       <ul class="results">${M.goals.filter(g => win || !g.end).map(li).join('')}</ul><p class="tally">${time(sim.tick * dt())} played. ${P.kills} enemies beaten, ${P.lost} of yours lost.</p>
@@ -624,7 +625,7 @@
     const el = $('#adviser'); if (sim.mission) return drawGoals();
     if (store.get('adviser', 'on') === 'off' || UI._advOff) { set(el, 'hidden', true); return; }
     const STEPS = sim.peace ? PSTEPS : STEPS0; STEPS.forEach((s, i) => { try { if (!steps[i] && s[2]()) steps[i] = true; } catch (e) { /* stat not there yet */ } });
-    const cur = STEPS.findIndex((s, i) => !steps[i]), small = UI._advSmall, sig = [cur, small, STEPS.map((s, i) => +!!steps[i]).join(''), cur < 0 && PC() ? PC().GOALS.map(g => g.now(sim) + '' + !!sim.peace.won[g.id]).join() : ''].join('|');
+    const cur = STEPS.findIndex((s, i) => !steps[i]), small = UI._advSmall, sig = [cur, small, STEPS.map((s, i) => +!!steps[i]).join(''), cur < 0 && PC() ? PC().GOALS.map(g => g.now(sim, ME) + '' + !!my().won[g.id]).join() : ''].join('|');
     set(el, 'hidden', false);
     if (sig === advSig) return; advSig = sig;
     const n = steps.filter(Boolean).length;
@@ -643,41 +644,52 @@
     const el = $('#realm'); if (!el) return;
     el.innerHTML = `<button type="button" class="rk">${ic('book')}<span><b></b><i class="pb"><u></u></i></span><kbd>K</kbd></button><button type="button" class="rn">${ic('crown')}<span></span><kbd>N</kbd></button><div class="nbs"></div>`;
     rl.el = el; rl.k = el.querySelector('.rk'); rl.n = el.querySelector('.rn'); rl.box = el.querySelector('.nbs');
-    press(rl.k, () => tree()); press(rl.n, () => realm()); tipOn(rl.k, () => PC() && (() => { const id = me().study.cur, T = id && D.DISC[id]; return `<h3>${T ? 'Studying: ' + T.n : 'Nothing is being studied'}<kbd>K</kbd></h3><p>${T ? T.d : 'Open the discoveries and choose what your people should learn.'}</p><p class="st">${near1(sim.peace.rate[0])} knowledge a minute</p>`; })());
+    press(rl.k, () => tree()); press(rl.n, () => realm()); tipOn(rl.k, () => PC() && (() => { const id = me().study.cur, T = id && D.DISC[id]; return `<h3>${T ? 'Studying: ' + T.n : 'Nothing is being studied'}<kbd>K</kbd></h3><p>${T ? T.d : 'Open the discoveries and choose what your people should learn.'}</p><p class="st">${near1(sim.peace.rate[ME])} knowledge a minute</p>`; })());
     tipOn(rl.n, () => PC() && `<h3>Your realm<kbd>N</kbd></h3><p>Renown, neighbours and the ways to win.</p>`);
   }
   // One neighbour: friendship, what they ask for, and what you can do about it. Shared by the panel and the realm screen.
   function nbHtml(q) {
-    const P = PC(), E = sim.peace, L = sim.players[q], v = P.friend(sim, 0, q), r = P.rankOf(v), w = E.want[q], a = P.STEPS[r], b = P.STEPS[r + 1] || 100;
-    return `<div class="nb" data-q="${q}"><b><i class="dot" style="background:${L.color}"></i>${esc(L.name)}</b><small>${P.RANK[r]}</small><i class="pb"><u style="width:${r === 3 ? 100 : Math.round((v - a) / (b - a) * 100)}%"></u></i>${w ? `<p>Asks for ${w.n} ${D.RES_NAME[w.r].toLowerCase()}</p><button type="button" class="plain send" data-c="send">${ic(w.r)}Send it</button>` : ''}<button type="button" class="plain gift" data-c="gift" title="Give 100 gold" ${v >= 100 ? 'hidden' : ''} ${(E.gift[q] || 0) > sim.tick || me().res.g < 100 ? 'disabled' : ''}>${ic('g')}Gift</button></div>`;
+    const P = PC(), E = sim.peace, L = sim.players[q], v = P.friend(sim, ME, q), r = P.rankOf(v), w = my().want[q], hu = L.human || !L.level, a = P.STEPS[r], b = P.STEPS[r + 1] || 100;
+    return `<div class="nb" data-q="${q}"><b><i class="dot" style="background:${L.color}"></i>${esc(L.name)}</b><small>${P.RANK[r]}</small><i class="pb"><u style="width:${r === 3 ? 100 : Math.round((v - a) / (b - a) * 100)}%"></u></i>${w ? `<p>Asks for ${w.n} ${D.RES_NAME[w.r].toLowerCase()}</p><button type="button" class="plain send" data-c="send">${ic(w.r)}Send it</button>` : ''}${hu ? '<button type="button" class="plain gift" data-share title="Give, ask or talk">Share</button></div>' : `<button type="button" class="plain gift" data-c="gift" title="Give 100 gold" ${v >= 100 ? 'hidden' : ''} ${(my().gift[q] || 0) > sim.tick || me().res.g < 100 ? 'disabled' : ''}>${ic('g')}Gift</button></div>`}`;
   }
-  function wireNb(box, after) { box.querySelectorAll('[data-c]').forEach(b => press(b, () => { if (cmd({ c: b.dataset.c, q: +b.closest('.nb').dataset.q }) === true) snd('order'); after(); })); }
+  function wireNb(box, after) { box.querySelectorAll('[data-share]').forEach(b => press(b, () => realm())); box.querySelectorAll('[data-c]').forEach(b => press(b, () => { if (cmd({ c: b.dataset.c, q: +b.closest('.nb').dataset.q }) === true) snd('order'); after(); })); }
   function drawRealm() {
     if (!rl.el) return; const P = PC(); set(rl.el, 'hidden', !P); if (!P) return;
     const S = me().study, id = S.cur, T = id && D.DISC[id], all = Object.keys(D.DISC).every(k => me().disc[k]), E = sim.peace;
     set(rl.k, 'cls', 'rk' + (!T && !all ? ' idle' : '')); set(rl.k.querySelector('b'), 'text', T ? T.n : all ? 'All discoveries made' : touch() ? 'Discover' : 'Choose a discovery'); set(rl.k.querySelector('u'), 'w', T ? Math.min(100, Math.round((S.got[id] || 0) / T.cost * 100)) + '%' : all ? '100%' : '0%');
-    const asks = Object.keys(E.want).length; set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[0])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[0])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
-    const l = P.others(sim, 0).filter(q => E.met[q]), h = l.length ? l.map(nbHtml).join('') : '<p class="none">You have not met anybody yet. Send your Captain to explore.</p>';
+    const asks = Object.keys(my().want).length; set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[ME])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[ME])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
+    const l = P.others(sim, ME).filter(q => my().met[q]), h = l.length ? l.map(nbHtml).join('') : '<p class="none">You have not met anybody yet. Send your Captain to explore.</p>';
     if (rl.h !== h) { rl.h = h; const f = document.activeElement, was = f && rl.box.contains(f) && [f.closest('.nb').dataset.q, f.dataset.c]; rl.box.innerHTML = h; wireNb(rl.box, drawRealm); if (was) { const n = rl.box.querySelector(`[data-q="${was[0]}"] [data-c=${was[1]}]`); if (n) n.focus(); } }
   }
-  const goalLi = g => { const P = PC(), [a, b] = g.now(sim), ok = !!sim.peace.won[g.id]; return `<li class="${ok ? 'ok' : ''}"><i>${ok ? ic('check') : ''}</i><span>${g.t}</span><em>${ok ? '' : `${Math.min(a, b).toLocaleString('en')}/${b.toLocaleString('en')}`}</em></li>`; };
+  // A neighbour who is a person: give or ask for 100 of anything, and talk.
+  function friendBox() {
+    const q = 1 - ME, L = sim.players[q]; if (!NT() || !L) return ''; if (!my().met[q]) return `<p>${esc(L.name)} has a town out there too. Find it with your Captain, and you can trade and share.</p>${sayBox()}`;
+    const row = (c, t) => `<div class="give"><b>${t}</b>${D.RES.map(r => `<button type="button" class="plain" data-f="${c}" data-r="${r}" aria-label="${t} 100 ${D.RES_NAME[r].toLowerCase()}" title="${t} 100 ${D.RES_NAME[r].toLowerCase()}" ${c === 'gift' && me().res[r] < 100 ? 'disabled' : ''}>${ic(r)}100</button>`).join('')}</div>`;
+    return `<div class="fr"><p>Share with ${esc(L.name)}</p>${row('gift', 'Give')}${row('ask', 'Ask for')}${sayBox()}</div>`;
+  }
+  const sayBox = () => `<form class="sayf"><input type="text" maxlength="200" placeholder="Say something" aria-label="Say something"><button class="plain">Send</button></form>`;
+  function wireFriend(d) {
+    d.querySelectorAll('[data-f]').forEach(b => press(b, () => { if (cmd({ c: b.dataset.f, q: 1 - ME, r: b.dataset.r }) === true) snd('order'); }));
+    d.querySelectorAll('.sayf').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); const i = f.querySelector('input'); if (i.value.trim()) { NET.say(i.value); snd('click'); } i.value = ''; }));
+  }
+  const goalLi = g => { const P = PC(), [a, b] = g.now(sim, ME), ok = !!my().won[g.id]; return `<li class="${ok ? 'ok' : ''}"><i>${ok ? ic('check') : ''}</i><span>${g.t}</span><em>${ok ? '' : `${Math.min(a, b).toLocaleString('en')}/${b.toLocaleString('en')}`}</em></li>`; };
   function realm() {
-    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const E = sim.peace, l = P.others(sim, 0), un = l.filter(q => !E.met[q]).length, pl = me();
-    const rows = [['Happy homes', E.charm[0] * .1], ['Wonders', P.marvels(sim, 0).length * 8], ['Libraries', Math.min(3, sim.own(0, 'library', true)) * .5], ['Statues', Math.min(4, sim.own(0, 'statue', true))], ['Shrines', sim.sites.filter(s => s.t === 'shrine' && s.owner === 0).length * 2], ['Friendships', l.reduce((n, q) => n + P.rank(sim, 0, q), 0)], [D.AGES[pl.age], pl.age - 1]].filter(r => r[1] > 0);
+    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const E = sim.peace, l = P.others(sim, ME), un = l.filter(q => !my().met[q]).length, pl = me();
+    const rows = [['Happy homes', E.charm[ME] * .1], ['Wonders', P.marvels(sim, ME).length * 8], ['Libraries', Math.min(3, sim.own(ME, 'library', true)) * .5], ['Statues', Math.min(4, sim.own(ME, 'statue', true))], ['Shrines', sim.sites.filter(s => s.t === 'shrine' && s.owner === ME).length * 2], ['Friendships', l.reduce((n, q) => n + P.rank(sim, ME, q), 0)], [D.AGES[pl.age], pl.age - 1]].filter(r => r[1] > 0);
     openDialog('realm', `<h2>Your realm</h2><div class="rc"><section><h3>Ways to win</h3><p>Reach any of these. You can keep building afterwards and go for the rest.</p><ol class="ways">${P.GOALS.map(goalLi).join('')}</ol>
-      <h3>Renown: ${Math.floor(E.fame[0])}</h3><p>${rows.length ? 'Every minute brings ' + near1(P.fameRate(sim, 0)) + ': ' + rows.map(r => `${r[0].toLowerCase()} ${near1(r[1])}`).join(', ') + '.' : 'Discoveries, friendships, wonders and happy homes bring renown.'}</p></section>
-      <section><h3>Neighbours</h3><div class="nbs">${l.filter(q => E.met[q]).map(nbHtml).join('')}</div>${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
+      <h3>Renown: ${Math.floor(E.fame[ME])}</h3><p>${rows.length ? 'Every minute brings ' + near1(P.fameRate(sim, ME)) + ': ' + rows.map(r => `${r[0].toLowerCase()} ${near1(r[1])}`).join(', ') + '.' : 'Discoveries, friendships, wonders and happy homes bring renown.'}</p></section>
+      <section><h3>Neighbours</h3><div class="nbs">${l.filter(q => my().met[q]).map(nbHtml).join('')}</div>${friendBox()}${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
       <p>Trade visits, gifts and help all warm a friendship. Good neighbours show you their town, friends teach you a craft, and allies share their stores.</p>
-      <h3>Happy homes: ${E.charm[0]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'wide realm');
-    wireNb($('#dialog'), () => realm());
+      <h3>Happy homes: ${E.charm[ME]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'wide realm');
+    wireNb($('#dialog'), () => realm()); wireFriend($('#dialog'));
   }
   let treeAt = null;
   function tree(focus) {
-    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = 5, H = 96, src = P.sources(sim, 0);
-    const pos = id => [(X[id].tier - 1) / W * 100, X[id].row * H], state = id => (pl.disc[id] ? 'known' : S.cur === id ? 'now' : !P.lock(sim, 0, id) ? 'can' : (S.plan || []).includes(id) ? 'plan' : 'shut'), wait = id => { const n = (S.plan || []).indexOf(id); return n < 0 ? '' : 'Next in line'; };
+    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = 5, H = 96, src = P.sources(sim, ME);
+    const pos = id => [(X[id].tier - 1) / W * 100, X[id].row * H], state = id => (pl.disc[id] ? 'known' : S.cur === id ? 'now' : !P.lock(sim, ME, id) ? 'can' : (S.plan || []).includes(id) ? 'plan' : 'shut'), wait = id => { const n = (S.plan || []).indexOf(id); return n < 0 ? '' : 'Next in line'; };
     const lines = Object.keys(X).flatMap(id => X[id].need.map(k => { const a = pos(k), b = pos(id), x0 = a[0] * 10 + 184, x1 = b[0] * 10 + 4, y0 = a[1] + H / 2 - 5, y1 = b[1] + H / 2 - 5, on = pl.disc[k]; return `<path class="${on ? 'on' : ''}" d="M${x0} ${y0}C${x0 + (x1 - x0) * .5} ${y0} ${x0 + (x1 - x0) * .5} ${y1} ${x1} ${y1}"/>`; })).join('');
-    const node = id => { const T = X[id], st = state(id), [l, t] = pos(id), g = S.got[id] || 0; return `<button type="button" class="dn ${st}" data-d="${id}" style="left:${l + .4}%;top:${t}px" aria-label="${T.n}. ${T.d} ${st === 'known' ? 'Known' : st === 'now' ? 'Being studied' : P.lock(sim, 0, id) || 'Ready to study'}">${ic(T.ic)}<span><b>${T.n}</b><small>${T.d}</small></span>${st === 'known' ? `<i class="ck">${ic('check')}</i>` : g ? `<i class="pb"><u style="width:${Math.min(100, Math.round(g / T.cost * 100))}%"></u></i>` : ''}</button>`; };
-    const cur = S.cur && X[S.cur], left = cur ? Math.max(0, cur.cost - (S.got[S.cur] || 0)) / Math.max(.1, sim.peace.rate[0]) * 60 : 0;
+    const node = id => { const T = X[id], st = state(id), [l, t] = pos(id), g = S.got[id] || 0; return `<button type="button" class="dn ${st}" data-d="${id}" style="left:${l + .4}%;top:${t}px" aria-label="${T.n}. ${T.d} ${st === 'known' ? 'Known' : st === 'now' ? 'Being studied' : P.lock(sim, ME, id) || 'Ready to study'}">${ic(T.ic)}<span><b>${T.n}</b><small>${T.d}</small></span>${st === 'known' ? `<i class="ck">${ic('check')}</i>` : g ? `<i class="pb"><u style="width:${Math.min(100, Math.round(g / T.cost * 100))}%"></u></i>` : ''}</button>`; };
+    const cur = S.cur && X[S.cur], left = cur ? Math.max(0, cur.cost - (S.got[S.cur] || 0)) / Math.max(.1, sim.peace.rate[ME]) * 60 : 0;
     const note = cur ? `Studying <b>${cur.n}</b>, ready in about ${time(Math.ceil(left))}${S.plan && S.plan.length ? `. Then ${S.plan.filter(k => !pl.disc[k]).map(k => X[k].n).join(', ') || 'your choice'}` : ''}.` : Object.keys(X).every(k => pl.disc[k]) ? 'Your people have made every discovery.' : 'Choose something to study. Pick one further along and your people will work toward it.';
     openDialog('tree', `<h2>Discoveries</h2><p class="tn" role="status">${note}</p><div class="tw"><div class="tg"><div class="th">${[1, 2, 3, 4].map(a => `<b class="${pl.age >= a ? 'on' : ''}">${D.AGES[a]}</b>`).join('')}<b class="${pl.disc.golden ? 'on' : ''}">The end of the road</b></div><div class="tb" style="height:${H * 5}px"><svg viewBox="0 0 1000 ${H * 5}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${Object.keys(X).map(node).join('')}</div></div></div>
       <p class="ks"><b>${near1(src.reduce((n, l) => n + l[1], 0))} knowledge a minute</b> ${src.map(l => `${l[0].toLowerCase()} ${near1(l[1])}`).join(', ')}</p><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'tree');
@@ -686,9 +698,9 @@
     if (focus) { const n = d.querySelector(`[data-d=${focus}]`); if (n) n.focus({ preventScroll: true }); }
   }
   function peaceWon(id) {
-    const g = PC().GOALS.find(q => q.id === id), n = Object.keys(sim.peace.won).length, E = sim.peace; if (G().pause) G().pause(true);
+    const g = PC().GOALS.find(q => q.id === id), n = Object.keys(my().won).length, E = sim.peace; if (G().pause) G().pause(true);
     openDialog('peacewin', `<h1 class="won">${g.n}</h1><p class="lead">${g.win}</p><p class="tally">${n === 1 ? 'You have won this game' : `That is ${n} of ${PC().GOALS.length} ways to win`}, ${time(sim.tick * dt())} after lighting the first hearth.</p><ol class="ways">${PC().GOALS.map(goalLi).join('')}</ol>
-      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, 0).length} wonders, ${Math.floor(E.earned[0]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[0])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button><button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
+      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, ME).length} wonders, ${Math.floor(E.earned[ME]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[ME])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button><button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
   }
 
   /* ---------- dialogs ---------- */
@@ -701,7 +713,7 @@
   }
   function closeDialog() { $('#shade').hidden = true; $('#hud').inert = false; $('#title').inert = false; dialogKind = ''; if (focusBack && focusBack.focus && focusBack !== document.body && document.body.classList.contains('title')) focusBack.focus(); focusBack = null; }
   function pauseMenu() {
-    if (!sim || G().demo) return;
+    if (!sim || G().demo) return; if (NT()) return netMenu();
     if (G().pause) G().pause(true);
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>Game paused</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
@@ -709,7 +721,9 @@
       <div class="two"><button type="button" data-a="help">How to play</button><button type="button" data-a="controls">Map controls</button></div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
-      ${sim.peace ? '<button type="button" data-a="doquit">Save and go to the title</button>' : '<div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div>'}</div><p class="note" role="status"></p>`);
+      ${sim.peace ? '<button type="button" data-a="doquit">Save and go to the title</button>' : '<div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div>'}</div><p class="note" role="status"></p>`); wireMenu();
+  }
+  function wireMenu() {
     const d = $('#dialog');
     d.querySelectorAll('[data-v]').forEach(r => r.addEventListener('input', () => { const k = r.dataset.v; prefs[k] = r.value / 100; prefs[k + 'On'] = +r.value > 0; store.set('prefs', prefs); applySound(); soundButtons(); }));
     d.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { if (G().setSpeed) G().setSpeed(+b.dataset.s); d.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
@@ -731,6 +745,7 @@
     if (a === 'resume') resume();
     else if (a === 'save') { const ok = G().save && G().save(); note(ok ? 'Game saved.' : 'This browser does not allow saving here.'); const l = $('[data-a=load]'); if (ok && l) l.disabled = false; }
     else if (a === 'load') { closeDialog(); if (G().load && G().load()) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
+    else if (a === 'invite') invite(); else if (a === 'join') knock(); else if (a === 'hold') { G().pause(!G().paused, true); netMenu(); } else if (a === 'leave') { closeDialog(); G().quit(); }
     else if (a === 'help') help(); else if (a === 'controls') controls();
     else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
     else if (a === 'resign') confirmBox('Give up the fight?', sim.mission ? 'The mission ends here. You can start it again from the campaign.' : 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
@@ -738,13 +753,58 @@
     else if (a === 'menu') { if (dialogKind === 'help' && document.body.classList.contains('title')) closeDialog(); else pauseMenu(); }
     else if (a === 'doresign') {
       closeDialog(); if (G().pause) G().pause(false);
-      if (G().resign) G().resign(); else for (let n = 0; n < 2; n++) { for (const b of sim.blds.slice()) if (b.p === 0 && (b.gar || []).length) sim.cmd(0, { c: 'ungarrison', b: b.id }); sim.cmd(0, { c: 'delete', ids: sim.units.concat(sim.blds).filter(e => e.p === 0).map(e => e.id) }); }
+      if (G().resign) G().resign(); else for (let n = 0; n < 2; n++) { for (const b of sim.blds.slice()) if (b.p === ME && (b.gar || []).length) sim.cmd(ME, { c: 'ungarrison', b: b.id }); sim.cmd(ME, { c: 'delete', ids: sim.units.concat(sim.blds).filter(e => e.p === ME).map(e => e.id) }); }
     }
     else if (a === 'doquit') { closeDialog(); if (G().pause) G().pause(false); if (G().quit) G().quit(); if (!document.body.classList.contains('title')) UI.showMenu(); }
     else if (a === 'again') { closeDialog(); start(); }
     else if (a === 'look') closeDialog();
+    else if (a === 'link') waitRoom(true);
+    else if (a === 'shut') closeDialog(); else if (a === 'unhost' || a === 'unjoin') { lobby = null; closeDialog(); NET.leave(); if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
     else if (a === 'closecamp') { closeDialog(); campAt = -1; if (!document.body.classList.contains('title')) act('doquit'); }
   }
+  /* ---------- playing with a friend ---------- */
+  let lobby = null; // what the invite or join screen is doing
+  const peopleSeg = () => `<fieldset class="folk"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="fpeople" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<b>${p.n}</b></span></label>`).join('')}</div></fieldset>`;
+  const nameBox = () => `<label class="nm">Your name<input type="text" id="f-name" maxlength="20" autocomplete="nickname" value="${esc(store.get('name', ''))}" placeholder="So your friend knows who is who"></label>`;
+  const takeName = () => { const v = ($('#f-name') ? $('#f-name').value : '').replace(/\s+/g, ' ').trim(); store.set('name', v); const p = $('#dialog [name=fpeople]:checked'); if (p) { form.people = p.value; store.set('form', form); } return v; };
+  function invite() { // step one: who you are and what kind of world
+    if (!has('NET')) return; if (!NT()) NET.leave(); lobby = null; const n = +form.opponents, old = G().shared();
+    openDialog('invite', `<h2>Play with a friend</h2><p class="lead">You each run a town in the same peaceful world. You can find each other, trade, send help and become allies.</p>${nameBox()}${peopleSeg()}
+      <fieldset class="folk three"><legend>Other neighbours</legend><div>${[0, 1, 2].map(i => `<label><input type="radio" name="extra" value="${i}" ${i === Math.max(0, Math.min(2, n - 1)) ? 'checked' : ''}><span><b>${i || 'None'}</b></span></label>`).join('')}</div></fieldset>
+      <p class="dimp">Land, map size and starting stores come from the title screen: ${D.MAPS[form.map].n}, ${D.SIZES[form.size].n.toLowerCase()}, ${form.rich ? 'rich' : 'standard'}.${old ? ` This starts a new world in place of the one you share${old.friend ? ' with ' + esc(old.friend) : ''}.` : ''}</p><button type="button" class="big" data-go>Make an invite link</button><button type="button" class="back" data-a="shut">Back</button>`, 'friend');
+    $('#dialog [data-go]').addEventListener('click', () => { const name = takeName() || 'Your friend', extra = +$('#dialog [name=extra]:checked').value; wake(); G().hostNew({ name, extra, map: form.map, size: form.size, rich: !!form.rich, people: form.people }); waitRoom(); });
+  }
+  const WHY = { blocked: 'This page is not allowed to reach the internet services that joining needs. Try it at leemark.github.io/hearth-and-banner.', browser: 'This browser cannot connect directly to another one. A current Chrome, Edge, Firefox or Safari can.', service: 'The service that introduces the two browsers is not answering. Trying again.', taken: 'Reopening your world. This can take a minute.', away: 'Your friend does not have the world open right now. Trying again.', route: 'The two networks will not connect directly. Trying again. If it keeps failing, try another network, such as a phone hotspot.', gone: 'The connection dropped. Trying again.', full: 'Somebody else is already playing in this world.', ver: 'You and your friend have different versions of the game. Both of you should refresh the page.' };
+  function waitRoom(inGame) { // step two: the link
+    lobby = 'host'; const link = NET.link();
+    openDialog('wait', `<h2>Invite your friend</h2><p class="lead">Send them this link. When they open it and press Join, you both start.</p><div class="lnk"><input type="text" readonly value="${esc(link)}" aria-label="Invite link"><button type="button" data-copy>Copy</button></div><p class="stat" role="status"></p>
+      <ul class="tips"><li>Keep this page open. The world lives in your browser and rests while it is closed.</li><li>The same link works again later, so your friend can come back.</li><li>Only share it with the person you want to play with.</li></ul><button type="button" data-solo>${inGame ? 'Back to your town' : 'Start now, they can join later'}</button>${inGame ? '' : '<button type="button" class="back" data-a="unhost">Cancel</button>'}`, 'friend');
+    const i = $('.lnk input'), c = $('[data-copy]'); i.addEventListener('focus', () => i.select());
+    c.addEventListener('click', async () => { snd('click'); let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch (e) { i.select(); try { ok = document.execCommand('copy'); } catch (x) { /* they can copy it by hand */ } } c.textContent = ok ? 'Copied' : 'Press Ctrl+C'; });
+    $('[data-solo]').addEventListener('click', () => { lobby = null; closeDialog(); if (!inGame) G().hostNow(); }); c.focus({ preventScroll: true }); drawLobby();
+  }
+  function knock(code) { // the other side: opened from the link
+    if (code) knock.code = code; if (!has('NET')) return; NET.leave(); lobby = null;
+    openDialog('join', `<h2>A friend invited you</h2><p class="lead">You will each run a town in the same peaceful world. Nobody attacks. You can find each other, trade, send help and become allies.</p>${nameBox()}${peopleSeg()}<p class="stat" role="status"></p><p class="dimp">Joining connects your browser straight to your friend’s, so each of you could see the other’s internet address.</p><button type="button" class="big" data-go>Join</button><button type="button" class="back" data-a="unjoin">Not now</button>`, 'friend');
+    $('#dialog [data-go]').addEventListener('click', e => { const name = takeName() || 'Your friend'; wake(); lobby = 'guest'; e.target.disabled = true; e.target.textContent = 'Joining'; NET.join(knock.code, name, form.people); drawLobby(); });
+  }
+  function drawLobby() {
+    const p = $('#dialog .stat'); if (!p || !lobby) return; const st = NET.state, w = NET.why && NET.why !== 'gone' ? WHY[NET.why] : '';
+    p.textContent = w || (lobby === 'host' ? (st === 'opening' ? 'Opening your world to your friend.' : 'Waiting for your friend.') : 'Looking for your friend’s world.'); p.classList.toggle('bad', !!w);
+    if (st === 'off') { const g = $('#dialog [data-go]'); if (g) { g.disabled = false; g.textContent = 'Try again'; } }
+  }
+  function netMenu() {
+    const N = NT(), host = N.role === 'host', st = N.state; lobby = null;
+    openDialog('pause', `<h2>${G().paused ? 'Game paused' : 'Menu'}</h2><p class="lead">${st === 'playing' ? `Playing with ${esc(names(1 - ME))}` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
+      <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button>${host ? '<button type="button" data-a="link">Show the invite link</button>' : ''}
+      <div class="two"><button type="button" data-a="help">How to play</button><button type="button" data-a="controls">Map controls</button></div>
+      <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
+      <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
+      <button type="button" data-a="leave">${host ? 'Save and go to the title' : 'Leave this world'}</button></div><p class="note">${host ? 'The world is saved in your browser. Your friend can only play while you have it open.' : 'Your town stays in your friend’s world. Open the same link to come back.'}</p>`);
+    wireMenu();
+  }
+  const wake = () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); snd('click'); };
+
   // Score of every player, minute by minute. The SVG stretches, so its labels are HTML.
   function timeline() {
     const ps = people().filter(p => Array.isArray(p.hist) && p.hist.length > 1); if (!ps.length) return '';
@@ -772,7 +832,9 @@
     const seg = (name, label, opts) => `<fieldset class="seg"><legend>${label}</legend><div>${opts.map(([v, n]) => `<label><input type="radio" name="${name}" value="${v}" ${String(form[name]) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
     $('#title').innerHTML = `<form id="board"><h1>Hearth <i>&amp;</i> Banner</h1><div class="scroll">
       <button type="button" class="cont" id="t-cont" hidden>Continue saved game</button>
+      <button type="button" class="cont" id="t-shared" hidden></button>
       <button type="button" class="cont story" id="t-camp"><b>Story campaign</b><small></small></button>
+      <button type="button" class="cont story" id="t-friend"><b>Play with a friend</b><small>Neighbours in one world</small></button>
       <fieldset class="maps"><legend>Land</legend><div>${Object.entries(D.MAPS).map(([id, m]) => `<label><input type="radio" name="map" value="${id}" ${form.map === id ? 'checked' : ''}><span>${mapArt(id)}<b>${m.n}</b></span></label>`).join('')}</div><p id="mapd"></p></fieldset>
       <fieldset class="people"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="people" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<span><b>${p.n}</b><small>${p.d}</small></span></span></label>`).join('')}</div></fieldset>
       <div class="segs">${seg('mode', 'Game', [['peace', 'Peaceful'], ['conquest', 'Conquest'], ['stand', 'Last stand']]).replace('</fieldset>', '<p id="battled"></p></fieldset>')}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
@@ -780,14 +842,27 @@
     const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', pc = form.mode === 'peace', lv = f.querySelector('[name=level]').closest('fieldset'), op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; lv.hidden = lv.disabled = pc; op.querySelector('legend').textContent = pc ? 'Neighbours' : 'Opponents'; $('#battled').textContent = pc ? 'Build, discover, trade and raise wonders. Nobody attacks' : st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
     f.addEventListener('change', e => { const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click'); });
     f.addEventListener('submit', e => { e.preventDefault(); start(); });
-    $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', help); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
+    $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', help); $('#t-friend').addEventListener('click', () => { snd('click'); invite(); }); $('#t-shared').addEventListener('click', () => { wake(); if (!G().loadShared()) { $('#t-shared').textContent = 'That world could not be opened'; $('#t-shared').disabled = true; } }); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
   }
 
   /* ---------- public ---------- */
   const names = p => (sim.players[p] ? sim.players[p].name || D.PEOPLES[sim.players[p].people].n : 'A rival');
   const once = (k, s) => { const n = performance.now(); if (said[k] && n - said[k] < s * 1000) return false; said[k] = n; return true; };
   let bannerT = 0;
+  function talkBox() { // Enter opens a line to write in, Enter sends it
+    let f = $('#sayline'); if (!f) { f = document.createElement('form'); f.id = 'sayline'; f.className = 'sayf'; f.innerHTML = '<input type="text" maxlength="200" aria-label="Say something" placeholder="Say something"><button class="plain">Send</button>'; $('#hud').append(f); const i = f.querySelector('input'); f.addEventListener('submit', e => { e.preventDefault(); NET.say(i.value); i.value = ''; f.hidden = true; i.blur(); }); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { f.hidden = true; i.blur(); } }); i.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== f.querySelector('button')) f.hidden = true; }, 150)); }
+    f.hidden = false; f.querySelector('input').focus();
+  }
   const UI = {
+    knock, lobbyOver() { lobby = null; if (['invite', 'wait', 'join'].includes(dialogKind)) closeDialog(); },
+    net(kind, x) { // news about the connection
+      if (kind === 'state') {
+        drawLobby(); if (!sim || G().demo || !NT()) { if (NET.state === 'off' && NET.why && !lobby && !dialogKind) UI.toast(WHY[NET.why] || 'The connection ended', 'bad'); return; }
+        const who = names(1 - ME); if (NET.state === 'playing') UI.toast(NET.role === 'host' ? who + ' is here' : `You are in ${who}’s world`, 'good'); else if (NET.state === 'lost' && x === 'playing') UI.banner('Connection lost', `Waiting for ${who}. The world carries on when you are connected again.`, 'bad'); else if (NET.role === 'host' && x === 'playing') UI.toast(`${who} has left. The link still works if they come back.`, 'bad');
+      } else if (kind === 'rate') { drawTop(); if (x !== ME && NT()) UI.toast(G().paused ? names(x) + ' paused the game' : `${names(x)}: ${G().speed}× speed`, 'gold'); if (dialogKind === 'pause') netMenu(); }
+      else if (kind === 'say') { const t = document.createElement('div'); t.className = 'toast chat'; t.innerHTML = `<b>${x.mine ? 'You' : esc(names(1 - ME))}</b> ${esc(x.t)}`; const box = $('#toasts'); box.append(t); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => t.remove(), 9000); if (!x.mine) snd('select'); }
+      else if (kind === 'no') { UI.toast(x, 'bad'); snd('error'); }
+    },
     init() {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
       $('#talk').addEventListener('click', nextLine);
@@ -804,7 +879,7 @@
     },
     setSim(s) {
       talk = []; talkEnd = 0; $('#talk').hidden = true;
-      sim = s; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
+      sim = s; ME = (s && s.me) || 0; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
       cap.k = ''; cap.last = 1; rl.h = null; treeAt = null; if (sim && !G().demo) UI.update(sim);
     },
@@ -816,7 +891,7 @@
     },
     banner(head, sub, kind) { const b = $('#banner'); b.hidden = true; void b.offsetWidth; b.className = kind || ''; b.innerHTML = `<b>${esc(head)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; b.hidden = false; clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 4200); },
     event(ev) {
-      if (!sim || G().demo) return; const mineEv = ev.p === 0;
+      if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
       switch (ev.e) {
         case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
         case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;
@@ -826,11 +901,12 @@
         case 'wave': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.n >= ev.total ? 'The last wave is coming' : `Wave ${ev.n} is coming`, touch() ? '' : 'Press Space to see where', 'bad'); break;
         case 'say': talk.push(ev); break;
         case 'found': if (mineEv) { const T = D.DISC[ev.id]; UI.banner(T.n, T.d, 'good'); if (!me().study.cur && Object.keys(me().disc).length < Object.keys(D.DISC).length) UI.toast('What should your people study next?' + (touch() ? '' : ' Press K to choose.'), 'gold'); } break;
-        case 'marvel': if (mineEv) UI.banner(D.BUILDINGS[ev.t].n, 'Your wonder stands, and people travel far to see it.', 'good'); else if (sim.peace.met[ev.p]) UI.toast(`${names(ev.p)} has finished a wonder: ${D.BUILDINGS[ev.t].n}`, 'gold'); break;
+        case 'marvel': if (mineEv) UI.banner(D.BUILDINGS[ev.t].n, 'Your wonder stands, and people travel far to see it.', 'good'); else if (my().met[ev.p]) UI.toast(`${names(ev.p)} has finished a wonder: ${D.BUILDINGS[ev.t].n}`, 'gold'); break;
         case 'met': if (ev.x != null) lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); break;
         case 'friends': UI.banner(ev.text, ev.gift, 'good'); break;
         case 'thanks': UI.toast(ev.text, 'good'); break;
-        case 'peacewin': peaceWon(ev.id); break;
+        case 'peacewin': if (NT() && dialogKind) UI.banner(PC().GOALS.find(g => g.id === ev.id).n, 'You have reached one of the ways to win.', 'good'); else peaceWon(ev.id); break;
+        case 'gifted': UI.toast(ev.text, 'gold'); snd('order'); break;
         case 'raid': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.text, touch() ? '' : 'Press Space to see where', 'bad'); break;
         case 'ping': lastAlert = { x: ev.x, y: ev.y }; break;
         case 'goal': UI.toast((ev.opt ? 'Extra goal met: ' : 'Done: ') + ev.text, 'gold'); snd('click'); break;
@@ -839,7 +915,7 @@
         case 'defeat': if (!mineEv) UI.banner(names(ev.p) + ' is defeated', '', 'good'); break;
         case 'noroom': if (mineEv && once('room', 12)) UI.toast(me().cap >= D.POP_MAX ? 'Your population is at its limit' : 'No room for more people. Build a house.', 'bad'); break;
         case 'loot': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); } break;
-        case 'capture': if (mineEv || ev.from === 0) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(mineEv ? 'The hearth shrine is yours. Gold will follow.' : ev.p >= 0 ? names(ev.p) + ' has taken your shrine' : 'You have lost a shrine', mineEv ? 'gold' : 'bad'); } break;
+        case 'capture': if (mineEv || ev.from === ME) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(mineEv ? 'The hearth shrine is yours. Gold will follow.' : ev.p >= 0 ? names(ev.p) + ' has taken your shrine' : 'You have lost a shrine', mineEv ? 'gold' : 'bad'); } break;
         case 'level': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; const S = Object.values(D.SPELLS).find(q => q.lv === ev.lv); UI.toast(`Your Captain is now level ${ev.lv}${S ? '. ' + S.n + ' learned.' : ''}`, 'gold'); } break;
         case 'herodown': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(sim.mission && !own(['tc']) ? 'Your Captain has fallen' : `Your Captain has fallen. Back in ${Math.round((me().heroAt - sim.tick) * dt())} seconds.`, 'bad'); } break;
         case 'heroback': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast('Your Captain has returned', 'good'); } break;
@@ -847,18 +923,18 @@
         case 'farmdry': if (mineEv && once('farm', 12)) UI.toast('A farm lies bare. Replanting takes 60 wood.', 'bad'); break;
       }
     },
-    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
+    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); { const w = G().shared && G().shared(), b = $('#t-shared'); b.hidden = !w; b.disabled = false; if (w) b.textContent = 'Reopen the world you share' + (w.friend ? ' with ' + w.friend : ''); } const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
     hideMenu() { document.body.classList.remove('title'); $('#hud').inert = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
     over(s) {
-      if (ended || G().demo) return; ended = true; if (s) sim = s; if (sim.mission) { talk = []; $('#talk').hidden = true; missionOver(); return; } const win = sim.over && sim.over.winner === 0, wd = sim.over && sim.over.why === 'wonder';
-      const row = p => { const t = p.stats, g = D.RES.reduce((a, r) => a + (t.gathered[r] || 0), 0); return `<tr class="${sim.over && sim.over.winner === p.i ? 'win' : ''}"><th scope="row"><i class="dot" style="background:${p.color}"></i>${esc(p.i ? names(p.i) : 'You')}</th><td>${p.raid ? '' : D.AGES[p.age].replace(' Age', '')}</td><td>${p.raid ? '' : Math.round(g)}</td><td>${t.trained}</td><td>${t.kills}</td><td>${t.lost}</td><td>${t.razed}</td></tr>`; };
+      if (ended || G().demo) return; ended = true; if (s) sim = s; if (sim.mission) { talk = []; $('#talk').hidden = true; missionOver(); return; } const win = sim.over && sim.over.winner === ME, wd = sim.over && sim.over.why === 'wonder';
+      const row = p => { const t = p.stats, g = D.RES.reduce((a, r) => a + (t.gathered[r] || 0), 0); return `<tr class="${sim.over && sim.over.winner === p.i ? 'win' : ''}"><th scope="row"><i class="dot" style="background:${p.color}"></i>${esc(p.i !== ME ? names(p.i) : 'You')}</th><td>${p.raid ? '' : D.AGES[p.age].replace(' Age', '')}</td><td>${p.raid ? '' : Math.round(g)}</td><td>${t.trained}</td><td>${t.kills}</td><td>${t.lost}</td><td>${t.razed}</td></tr>`; };
       openDialog('over', `<h1 class="${win ? 'won' : 'lost'}">${win ? 'Victory' : 'Defeat'}</h1><p class="lead">${win ? (wd ? 'Your Wonder stood its ground.' : sim.over.why === 'stand' ? `You held the line through ${sim.wave ? sim.wave.total : 12} waves.` : 'No rival banner is left on the field.') : sim.wave ? (sim.wave.n ? `The raiders broke through on wave ${sim.wave.n}.` : 'Your town fell before the first wave.') : (wd ? 'A rival held their Wonder to the end.' : 'Your hearth has gone cold.')} ${time(sim.tick * dt())} played.</p>
         <div class="tbl"><table><thead><tr><th scope="col">Player</th><th scope="col">Age</th><th scope="col">Gathered</th><th scope="col">Trained</th><th scope="col">Kills</th><th scope="col">Lost</th><th scope="col">Razed</th></tr></thead><tbody>${people().map(row).join('')}</tbody></table></div>${timeline()}
         <div class="col"><button type="button" class="big" data-first data-a="again">Play again</button><div class="two"><button type="button" data-a="look">Look at the map</button><button type="button" data-a="doquit">Back to title</button></div></div>`, 'wide end');
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
-      if (dialogKind) { if (k === 'Escape') { if (['pause', 'tree', 'realm', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
+      if (dialogKind) { if (k === 'Escape') { if (['pause', 'tree', 'realm', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;
@@ -875,14 +951,15 @@
         case 'h': cycle('h'); return true;
         case 'k': if (!PC()) return false; tree(); return true;
         case 'n': if (!PC()) return false; realm(); return true;
-        case 'p': if (G().pause) G().pause(!G().paused); drawTop(); return true;
+        case 'Enter': if (!NT()) return false; talkBox(); return true;
+        case 'p': if (G().pause) G().pause(!G().paused, true); drawTop(); return true;
         case 'y': { const h = hero(); pickHero(h && (V().sel || []).length === 1 && V().sel[0] === h.id); return true; }
         case 'u': case 'i': case 'o': if (!D.SPELLS) return false; cast(Object.keys(D.SPELLS)['uio'.indexOf(low)]); return true;
         case '+': case '=': V().zoom(1.25); return true;
         case '-': case '_': V().zoom(.8); return true;
         case 'm': toggleSound('sfx'); if (prefs.sfxOn !== prefs.musicOn) toggleSound('music'); return true;
         case ' ': { const a = lastAlert || me().alert; if (a && V().centerOn) V().centerOn(a.x, a.y); return true; }
-        case 'Delete': del(selEnts().filter(x => x.k !== 'r' && x.p === 0).map(x => x.id)); return true;
+        case 'Delete': del(selEnts().filter(x => x.k !== 'r' && x.p === ME).map(x => x.id)); return true;
       }
       const pos = /^Key[A-Z]$/.test(e.code || '') ? e.code[3] : k.toUpperCase(), i = pos.length === 1 ? KEYS.indexOf(pos) : -1;
       if (i >= 0 && selEnts().length && cmds[i]) return run(i, e.shiftKey);

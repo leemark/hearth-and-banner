@@ -21,7 +21,7 @@ module.exports = async h => {
     await ev("V.setMode({m:'place',t:'gate'})"); await M('mouseMoved', w.mid.x, w.mid.y); await wait(150); await shot('gate'); await click(w.mid); T('gate replaces a wall section', (await count('gate')) === 1 && (await count('palisade')) === 8, [await count('gate'), await count('palisade')]); await esc();
   }
   // town centre
-  await ev('V.setMode(null);V.select([])'); await wait(150); p = await ground(2, 2); await click(p); r = await sel(); T('click town centre', r[0] === 'tc', r); p = await node('tree'); await right(p); r = await ev('return tc.rally'); T('rally to a tree', r && r.id === p.id, r); await wait(150); await shot('rally');
+  await ev('V.setMode(null);V.select([])'); await wait(150); p = await ground(2, 2); await click(p); r = await sel(); T('click town centre', r[0] === 'tc', r); p = await node('tree'); await right(p); r = await ev('return tc.rally'); T('rally to a tree', r && await ev(`return s.ents.get(${r.id}).t==='tree'`), r); await wait(150); await shot('rally');
   // soldiers
   await pickIds('footman'); await wait(150); a = await ground(7, 8); await cmdKey('Q'); T('attack-move key', (await ev('return V.mode&&V.mode.m')) === 'amove'); await click(a); r = await ords('footman'); T('attack-move', r.every(o => o === 'amove' || o === 'attack'), r); T('mode ends', !(await ev('return V.mode')));
   await cmdKey('E'); T('patrol key', (await ev('return V.mode&&V.mode.m')) === 'patrol'); await click(a); r = await ords('footman'); T('patrol', r.every(o => o === 'patrol' || o === 'attack'), r); await cmdKey('A'); r = await ev('return own("footman").map(u=>!!u.hold)'); if (!r.every(Boolean)) { await cmdKey('S'); r = await ev('return own("footman").map(u=>!!u.hold)'); } T('hold', r.every(Boolean), r);

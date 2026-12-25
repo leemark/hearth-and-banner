@@ -19,7 +19,7 @@
 
   const V = {
     cam, sel: [], mode: null, onSelect: null, inputOn: true, quality: 1, autoQuality: true,
-    init, setSim, draw, event: onEvent, centerOn, pick, toWorld, toScreen, setMode, select, ping,
+    init, setSim, fresh, draw, event: onEvent, centerOn, pick, toWorld, toScreen, setMode, select, ping,
     say(t, k) { const u = U(); if (u && u.toast) u.toast(t, k); },
   };
   root.VIEW = V;
@@ -55,17 +55,19 @@
       if (++Q.good >= Q.wait) { Q.good = 0; Q.upAt = now; setQuality(V.quality + .125); }
     }
   }
+  let ME = 0; // whose town this screen belongs to
   function setSim(s) {
-    Q.hold = performance.now() + 3000; Q.n = Q.sum = Q.good = Q.cuts = 0; sim = s; V.sel = []; V.mode = null; drag = null;
+    Q.hold = performance.now() + 3000; Q.n = Q.sum = Q.good = Q.cuts = 0; sim = s; ME = (s && s.me) || 0; V.sel = []; V.mode = null; drag = null;
     chunks.clear(); decals.length = 0; parts.length = 0; marks.length = 0; pings.length = 0;
     hpSeen.clear(); spells.length = floats.length = 0; castAt.clear(); maxCache.clear(); nodeC.clear(); projSeen = new Map(); items.length = 0; nItems = 0;
     for (let i = 0; i < 10; i++) groups[i] = null;
     fogC = null; terrC = null; miniC = null; miniAt = -1e9; wallTick = -1; last = 0; shake = 0;
     if (!s) return;
-    const tc = s.blds.find(b => b.p === 0 && b.t === 'tc') || s.units.find(u => u.p === 0);
+    const tc = s.blds.find(b => b.p === ME && b.t === 'tc') || s.units.find(u => u.p === ME);
     if (tc) centerOn(tc.x + (tc.sz || 0) / 2, tc.y + (tc.sz || 0) / 2); else centerOn(s.W / 2, s.W / 2);
     cam.z = zoomTo = 1; zoomAt = null;
   }
+  function fresh() { hpSeen.clear(); maxCache.clear(); projSeen = new Map(); wallTick = -1; } // the same world, sent again
   function centerOn(x, y) { cam.x = x; cam.y = y; zoomAt = null; clampCam(); }
   function clampCam() { if (!sim) return; cam.x = clamp(cam.x, 0, sim.W); cam.y = clamp(cam.y, 0, sim.W); }
   function toWorld(sx, sy) {
@@ -105,7 +107,7 @@
     if (v == null) { try { v = sim.us(u.p, u.t).spd; } catch (_) { } v = v || D.UNITS[u.t].spd; maxCache.set(k, v); }
     return v;
   }
-  const foe = e => e && e.p > 0 && e.k !== 'r' && (!sim.foe || sim.foe(0, e.p)); // neighbours in a peaceful game are not targets
+  const foe = e => e && (e.p >= 0 && e.p !== ME) && e.k !== 'r' && (!sim.foe || sim.foe(ME, e.p)); // neighbours in a peaceful game are not targets
   const isCav = t => t === 'scout' || t === 'knight' || t === 'trader', isSiege = t => t === 'ram' || t === 'catapult';
   function fogAt(x, y) {
     if (sim.revealed || !sim.fog) return 2;
@@ -183,8 +185,8 @@
       if (warmI < warmList.length) { const u = warmList[warmI], done = attempt(() => A.warm(u.t, colorOf(u.p), ageOf(u.p), 2)); if (done !== false) warmI++; return; }
     }
     if (B && B.warm && !(G() && G().demo)) { // this age, then the next
-      const a = ageOf(0), k = colorOf(0) + a; if (k !== warmKey) { warmKey = k; warmB = 0; }
-      if (warmB < 2 && a + warmB <= 4 && frame % 15 === 0) { const done = attempt(() => B.warm(colorOf(0), a + warmB, 2)); if (done !== false) warmB++; }
+      const a = ageOf(ME), k = colorOf(ME) + a; if (k !== warmKey) { warmKey = k; warmB = 0; }
+      if (warmB < 2 && a + warmB <= 4 && frame % 15 === 0) { const done = attempt(() => B.warm(colorOf(ME), a + warmB, 2)); if (done !== false) warmB++; }
     }
   }
   let wallTick = -1, walls = new Map();
@@ -364,7 +366,7 @@
       case 'placed': if (vis) for (let i = 0; i < 2 + (ev.sz || 1) * 2; i++) dust(x + R(0, ev.sz || 1), y + R(0, ev.sz || 1), 1, 3, 7); break;
       case 'built': if (vis) { const sz = ev.sz || 1; for (let i = 0; i < 4 + sz * 3; i++) dust(x + R(0, sz), y + R(0, sz), 1, 5, 8); if (sz > 1) shimmer({ x, y, sz }, sz * 6); } break;
       case 'tech': case 'age': if (ev.p != null) for (const b of sim.blds) if (b.p === ev.p && b.done && b.sz > 1 && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2 && (ev.e === 'age' || (D.TECHS[ev.id] && D.TECHS[ev.id].at === b.t))) shimmer(b, ev.e === 'age' ? b.sz * 12 : b.sz * 6); break;
-      case 'alert': if (ev.p === 0) ping(x, y); break;
+      case 'alert': if (ev.p === ME) ping(x, y); break;
       case 'wonder': if (x != null) { ping(x, y, '#ffd76a'); const b = sim.blds.find(b => b.t === 'wonder' && b.p === ev.p); if (b && vis) shimmer(b, 90); } break;
       case 'heal': if (vis) for (let i = 0; i < 5; i++) part({ k: 2, x: isoX(x, y) + R(-8, 8), y: isoY(x, y) + R(-2, 3), h: R(4, 20), vx: 0, vy: 0, vh: R(12, 26), g: 0, life: R(.6, 1.1), s: R(1.2, 2.2), c: i & 1 ? '#a6ec8c' : '#e6ffd2', a: 1, w: R(0, .3) }); break;
       case 'cast': {
@@ -374,14 +376,14 @@
         else { spell('light', x, y, 1.2, { r: rad, col: '#c9f08a', dark: 'rgba(70,110,40,.45)', glow: 'rgba(190,240,130,.75)' }); motes(x, y, rad, 16, ['#c9f08a', '#fff2b0', '#ffe07a']); }
         break;
       }
-      case 'level': case 'heroback': if (vis) { spell('beam', x, y, 1.5, { col: '#ffd65a' }); motes(x, y, .7, 12, ['#ffd76a', '#fff6d0']); if (ev.e === 'level' && ev.p === 0) float(x, y, 'Level ' + ev.lv, '#ffe07a'); } break;
-      case 'herodown': if (vis) { dust(x, y, 6, 12, 10); spell('beam', x, y, 1.8, { col: colorOf(ev.p) }); } if (ev.p === 0) ping(x, y); break;
-      case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === 0) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
+      case 'level': case 'heroback': if (vis) { spell('beam', x, y, 1.5, { col: '#ffd65a' }); motes(x, y, .7, 12, ['#ffd76a', '#fff6d0']); if (ev.e === 'level' && ev.p === ME) float(x, y, 'Level ' + ev.lv, '#ffe07a'); } break;
+      case 'herodown': if (vis) { dust(x, y, 6, 12, 10); spell('beam', x, y, 1.8, { col: colorOf(ev.p) }); } if (ev.p === ME) ping(x, y); break;
+      case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === ME) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
       case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
-      case 'found': if (ev.p === 0) for (const b of sim.blds) if (b.p === 0 && b.done && ['library', 'chapel', 'archive', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
-      case 'marvel': if (ev.p === 0 || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
+      case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
+      case 'marvel': if (ev.p === ME || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
       case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
-      case 'capture': if (vis) { const c = colorOf(ev.p); spell('beam', x, y, 1.7, { col: c }); spell('cry', x, y, .9, { r: 2, col: c, dark: 'rgba(30,12,16,.5)', glow: c }); motes(x, y, .9, 8, [shd(c, .4), '#fff6d0']); } if (ev.p === 0) ping(x, y, colorOf(0)); break;
+      case 'capture': if (vis) { const c = colorOf(ev.p); spell('beam', x, y, 1.7, { col: c }); spell('cry', x, y, .9, { r: 2, col: c, dark: 'rgba(30,12,16,.5)', glow: c }); motes(x, y, .9, 8, [shd(c, .4), '#fff6d0']); } if (ev.p === ME) ping(x, y, colorOf(ME)); break;
       case 'impact': if (vis) { dust(x, y, 7, 14, 10); burst(x, y, 12, ['#7a5230', '#9c8a70', '#5f5648'], { h: 2, v: 60, up: 90, s: 2.5, life: .8 }); shake = Math.max(shake, 1.5); } break;
     }
   }
@@ -477,10 +479,10 @@
     const p = entPos(e), X = isoX(p.x, p.y), Y = isoY(p.x, p.y);
     if (e.k === 'b') diamond(e.x, e.y, e.sz, .06);
     else { const r = e.k === 'r' ? (animal(e) ? 13 : 22) : isSiege(e.t) ? 29 : isCav(e.t) ? 19 : e.t === 'hero' ? 15 : 12, q = e.k === 's' ? SITE_R[e.t] || 20 : r; ctx.beginPath(); ctx.ellipse(X, Y, q, q * .5, 0, 0, TAU); }
-    if (e.t === 'hero' && e.p === 0) { col = '#ffcf45'; w *= 1.4; }
+    if (e.t === 'hero' && e.p === ME) { col = '#ffcf45'; w *= 1.4; }
     ctx.strokeStyle = 'rgba(30,12,16,.6)'; ctx.lineWidth = w + 1.6; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
   }
-  const ringCol = e => e.k === 'r' || e.k === 's' ? '#f3d98a' : e.p === 0 ? '#f6f0d8' : '#ff6a4d';
+  const ringCol = e => e.k === 'r' || e.k === 's' ? '#f3d98a' : e.p === ME ? '#f6f0d8' : '#ff6a4d';
   const hpSeen = new Map();
   function bar(it, always) {
     const e = it.e, mx = maxHp(e); let h = hpSeen.get(e.id);
@@ -488,7 +490,7 @@
     const hit = now - h.t < 3500; if (!always && !hit) return;
     const f = clamp(e.hp / mx, 0, 1), b = e.k === 'b', w = b ? 22 + e.sz * 14 : isSiege(e.t) ? 34 : isCav(e.t) || e.t === 'hero' ? 28 : 20, hh = b ? 4 : 3, Y = b ? topOf(it) - 9 : it.y - (isCav(e.t) ? 45 : isSiege(e.t) ? 42 : e.t === 'hero' ? 42 : 34), X = it.x - w / 2;
     ctx.fillStyle = 'rgba(28,12,16,.85)'; ctx.fillRect(X - 1, Y - 1, w + 2, hh + 2);
-    ctx.fillStyle = e.p === 0 ? (f > .6 ? '#7fc24a' : f > .3 ? '#e2b23a' : '#d8452e') : (f > .3 ? '#dc5136' : '#a82c22'); ctx.fillRect(X, Y, w * f, hh);
+    ctx.fillStyle = e.p === ME ? (f > .6 ? '#7fc24a' : f > .3 ? '#e2b23a' : '#d8452e') : (f > .3 ? '#dc5136' : '#a82c22'); ctx.fillRect(X, Y, w * f, hh);
     ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(X, Y, w * f, 1);
     if (e.t === 'hero') {
       ctx.beginPath(); ctx.arc(X - 5, Y + 1.5, 6.5, 0, TAU); ctx.fillStyle = shd(colorOf(e.p), -.45); ctx.fill(); ctx.strokeStyle = '#ffcf45'; ctx.lineWidth = 1.4; ctx.stroke();
@@ -498,7 +500,7 @@
   }
 
   function badge(it) { // how many are sheltering inside
-    const n = it.e.gar ? it.e.gar.length : 0; if (!n || it.e.p !== 0) return;
+    const n = it.e.gar ? it.e.gar.length : 0; if (!n || it.e.p !== ME) return;
     const X = it.x + 11 + (it.e.sz > 1 ? it.e.sz * 9 : 9), Y = topOf(it) - 7;
     ctx.beginPath(); ctx.moveTo(X - 8, Y - 8); ctx.lineTo(X + 8, Y - 8); ctx.lineTo(X + 8, Y + 2); ctx.quadraticCurveTo(X + 7, Y + 8, X, Y + 11); ctx.quadraticCurveTo(X - 7, Y + 8, X - 8, Y + 2); ctx.closePath();
     ctx.fillStyle = '#4a2438'; ctx.fill(); ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.fillStyle = '#f1e6cf'; ctx.font = '700 11px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, X, Y + .5);
@@ -624,7 +626,7 @@
   function collect() {
     nItems = 0; farms.length = 0; const rev = sim.revealed || !sim.fog, W = sim.W;
     for (const b of sim.blds) {
-      if (b.p !== 0 && !rev && !b.seen) continue;
+      if (b.p !== ME && !rev && !sim.saw(b)) continue;
       const X = isoX(b.x, b.y), Y = isoY(b.x, b.y), r = b.sz * TW + 40;
       if (X + r < vx0 || X - r > vx1 || Y + b.sz * 32 + 20 < vy0 || Y - 260 > vy1) continue;
       const s = bldSprite(b); if (!inView(s, X, Y)) continue;
@@ -637,12 +639,12 @@
       add('r', n, nodeSprite(n), X, Y, x + y);
     }
     for (const e of sim.sites || []) {
-      if (!rev && !e.seen && fogAt(e.x, e.y) < 2) continue; const X = isoX(e.x, e.y), Y = isoY(e.x, e.y);
+      if (!rev && !sim.saw(e) && fogAt(e.x, e.y) < 2) continue; const X = isoX(e.x, e.y), Y = isoY(e.x, e.y);
       if (X < vx0 - 90 || X > vx1 + 90 || Y < vy0 - 60 || Y > vy1 + 130) continue; add('s', e, siteSprite(e), X, Y, e.x + e.y);
     }
     for (const u of sim.units) {
       const x = ux(u), y = uy(u), X = isoX(x, y), Y = isoY(x, y); if (X < vx0 - 60 || X > vx1 + 60 || Y < vy0 - 20 || Y > vy1 + 80) continue;
-      if (u.p !== 0 && !rev && sim.fog[(y | 0) * W + (x | 0)] < 2) continue;
+      if (u.p !== ME && !rev && sim.fog[(y | 0) * W + (x | 0)] < 2) continue;
       add('u', u, unitSprite(u), X, Y, x + y);
     }
     order.length = nItems; for (let i = 0; i < nItems; i++) order[i] = items[i];
@@ -668,7 +670,7 @@
     drawDecals(live); drawShadows();
     hover();
     const selSet = new Set(V.sel);
-    for (const id of V.sel) { const e = sim.ents.get(id); if (e && (e.k !== 'u' || e.p === 0 || fogAt(e.x, e.y) === 2)) ring(e, ringCol(e), 1.7); }
+    for (const id of V.sel) { const e = sim.ents.get(id); if (e && (e.k !== 'u' || e.p === ME || fogAt(e.x, e.y) === 2)) ring(e, ringCol(e), 1.7); }
     if (hov && !selSet.has(hov.id) && !V.mode) { ctx.globalAlpha = .55; ring(hov, ringCol(hov), 1.2); ctx.globalAlpha = 1; }
     drawSpells(); drawRally(); drawMarks();
     // which units stand behind a building?
@@ -686,7 +688,7 @@
     drawFog(); base();
     if (hpSeen.size > 900) for (const k of hpSeen.keys()) if (!sim.ents.has(k)) hpSeen.delete(k);
     for (const it of farms) bar(it, selSet.has(it.e.id) || hov === it.e || !it.e.done);
-    for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && !it.e.done && it.e.p === 0));
+    for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && !it.e.done && it.e.p === ME));
     for (const it of order) if (it.k === 'b' && it.e.gar) badge(it);
     if (floats.length) drawFloats();
     ghost(); base();
@@ -701,12 +703,12 @@
 
   function drawRally() {
     for (const id of V.sel) {
-      const b = sim.ents.get(id); if (!b || b.k !== 'b' || b.p !== 0 || !b.rally) continue;
+      const b = sim.ents.get(id); if (!b || b.k !== 'b' || b.p !== ME || !b.rally) continue;
       let r = b.rally; const e = r.id && sim.ents.get(r.id); if (e) r = entPos(e);
       const c = entPos(b), x0 = isoX(c.x, c.y), y0 = isoY(c.x, c.y), x1 = isoX(r.x, r.y), y1 = isoY(r.x, r.y);
       ctx.setLineDash([7, 6]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = 'rgba(30,12,16,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = '#f1e6cf'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(34,14,30,.3)'; ctx.beginPath(); ctx.ellipse(x1 + 3, y1, 7, 3, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#4a2a18'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1, y1 - 30); ctx.stroke(); banner(x1, y1 - 30, colorOf(0), now / 1000, 16, 10);
+      ctx.strokeStyle = '#4a2a18'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1, y1 - 30); ctx.stroke(); banner(x1, y1 - 30, colorOf(ME), now / 1000, 16, 10);
     }
   }
 
@@ -722,8 +724,8 @@
     const k = [t, at.x, at.y, sim.blds.length].join(), P = root.PEACE;
     if (k !== hintAt) {
       hintAt = k; const cx = at.x + B.sz / 2, cy = at.y + B.sz / 2;
-      if (t === 'house') hint = { n: P.charmOf(sim, { p: 0, x: at.x, y: at.y, sz: B.sz }).length, l: [] };
-      else { const l = sim.blds.filter(b => b.p === 0 && b.t === 'house' && b.done && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) <= P.CHARM_R + B.sz / 2).filter(b => { const c = P.charmOf(sim, b); return c.length < 4 && !sim.blds.some(o => o.p === 0 && o.done && D.BUILDINGS[o.t].charm === B.charm && Math.hypot(o.x + o.sz / 2 - b.x - 1, o.y + o.sz / 2 - b.y - 1) <= P.CHARM_R + o.sz / 2); }); hint = { n: l.length, l }; }
+      if (t === 'house') hint = { n: P.charmOf(sim, { p: ME, x: at.x, y: at.y, sz: B.sz }).length, l: [] };
+      else { const l = sim.blds.filter(b => b.p === ME && b.t === 'house' && b.done && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) <= P.CHARM_R + B.sz / 2).filter(b => { const c = P.charmOf(sim, b); return c.length < 4 && !sim.blds.some(o => o.p === ME && o.done && D.BUILDINGS[o.t].charm === B.charm && Math.hypot(o.x + o.sz / 2 - b.x - 1, o.y + o.sz / 2 - b.y - 1) <= P.CHARM_R + o.sz / 2); }); hint = { n: l.length, l }; }
     }
     for (const b of hint.l) { diamond(b.x, b.y, b.sz, .05); ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = 'rgba(255,214,110,.22)'; ctx.fill(); }
     const s = t === 'house' ? (hint.n ? `${hint.n} of 4 comforts near` : 'No comforts near') : `Pleases ${hint.n} more home${hint.n === 1 ? '' : 's'}`, x = isoX(at.x + B.sz / 2, at.y + B.sz / 2), u = 1 / Math.min(1, cam.z), y = isoY(at.x + B.sz, at.y + B.sz) + 17 * u;
@@ -733,7 +735,7 @@
     const m = V.mode; if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
     const B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t), tiles = B.wall && drag && drag.wall ? linePath(drag.wall, at) : [at], set = new Set(tiles.map(t => t.y * 4096 + t.x));
     tiles.slice().sort((a, b) => a.x + a.y - b.x - b.y).forEach(t => {
-      const ok = sim.canPlace(0, m.t, t.x, t.y);
+      const ok = sim.canPlace(ME, m.t, t.x, t.y);
       for (let j = 0; j < B.sz; j++) for (let i = 0; i < B.sz; i++) {
         const x = t.x + i, y = t.y + j, k = y * W + x, off = x < 0 || y < 0 || x >= W || y >= W, bad = off || (!ok && (sim.block[k] || sim.terr[k] === 4 || (sim.nodeAt && sim.nodeAt[k])));
         diamond(x, y, 1, -.03); ctx.fillStyle = bad ? 'rgba(232,52,34,.55)' : ok ? 'rgba(126,214,84,.38)' : 'rgba(232,92,54,.3)'; ctx.fill(); ctx.strokeStyle = ok ? 'rgba(214,255,180,.6)' : 'rgba(255,170,140,.6)'; ctx.lineWidth = .8; ctx.stroke();
@@ -759,15 +761,15 @@
     const a = w / (2 * W), b = h / (2 * W), X = (x, y) => w / 2 + (x - y) * a, Y = (x, y) => (x + y) * b, g = mctx;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(a, b, -a, b, w / 2, 0); g.imageSmoothingEnabled = true; g.drawImage(miniC, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
     const rev = sim.revealed || !sim.fog, u = Math.max(2, Math.round(1.9 * q));
-    for (const e of sim.blds) { if (e.p !== 0 && !rev && !e.seen) continue; const s = Math.max(e.sz * 1.5 * a, u); g.fillStyle = 'rgba(20,8,14,.8)'; const x = X(e.x + e.sz / 2, e.y + e.sz / 2), y = Y(e.x + e.sz / 2, e.y + e.sz / 2); if (e.sz > 1) g.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2); g.fillStyle = colorOf(e.p); g.fillRect(x - s / 2, y - s / 2, s, s); }
+    for (const e of sim.blds) { if (e.p !== ME && !rev && !sim.saw(e)) continue; const s = Math.max(e.sz * 1.5 * a, u); g.fillStyle = 'rgba(20,8,14,.8)'; const x = X(e.x + e.sz / 2, e.y + e.sz / 2), y = Y(e.x + e.sz / 2, e.y + e.sz / 2); if (e.sz > 1) g.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2); g.fillStyle = colorOf(e.p); g.fillRect(x - s / 2, y - s / 2, s, s); }
     if (sim.peace) { // roads the traders keep warm
       const seen = new Set(); g.setLineDash([3 * q, 3 * q]); g.lineWidth = 1.4 * q; g.strokeStyle = 'rgba(255,224,140,.75)';
-      for (const e of sim.units) if (e.ord && e.ord.t === 'route' && (e.p === 0 || e.ord.q === 0)) { const k = e.p + '-' + e.ord.q; if (seen.has(k)) continue; const A = sim.blds.find(b => b.p === e.p && b.t === 'market' && b.done) || sim.blds.find(b => b.p === e.p && b.t === 'tc'), B = sim.ents.get(e.ord.id); if (!A || !B || (e.p !== 0 && !sim.peace.met[e.p])) continue; seen.add(k); g.beginPath(); g.moveTo(X(A.x + 1.5, A.y + 1.5), Y(A.x + 1.5, A.y + 1.5)); g.lineTo(X(B.x + 1.5, B.y + 1.5), Y(B.x + 1.5, B.y + 1.5)); g.stroke(); }
+      for (const e of sim.units) if (e.ord && e.ord.t === 'route' && (e.p === ME || e.ord.q === ME)) { const k = e.p + '-' + e.ord.q; if (seen.has(k)) continue; const A = sim.blds.find(b => b.p === e.p && b.t === 'market' && b.done) || sim.blds.find(b => b.p === e.p && b.t === 'tc'), B = sim.ents.get(e.ord.id); if (!A || !B || (e.p !== ME && !root.PEACE.of(sim, ME).met[e.p])) continue; seen.add(k); g.beginPath(); g.moveTo(X(A.x + 1.5, A.y + 1.5), Y(A.x + 1.5, A.y + 1.5)); g.lineTo(X(B.x + 1.5, B.y + 1.5), Y(B.x + 1.5, B.y + 1.5)); g.stroke(); }
       g.setLineDash([]);
     }
-    for (const e of sim.units) { if (e.p !== 0 && fogAt(e.x, e.y) < 2) continue; g.fillStyle = shd(colorOf(e.p), .35); g.fillRect(X(e.x, e.y) - u / 2, Y(e.x, e.y) - u / 2, u, u); }
+    for (const e of sim.units) { if (e.p !== ME && fogAt(e.x, e.y) < 2) continue; g.fillStyle = shd(colorOf(e.p), .35); g.fillRect(X(e.x, e.y) - u / 2, Y(e.x, e.y) - u / 2, u, u); }
     for (const e of sim.sites || []) {
-      if ((!rev && !e.seen) || (e.done && e.t !== 'shrine')) continue; const x = X(e.x, e.y), y = Y(e.x, e.y), k = (e.t === 'shrine' ? 4.2 : 3.2) * q;
+      if ((!rev && !sim.saw(e)) || (e.done && e.t !== 'shrine')) continue; const x = X(e.x, e.y), y = Y(e.x, e.y), k = (e.t === 'shrine' ? 4.2 : 3.2) * q;
       g.beginPath(); g.moveTo(x, y - k); g.lineTo(x + k, y); g.lineTo(x, y + k); g.lineTo(x - k, y); g.closePath(); g.fillStyle = e.t === 'shrine' ? (e.owner >= 0 ? colorOf(e.owner) : '#f1e6cf') : e.t === 'camp' ? '#e0662e' : '#ffcf45'; g.strokeStyle = 'rgba(20,8,14,.95)'; g.lineWidth = 1.5 * q; g.stroke(); g.fill();
     }
     for (let i = pings.length - 1; i >= 0; i--) { const p = pings[i], t = (now - p.t) / 1000; if (t > 4) { pings.splice(i, 1); continue; } const c = t % 1; g.globalAlpha = 1 - c; g.strokeStyle = p.col; g.lineWidth = 2 * q; g.beginPath(); g.arc(X(p.x, p.y), Y(p.x, p.y), (3 + (1 - c) * 14) * q, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -793,20 +795,20 @@
 
   /* ---------- orders ---------- */
   const snd = n => { const A = root.AUDIO; if (A && A.ui) A.ui(n); };
-  function cmd(o) { const g = G(); if (g && g.cmd && (!g.sim || g.sim === sim)) return g.cmd(o); const r = sim.cmd(0, o); if (typeof r === 'string') V.say(r, 'error'); return r; }
-  const own = k => V.sel.map(id => sim.ents.get(id)).filter(e => e && e.p === 0 && e.k === k);
+  function cmd(o) { const g = G(); if (g && g.cmd && (!g.sim || g.sim === sim)) return g.cmd(o); const r = sim.cmd(ME, o); if (typeof r === 'string') V.say(r, 'error'); return r; }
+  const own = k => V.sel.map(id => sim.ents.get(id)).filter(e => e && e.p === ME && e.k === k);
   const ids = a => a.map(e => e.id);
   const GO = '#a8e06a', RED = '#ff5a3c', GOLD = '#ffd76a';
-  const wants = (vils, e) => e && e.k === 'b' && e.p === 0 && vils.length && ((!e.done || e.hp < maxHp(e) - .5) || e.t === 'farm' || vils.some(v => carries(v, e)));
+  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.hp < maxHp(e) - .5) || e.t === 'farm' || vils.some(v => carries(v, e)));
   const carries = (v, b) => b.done && v.carry && v.carry.n > 0 && (D.BUILDINGS[b.t].drop || '').includes(v.carry.r);
-  const shelter = e => e && e.k === 'b' && e.p === 0 && e.done && D.BUILDINGS[e.t].gar;
+  const shelter = e => e && e.k === 'b' && e.p === ME && e.done && D.BUILDINGS[e.t].gar;
   function garrison(e, q) { const us = own('u'); if (!us.length || !shelter(e)) return false; const r = cmd({ c: 'garrison', ids: ids(us), id: e.id, q: !!q }); if (typeof r !== 'string') { flash(e, GO); snd('order'); } return true; }
   function smart(e, w, q) {
     const us = own('u');
     if (!us.length) { const bs = own('b').filter(b => D.BUILDINGS[b.t].trains); if (!bs.length) return false; return rally(e, w, bs); }
     const vils = us.filter(u => u.t === 'villager'), rest = us.filter(u => u.t !== 'villager'); let r;
     const go = (list, x, y, qq) => cmd({ c: 'move', ids: ids(list), x, y, q: !!qq });
-    const carts = sim.peace && e && e.k === 'b' && e.p > 0 ? us.filter(u => u.t === 'trader') : [];
+    const carts = sim.peace && e && e.k === 'b' && (e.p >= 0 && e.p !== ME) ? us.filter(u => u.t === 'trader') : [];
     if (carts.length) { r = cmd({ c: 'route', ids: ids(carts), id: e.id, shift: q }); flash(e, GOLD); const o = us.filter(u => u.t !== 'trader'); if (o.length) go(o, w.x, w.y, q); }
     else if (foe(e) && (e.k === 'u' || e.k === 'b')) {
       const heal = us.filter(u => u.t === 'healer'), fight = us.filter(u => u.t !== 'healer'); // healers come along but never strike
@@ -841,7 +843,7 @@
   function placeAt(sx, sy, shift) {
     const m = V.mode, B = D.BUILDINGS[m.t], at = placeTile(sx, sy, m.t), who = ids(own('u').filter(u => u.t === 'villager')); let any = false, q = shift, err = null;
     if (B.wall && drag && drag.wall) {
-      const path = linePath(drag.wall, at).filter(t => sim.canPlace(0, m.t, t.x, t.y));
+      const path = linePath(drag.wall, at).filter(t => sim.canPlace(ME, m.t, t.x, t.y));
       for (const t of path) { const r = cmd({ c: 'build', ids: who, t: m.t, x: t.x, y: t.y, q }); if (typeof r === 'string') { err = r; break; } any = true; q = true; }
       if (!path.length) cmd({ c: 'build', ids: who, t: m.t, x: at.x, y: at.y, q });
     } else any = typeof cmd({ c: 'build', ids: who, t: m.t, x: at.x, y: at.y, q }) !== 'string';
@@ -850,19 +852,19 @@
 
   /* ---------- selection ---------- */
   let clickT = 0, clickId = 0; const groups = [];
-  function sameType(e) { return order.concat(farms).filter(i => i.e.k === e.k && i.e.t === e.t && i.e.p === 0 && sim.ents.has(i.e.id) && i.x > vx0 && i.x < vx1 && i.y > vy0 && i.y < vy1).map(i => i.e.id); }
+  function sameType(e) { return order.concat(farms).filter(i => i.e.k === e.k && i.e.t === e.t && i.e.p === ME && sim.ents.has(i.e.id) && i.x > vx0 && i.x < vx1 && i.y > vy0 && i.y < vy1).map(i => i.e.id); }
   function clickSelect(sx, sy, shift, ctrl, slack) {
     const e = pick(sx, sy, slack), dbl = e && e.id === clickId && now - clickT < 380; clickId = e ? e.id : 0; clickT = now;
     if (!e) { if (!shift) select([]); return; }
-    if (e.p === 0 && e.k !== 'r' && (dbl || ctrl)) { const s = sameType(e); select(shift ? [...new Set(ownSel(e.k).concat(s))] : s); }
-    else if (shift && e.p === 0 && e.k !== 'r') { const s = ownSel(e.k); select(s.includes(e.id) ? s.filter(i => i !== e.id) : s.concat(e.id)); }
+    if (e.p === ME && e.k !== 'r' && (dbl || ctrl)) { const s = sameType(e); select(shift ? [...new Set(ownSel(e.k).concat(s))] : s); }
+    else if (shift && e.p === ME && e.k !== 'r') { const s = ownSel(e.k); select(s.includes(e.id) ? s.filter(i => i !== e.id) : s.concat(e.id)); }
     else select([e.id]);
     snd('select');
   }
   const ownSel = k => ids(own(k));
   function boxSelect(d, shift) {
     const a = toIso(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1)), b = toIso(Math.max(d.x0, d.x1), Math.max(d.y0, d.y1));
-    let u = order.filter(i => i.k === 'u' && i.e.p === 0 && sim.ents.has(i.e.id) && i.x + 6 > a.x && i.x - 6 < b.x && i.y > a.y && i.y - 22 < b.y).map(i => i.e);
+    let u = order.filter(i => i.k === 'u' && i.e.p === ME && sim.ents.has(i.e.id) && i.x + 6 > a.x && i.x - 6 < b.x && i.y > a.y && i.y - 22 < b.y).map(i => i.e);
     const mil = u.filter(e => e.t !== 'villager' && e.t !== 'trader'), vil = u.filter(e => e.t === 'villager'); if (mil.length) u = mil; else if (vil.length) u = vil; const s = ids(u);
     if (shift) select([...new Set(ownSel('u').concat(s))]); else select(s); if (s.length) snd('select');
   }
@@ -964,19 +966,19 @@
     if (d.sel) { if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) > 8) boxSelect(d, false); return; } if (d.pan) return;
     if (V.mode) { modeClick(p.x, p.y, false); return; }
     const t = pick(p.x, p.y, 14), us = own('u');
-    if (us.length && !(t && t.p === 0 && t.k === 'u') && !(t && t.k === 'b' && t.p === 0 && !wants(us.filter(u => u.t === 'villager'), t))) smart(t, toWorld(p.x, p.y), false); else clickSelect(p.x, p.y, false, false, 14);
+    if (us.length && !(t && t.p === ME && t.k === 'u') && !(t && t.k === 'b' && t.p === ME && !wants(us.filter(u => u.t === 'villager'), t))) smart(t, toWorld(p.x, p.y), false); else clickSelect(p.x, p.y, false, false, 14);
   }
 
   /* ---------- keyboard and camera ---------- */
   const keys = new Set(); let groupAt = 0, groupN = -1;
   function key(e) {
     const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') && t.type !== 'range' && t.type !== 'checkbox')) return;
-    if (!active()) { const u = U(); if (u && u.key && sim && u.key(e)) e.preventDefault(); return; }
+    const sh = document.getElementById('shade'); if (!active() || (sh && !sh.hidden)) { const u = U(); if (u && u.key && sim && u.key(e)) e.preventDefault(); return; } // a window is open: in a shared world the game runs on behind it
     if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); return; }
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || '');
     if (m && !e.shiftKey) {
       const n = +m[1]; e.preventDefault();
-      if (e.ctrlKey || e.altKey || e.metaKey) { groups[n] = V.sel.filter(id => { const x = sim.ents.get(id); return x && x.p === 0; }); if (!e.repeat) V.say('Group ' + n + (groups[n].length ? ' set' : ' cleared')); return; }
+      if (e.ctrlKey || e.altKey || e.metaKey) { groups[n] = V.sel.filter(id => { const x = sim.ents.get(id); return x && x.p === ME; }); if (!e.repeat) V.say('Group ' + n + (groups[n].length ? ' set' : ' cleared')); return; }
       if (e.repeat) return; const g = (groups[n] || []).filter(id => sim.ents.has(id)); if (!g.length) return;
       select(g); snd('select'); if (groupN === n && now - groupAt < 420) { let x = 0, y = 0; for (const id of g) { const p = entPos(sim.ents.get(id)); x += p.x; y += p.y; } centerOn(x / g.length, y / g.length); } groupN = n; groupAt = now; return;
     }
@@ -1015,7 +1017,7 @@
     if (!hov) { setCur(cursor('arrow')); return; }
     const us = own('u'), v = us.filter(u => u.t === 'villager');
     if (hov.k === 's' && us.length) { setCur(cursor('rally')); return; }
-    setCur(cursor(us.some(u => u.t !== 'healer') && foe(hov) ? 'attack' : hov.k === 'b' && hov.p > 0 && us.some(u => u.t === 'trader') ? 'rally' : v.length && hov.k === 'r' ? 'gather' : wants(v, hov) ? (hov.t === 'farm' && hov.done ? 'gather' : 'build') : 'select'));
+    setCur(cursor(us.some(u => u.t !== 'healer') && foe(hov) ? 'attack' : hov.k === 'b' && (hov.p >= 0 && hov.p !== ME) && us.some(u => u.t === 'trader') ? 'rally' : v.length && hov.k === 'r' ? 'gather' : wants(v, hov) ? (hov.t === 'farm' && hov.done ? 'gather' : 'build') : 'select'));
   }
   function setCur(c) { if (c !== curNow) { curNow = c; cv.style.cursor = c; } }
   V.stats = () => ({ sprites: nItems, chunks: chunks.size, parts: parts.length, decals: decals.length });
