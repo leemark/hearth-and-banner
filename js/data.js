@@ -20,6 +20,7 @@
     guard: { n: 'Royal guard', hp: 85, atk: 13, cd: 1.4, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 1.35, los: 6, rad: .27, cost: { f: 70, g: 50 }, time: 14, age: 3, cls: ['inf'], bonus: { bld: 5, inf: 3 }, d: 'Elite greatsword of your castle.' },
     healer: { n: 'Healer', hp: 36, atk: 0, cd: 1, ty: 'm', ma: 0, pa: 1, rng: 0, spd: 1.2, los: 7, rad: .25, cost: { g: 85 }, time: 18, age: 2, cls: ['healer'], heal: 3, hr: 4, d: 'Follows your soldiers and mends the wounded. Cannot fight.' },
     hero: { n: 'Captain', hp: 150, atk: 10, cd: 1.3, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 1.6, los: 9, rad: .3, cost: {}, time: 1, age: 1, cls: ['inf', 'hero'], d: 'Your champion. Explores ruins, grows with every victory and returns to the town centre a minute after falling.' },
+    trader: { n: 'Trader', hp: 60, atk: 0, cd: 1, ty: 'm', ma: 0, pa: 2, rng: 0, spd: 1.55, los: 7, rad: .36, cost: { f: 40, w: 60 }, time: 18, age: 2, cls: ['trade'], trade: 1, d: 'Carries goods to a neighbour’s town and brings back gold. The longer the road, the better the price.' },
     wolf: { n: 'Wolf', hp: 26, atk: 4, cd: 1.3, ty: 'm', ma: 0, pa: 0, rng: 0, spd: 1.9, los: 5, rad: .28, cost: {}, time: 1, age: 1, cls: ['beast'], d: 'Guards its hunting ground.' },
     ram: { n: 'Battering ram', hp: 190, atk: 4, cd: 3, ty: 'm', ma: -2, pa: 150, rng: 0, spd: .8, los: 5, rad: .6, cost: { w: 160, g: 75 }, time: 26, age: 3, cls: ['siege'], bonus: { bld: 110 }, only: 'b', d: 'Wrecks buildings and shrugs off arrows. Hits nothing else.' },
     catapult: { n: 'Catapult', hp: 65, atk: 34, cd: 4.5, ty: 'm', ma: 0, pa: 6, rng: 7, min: 2, spd: .85, los: 9, rad: .55, cost: { w: 160, g: 120 }, time: 32, age: 4, cls: ['siege'], bonus: { bld: 45 }, area: 1.1, d: 'Hurls rocks that hit everyone nearby, your own side included.' },
@@ -46,6 +47,44 @@
     castle: { n: 'Castle', sz: 4, hp: 3800, ma: 4, pa: 11, cost: { s: 500 }, time: 110, age: 3, pop: 15, los: 11, atk: 11, rng: 8, cd: .7, gar: 20, trains: ['guard'], d: 'A fortress that trains the Royal guard.' },
     wonder: { n: 'Wonder', sz: 5, hp: 4500, ma: 3, pa: 10, cost: { w: 900, g: 900, s: 700 }, time: 200, age: 4, los: 8, d: 'Defend it for four minutes to win the game.' },
   };
+  // Peaceful games only. disc: the discovery that opens it. charm: what it brings to homes nearby. marvel: a wonder.
+  Object.assign(BUILDINGS, {
+    garden: { n: 'Garden', sz: 2, hp: 300, ma: 0, pa: 5, cost: { f: 40, w: 40 }, time: 14, age: 1, los: 3, disc: 'pottery', charm: 'garden', d: 'Flowers and fruit trees. Homes nearby are happier.' },
+    fountain: { n: 'Fountain', sz: 2, hp: 600, ma: 2, pa: 8, cost: { s: 80 }, time: 18, age: 2, los: 3, disc: 'stonecraft', charm: 'water', d: 'Fresh water for everybody. Homes nearby are happier.' },
+    library: { n: 'Library', sz: 3, hp: 1100, ma: 1, pa: 7, cost: { w: 140, g: 40 }, time: 32, age: 2, los: 5, disc: 'writing', charm: 'learning', d: 'Brings 4 knowledge a minute, up to three libraries. Homes nearby are happier.' },
+    statue: { n: 'Statue', sz: 1, hp: 500, ma: 3, pa: 9, cost: { s: 90, g: 40 }, time: 20, age: 3, los: 3, disc: 'sculpture', charm: 'art', d: 'Brings renown, up to four statues. Homes nearby are happier.' },
+    archive: { n: 'Grand Archive', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { w: 500, g: 300, s: 250 }, time: 110, age: 3, los: 7, disc: 'philosophy', charm: 'learning', marvel: 1, fx: [{ knowx: 1.4 }], d: 'A wonder. All your knowledge comes in 40% faster.' },
+    orchard: { n: 'Hanging Orchard', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { f: 500, w: 300, s: 300 }, time: 110, age: 3, los: 7, disc: 'terraces', charm: 'garden', marvel: 1, fx: [{ g: 'f', x: 1.25 }], d: 'A wonder. Food comes in 25% faster everywhere.' },
+    exchange: { n: 'Great Exchange', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { w: 400, g: 500, s: 150 }, time: 110, age: 3, los: 7, disc: 'caravans', charm: 'market', marvel: 1, fx: [{ trade: 1.4 }], d: 'A wonder. Trade routes bring 40% more gold, and traders can unload here.' },
+    observatory: { n: 'Star Tower', sz: 3, hp: 3000, ma: 3, pa: 10, cost: { w: 300, g: 500, s: 500 }, time: 130, age: 4, los: 14, disc: 'astronomy', charm: 'learning', marvel: 1, fx: [{ knowx: 1.25 }, { u: 'trader', k: 'spd', x: 1.15 }], d: 'A wonder. Knowledge comes in 25% faster and traders travel 15% faster by the stars.' },
+  });
+  BUILDINGS.chapel.charm = 'faith'; BUILDINGS.market.charm = 'market'; BUILDINGS.wonder.charm = 'art'; BUILDINGS.wonder.marvel = 1;
+  const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful' };
+  const CITY_MENU = ['garden', 'fountain', 'statue', 'library', 'archive', 'orchard', 'exchange', 'observatory', 'wonder'];
+
+  // Discoveries of a peaceful game. tier = age that allows it, row = place in the tree, cost = knowledge.
+  const DISC = {
+    tally: { n: 'Tally marks', tier: 1, row: 0, need: [], cost: 10, ic: 'book', d: 'Two more knowledge every minute.', fx: [{ know: 2 }] },
+    herbs: { n: 'Herb lore', tier: 1, row: 1, need: [], cost: 10, ic: 'leaf', d: 'Food is gathered 10% faster.', fx: [{ g: 'f', x: 1.1 }] },
+    wheel: { n: 'The wheel', tier: 1, row: 2.5, need: [], cost: 10, ic: 'cart', d: 'Villagers carry 3 more.', fx: [{ carry: 3 }] },
+    pottery: { n: 'Pottery', tier: 1, row: 4, need: [], cost: 10, ic: 'pot', d: 'You can plant gardens.', opens: ['garden'] },
+    writing: { n: 'Writing', tier: 2, row: 0, need: ['tally'], cost: 30, ic: 'scroll', d: 'You can build libraries.', opens: ['library'] },
+    irrigation: { n: 'Irrigation', tier: 2, row: 1, need: ['herbs'], cost: 30, ic: 'grain', d: 'Food is gathered 15% faster and farms last longer.', fx: [{ g: 'f', x: 1.15 }, { farm: 120 }] },
+    coinage: { n: 'Coinage', tier: 2, row: 2, need: ['wheel', 'tally'], cost: 30, ic: 'g', d: 'Trade routes bring 25% more gold.', fx: [{ trade: 1.25 }] },
+    roads: { n: 'Paved roads', tier: 2, row: 3, need: ['wheel'], cost: 30, ic: 'road', d: 'Villagers and traders walk 15% faster.', fx: [{ u: 'villager', k: 'spd', x: 1.15 }, { u: 'trader', k: 'spd', x: 1.15 }] },
+    stonecraft: { n: 'Stonecraft', tier: 2, row: 4, need: ['pottery'], cost: 30, ic: 's', d: 'You can build fountains, and stone is quarried 20% faster.', fx: [{ g: 's', x: 1.2 }], opens: ['fountain'] },
+    philosophy: { n: 'Philosophy', tier: 3, row: 0, need: ['writing'], cost: 55, ic: 'book', d: 'Knowledge comes in 15% faster. You can build the Grand Archive.', fx: [{ knowx: 1.15 }], opens: ['archive'] },
+    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Food is gathered 10% faster. You can build the Hanging Orchard.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard'] },
+    guilds: { n: 'Guilds', tier: 3, row: 2, need: ['coinage'], cost: 55, ic: 'men', d: 'Wood and gold are gathered 15% faster.', fx: [{ g: 'w', x: 1.15 }, { g: 'g', x: 1.15 }] },
+    caravans: { n: 'Caravans', tier: 3, row: 3, need: ['coinage', 'roads'], cost: 55, ic: 'horse', d: 'Trade routes bring 25% more gold. You can build the Great Exchange.', fx: [{ trade: 1.25 }], opens: ['exchange'] },
+    sculpture: { n: 'Sculpture', tier: 3, row: 4, need: ['stonecraft'], cost: 55, ic: 'star', d: 'You can raise statues.', opens: ['statue'] },
+    astronomy: { n: 'Astronomy', tier: 4, row: 0, need: ['philosophy'], cost: 90, ic: 'star', d: 'Shows the whole map. You can build the Star Tower.', map: 1, opens: ['observatory'] },
+    medicine: { n: 'Medicine', tier: 4, row: 1, need: ['philosophy', 'terraces'], cost: 90, ic: 'light', d: 'Every house has room for one more person.', room: 1 },
+    envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast.', fx: [{ warm: 1.5 }] },
+    architecture: { n: 'Architecture', tier: 4, row: 4, need: ['sculpture', 'guilds'], cost: 90, ic: 'tower', d: 'Everything is built 40% faster, wonders too.', fx: [{ build: 1.4 }] },
+    golden: { n: 'A golden age', tier: 5, row: 2, need: ['astronomy', 'medicine', 'envoys', 'architecture'], cost: 150, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
+  };
+
   const BUILD_MENU = ['house', 'mill', 'lumber', 'mine', 'farm', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'siege', 'tc', 'wonder'];
   const WALL_MENU = ['palisade', 'wall', 'gate', 'tower', 'castle'];
 
@@ -133,6 +172,6 @@
     plate: { n: 'Castle plate', d: 'The Captain has 3 more armour against everything.', fx: { ma: 3, pa: 3 }, ic: 'armor' },
     oath: { n: 'Hearth oath', d: 'A fallen Captain returns in 25 seconds instead of 60.', ic: 'light' },
   };
-  const DATA = { RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, CHARMS, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -9,6 +9,7 @@
   const getMapgen = () => root.MAPGEN || (inNode ? require('./mapgen.js') : null);
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
+  const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
   // Distance from a point to a rectangle.
@@ -22,7 +23,7 @@
       if (!o) return;
       this.map = o.map || 'green'; this.size = o.size || 'medium'; this.seed = (o.seed || 1) >>> 0;
       this.W = D.SIZES[this.size].w; this.tick = 0; this.nid = 1; this.rng = this.seed || 1;
-      this.over = null; this.revealed = !!o.revealed; this.mission = null; // set by campaign.js: { id, k, got, v }
+      this.over = null; this.revealed = !!o.revealed; this.mission = null; this.peace = null; // set by campaign.js: { id, k, got, v }
       this.ents = new Map(); this.units = []; this.blds = []; this.nodes = []; this.sites = []; this.proj = []; this.ev = [];
       if (o.mode === 'stand') { // one town against waves of raiders, who are a player without a town
         o = Object.assign({}, o, { players: [o.players[0], { people: 'eshar', level: null, name: 'The raiders', raid: true }] });
@@ -48,6 +49,7 @@
         this.addUnit('scout', p, s.x + 5.2, s.y + 5.2); this.addHero(p, s.x + 4.2, s.y + 5.4);
       });
       if (!o.tame) this.wilds();
+      if (o.mode === 'peace') getPeace().setup(this);
       this.flush(); this.count(); this.see();
     }
     grids() {
@@ -88,12 +90,12 @@
       for (const u of near) {
         if (a === 'cry' && u.p === p && u.t !== 'villager') u.buff = this.tick + (perk('horn') ? 400 : 240);
         if (a === 'light' && u.p === p && !UNITS[u.t].cls.includes('siege')) u.hp = Math.min(this.us(p, u.t).hp, u.hp + (35 + 10 * h.lv) * (perk('lantern') ? 1.6 : 1));
-        if (a === 'strike' && u.p !== p) { u.stun = this.tick + (perk('hammer') ? 80 : 40); u.sw = 0; this.hurt(u, { atk: 22 + 7 * h.lv, ty: 'm', cls: ['hero'] }, p, h); }
+        if (a === 'strike' && this.foe(p, u.p)) { u.stun = this.tick + (perk('hammer') ? 80 : 40); u.sw = 0; this.hurt(u, { atk: 22 + 7 * h.lv, ty: 'm', cls: ['hero'] }, p, h); }
       }
       this.emit('cast', { a, x: h.x, y: h.y, p, id: h.id, r: S.r }); return true;
     }
     heroFight(p, h, mx) { // abilities for Captains nobody is steering
-      let foes = 0, close = 0; this.around(h.x, h.y, 5, u => { if (u.p === p) return; const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < 5) foes++; if (d < 2.6) close++; });
+      let foes = 0, close = 0; this.around(h.x, h.y, 5, u => { if (!this.foe(p, u.p)) return; const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < 5) foes++; if (d < 2.6) close++; });
       if (foes >= 3) this.cast(p, h, 'cry'); if (close >= 2) this.cast(p, h, 'strike'); if (foes && h.hp < mx * .55) this.cast(p, h, 'light'); return foes;
     }
     heroTick() { // every second: regrowth, returning, and the computer players' Captains
@@ -168,6 +170,7 @@
         else if (k === 2) { add('g', 130); add('s', 100); text = 'The Captain found 130 gold and 100 stone'; }
         else { if (p === 0) for (let i = 0; i < this.fog.length; i++) if (!this.fog[i] && Math.hypot(i % this.W - s.x, (i / this.W | 0) - s.y) < 24) this.fog[i] = 1; for (const c of this.sites) if (p === 0 && Math.hypot(c.x - s.x, c.y - s.y) < 24) c.seen = true; add('g', 60); text = 'An old map shows the lands around, and 60 gold lay beside it'; }
       }
+      if (this.peace) getPeace().fame(this, p, 8);
       this.emit('loot', { t: s.t, x: s.x, y: s.y, p, text });
     }
 
@@ -211,6 +214,7 @@
     fx(p) {
       const P = this.players[p]; let out = PEOPLES[P.people].fx.slice();
       for (const t in P.techs) if (TECHS[t] && TECHS[t].fx) out = out.concat(TECHS[t].fx);
+      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } }
       return out;
     }
     us(p, t) {
@@ -238,11 +242,12 @@
     afford(p, c) { return !this.missing(p, c); }
     pay(p, c, m = -1) { const r = this.players[p].res; for (const k in c) r[k] += c[k] * m; }
     own(p, t, done) { let n = 0; for (const b of this.blds) if (b.p === p && b.t === t && !b.dead && (!done || b.done)) n++; return n; }
+    foe(p, q) { return p !== q && !(this.peace && !this.players[p].wild && !this.players[q].wild); } // at peace, only the wilds are dangerous
     ageReq(p) { // number of different buildings of the current age
       const a = this.players[p].age, s = new Set(); let tcs = 0;
       for (const b of this.blds) if (b.p === p && b.done && !b.dead) {
         if (b.t === 'tc') tcs++;
-        else if (BUILDINGS[b.t].age === a && !['house', 'farm', 'palisade', 'wall', 'gate'].includes(b.t)) s.add(b.t);
+        else if (BUILDINGS[b.t].age === a && !['house', 'farm', 'palisade', 'wall', 'gate', 'garden', 'fountain'].includes(b.t)) s.add(b.t);
       }
       return s.size + (a === 3 && tcs > 1 ? 1 : 0);
     }
@@ -251,7 +256,8 @@
       if (k === 'u') return UNITS[id].age > P.age ? 'Needs ' + D.AGES[UNITS[id].age] : null;
       if (k === 'b') {
         if (id === 'tc' && P.age < 3) return this.own(p, 'tc') ? 'Needs ' + D.AGES[3] : null;
-        if (id === 'wonder' && this.own(p, 'wonder')) return 'You already have one';
+        const B = BUILDINGS[id]; if (B.disc && !this.peace) return 'Only in peaceful games'; if (B.marvel && this.own(p, id)) return 'You already have one';
+        if (B.disc && !this.players[p].disc[B.disc]) return 'Needs the discovery ' + D.DISC[B.disc].n;
         return BUILDINGS[id].age > P.age ? 'Needs ' + D.AGES[BUILDINGS[id].age] : null;
       }
       const T = TECHS[id];
@@ -276,7 +282,7 @@
     /* ---------- map queries ---------- */
     free(x, y, p) {
       x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.W || y >= this.W) return false;
-      const i = y * this.W + x, b = this.block[i]; return !b || (b === 2 && this.gateP[i] === p + 1);
+      const i = y * this.W + x, b = this.block[i]; return !b || (b === 2 && (this.gateP[i] === p + 1 || !!this.peace));
     }
     nearFree(x, y, p, R = 12) {
       if (this.free(x, y, p) && x >= 0 && y >= 0) return [x, y];
@@ -339,14 +345,14 @@
     enemyNear(p, x, y, r) {
       let best = null, bd = r;
       this.around(x, y, r, u => {
-        if (u.p === p) return; const d = Math.hypot(u.x - x, u.y - y);
+        if (!this.foe(p, u.p)) return; const d = Math.hypot(u.x - x, u.y - y);
         if (d < bd && (p !== 0 || this.revealed || this.fog[(u.y | 0) * this.W + (u.x | 0)] === 2)) { bd = d; best = u; }
       });
       return best;
     }
     enemyBldNear(p, x, y, r, any, u) {
       let best = null, bd = r;
-      for (const b of this.blds) if (b.p !== p && !b.dead && !(u && u.bad && u.bad[b.id] > this.tick)) {
+      for (const b of this.blds) if (this.foe(p, b.p) && !b.dead && !(u && u.bad && u.bad[b.id] > this.tick)) {
         let d = this.dist(b, x, y); if (d >= r) continue;
         if (!any && BUILDINGS[b.t].wall) d += 4; if (b.t === 'farm') d += 3; if (BUILDINGS[b.t].atk) d -= 1;
         if (d < bd) { bd = d; best = b; }
@@ -449,7 +455,7 @@
           return true;
         }
         case 'attack': {
-          const e = this.ents.get(o.id); if (!e || e.dead || e.p === p || e.k === 'r' || e.k === 's') return 'Nothing to attack';
+          const e = this.ents.get(o.id); if (!e || e.dead || e.p === p || e.k === 'r' || e.k === 's') return 'Nothing to attack'; if (!this.foe(p, e.p)) return 'You are at peace';
           let n = 0; for (const u of U) if (UNITS[u.t].heal) { const m = this.mid(e), f = this.nearFree(m[0], m[1], p); if (f) { this.give(u, { t: 'amove', x: f[0], y: f[1] }, o.q); n++; } } else if (UNITS[u.t].only !== 'b' || e.k === 'b') { this.give(u, { t: 'attack', id: e.id }, o.q); n++; }
           return n ? true : 'Rams can only attack buildings';
         }
@@ -485,7 +491,8 @@
         }
         case 'drop': for (const u of vil) if (u.carry) this.give(u, { t: 'drop', prev: this.prevJob(u) }, o.q); return true;
         case 'cast': return this.cast(p, this.ents.get(o.id) || this.heroOf(p), o.a);
-        case 'stop': for (const u of U) this.give(u, null); return true;
+        case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
+        case 'route': case 'send': case 'gift': case 'study': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'patrol': for (const u of U) { const f = this.nearFree(o.x, o.y, p) || [u.x, u.y]; this.give(u, { t: 'patrol', x: f[0], y: f[1], x2: u.x, y2: u.y }, o.q); } return true;
         case 'hold': for (const u of U) { u.hold = !!o.on; if (o.on && u.ord && u.ord.t !== 'attack') this.give(u, null); } return true;
         case 'garrison': {
@@ -507,7 +514,7 @@
         case 'delete':
           for (const id of o.ids) { const e = this.ents.get(id); if (!e || e.p !== p || e.dead) continue; if (e.k === 'u') this.killU(e, -1); else { if (!e.done) this.pay(p, BUILDINGS[e.t].cost, 1 - e.prog); this.killB(e, -1); } } return true;
         case 'train': {
-          const b = this.ents.get(o.b), T = UNITS[o.id]; if (!b || b.p !== p || !b.done || !T || !(BUILDINGS[b.t].trains || []).includes(o.id)) return 'Cannot train that here';
+          const b = this.ents.get(o.b), T = UNITS[o.id]; if (!b || b.p !== p || !b.done || !T || !((BUILDINGS[b.t].trains || []).includes(o.id) || (this.peace && b.t === 'market' && o.id === 'trader'))) return 'Cannot train that here';
           const lk = this.lock(p, 'u', o.id); if (lk) return lk; if (b.queue.length >= 12) return 'The queue is full';
           const m = this.missing(p, T.cost); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
           this.pay(p, T.cost); const t = this.us(p, o.id).time; b.queue.push({ k: 'u', id: o.id, left: t, total: t }); return true;
@@ -538,7 +545,7 @@
     /* ---------- one unit, one tick ---------- */
     unit(u) {
       if (u.stun > this.tick) { u.st = 'idle'; u.sw = 0; return; }
-      const s = this.us(u.p, u.t), o = u.ord, mil = u.t !== 'villager' && !s.heal; if (u.cd > 0) u.cd -= DT; u.st = 'idle';
+      const s = this.us(u.p, u.t), o = u.ord, mil = u.t !== 'villager' && !s.heal && !s.trade; if (u.cd > 0) u.cd -= DT; u.st = 'idle';
       if (s.heal && (!o || o.t === 'amove' || o.t === 'patrol') && (this.tick + u.id) % 7 === 0 && this.findWounded(u, s, o)) return;
       if (!o) { if (mil && (this.tick + u.id) % 9 === 0) this.acquire(u, s, u.hold ? (s.rng || REACH) + .5 : s.rng ? s.rng + 2.5 : 5.5, { hx: u.x, hy: u.y, auto: 1 }); return; }
       switch (o.t) {
@@ -552,6 +559,7 @@
         }
         case 'attack': this.attack(u, s, o); break;
         case 'gather': this.gather(u, o); break;
+        case 'route': getPeace().route(this, u, o); break;
         case 'heal': {
           const e = this.ents.get(o.id), mx = e && !e.dead ? this.us(e.p, e.t).hp : 0;
           if (!mx || e.hp >= mx || (o.auto && o.hx != null && Math.hypot(u.x - o.hx, u.y - o.hy) > 12)) { if (o.back) this.setOrd(u, o.back); else this.next(u); break; }
@@ -576,7 +584,7 @@
           if (r < 0) { this.next(u); break; } if (!r) break;
           const m = this.mid(b); u.f = Math.atan2(m[1] - u.y, m[0] - u.x); u.st = 'work'; u.wk = 'build'; b.nb++;
           if ((this.tick + u.id * 3) % 16 === 0) this.emit('hammer', { x: u.x, y: u.y, p: u.p });
-          const f = b.nbl > 1 ? (1 + .65 * (b.nbl - 1)) / b.nbl : 1;
+          const f = (this.peace ? getPeace().mul(this, u.p, 'build') : 1) * (b.nbl > 1 ? (1 + .65 * (b.nbl - 1)) / b.nbl : 1);
           if (!b.done) { const d = DT * f / BUILDINGS[b.t].time; b.prog += d; b.hp = Math.min(mx, b.hp + d * mx * .95); if (b.prog >= 1) this.finish(b); }
           else { const h = Math.min(mx - b.hp, mx * DT * f / (BUILDINGS[b.t].time * 1.5 + 10)), c = BUILDINGS[b.t].cost, k = h / mx * .4; if (this.afford(u.p, Object.fromEntries(Object.keys(c).map(q => [q, 1])))) { b.hp += h; this.pay(u.p, c, -k); } else this.afterBuild(u, o, b); }
           break;
@@ -599,7 +607,8 @@
     finish(b) {
       b.done = true; b.prog = 1; if (b.t === 'gate') this.stampB(b, true); this.count();
       this.emit('built', { t: b.t, x: b.x, y: b.y, sz: b.sz, p: b.p, id: b.id });
-      if (b.t === 'wonder') { b.wonderT = D.WONDER_TIME; this.emit('wonder', { p: b.p, x: b.x + 2.5, y: b.y + 2.5 }); }
+      if (this.peace) { this.uc = {}; if (BUILDINGS[b.t].marvel) { getPeace().fame(this, b.p, 60); this.emit('marvel', { t: b.t, p: b.p, id: b.id, x: b.x + b.sz / 2, y: b.y + b.sz / 2 }); } } // nobody has to defend anything
+      else if (b.t === 'wonder') { b.wonderT = D.WONDER_TIME; this.emit('wonder', { p: b.p, x: b.x + 2.5, y: b.y + 2.5 }); }
     }
     deposit(u) { const c = u.carry; if (!c) return; const P = this.players[u.p]; P.res[c.r] += c.n; P.stats.gathered[c.r] += c.n; u.carry = null; }
     gather(u, o) {
@@ -658,7 +667,7 @@
     acquire(u, s, r, ex, unitsOnly) {
       let best = null, bd = 1e9; const only = s.only === 'b';
       if (!only) this.around(u.x, u.y, r, e => {
-        if (e.p === u.p || (u.bad && u.bad[e.id] > this.tick)) return; let d = Math.hypot(e.x - u.x, e.y - u.y); if (d > r || (s.min && d < s.min)) return;
+        if (!this.foe(u.p, e.p) || (this.peace && this.players[u.p].wild && (e.t === 'villager' || e.t === 'trader')) || (u.bad && u.bad[e.id] > this.tick)) return; let d = Math.hypot(e.x - u.x, e.y - u.y); if (d > r || (s.min && d < s.min)) return;
         const c = UNITS[e.t].cls; if (s.bonus) for (const k in s.bonus) if (c.includes(k)) d -= 1.5; if (e.t === 'villager') d += 1.5;
         if (d < bd) { bd = d; best = e; }
       });
@@ -710,8 +719,8 @@
         if (a.t < 1) continue; dead = a.dead = true; const src = this.ents.get(a.src);
         if (a.k === 'rock') {
           this.emit('impact', { x: a.tx, y: a.ty });
-          this.around(a.tx, a.ty, a.s.area, u => { const d = Math.hypot(u.x - a.tx, u.y - a.ty); if (d <= a.s.area) this.hurt(u, a.s, a.p, src, 1 - .5 * d / a.s.area); });
-          for (const b of this.blds) if (!b.dead && b.p !== a.p && this.dist(b, a.tx, a.ty) < .4) this.hurt(b, a.s, a.p, src);
+          this.around(a.tx, a.ty, a.s.area, u => { const d = Math.hypot(u.x - a.tx, u.y - a.ty); if (d <= a.s.area && (u.p === a.p || this.foe(a.p, u.p))) this.hurt(u, a.s, a.p, src, 1 - .5 * d / a.s.area); });
+          for (const b of this.blds) if (!b.dead && this.foe(a.p, b.p) && this.dist(b, a.tx, a.ty) < .4) this.hurt(b, a.s, a.p, src);
         } else if (e && !e.dead) this.hurt(e, a.s, a.p, src);
       }
       if (dead) this.proj = this.proj.filter(a => !a.dead);
@@ -728,7 +737,7 @@
         }
       }
       if (e.hp <= 0) return e.k === 'u' ? this.killU(e, p) : this.killB(e, p);
-      if (e.k === 'u' && src && !src.dead && src.p !== e.p && !e.ord && !UNITS[e.t].heal && !(e.hold && UNITS[src.t] && UNITS[src.t].rng) && UNITS[e.t].only !== 'b' && src.k === 'u') this.setOrd(e, { t: 'attack', id: src.id, auto: 1, hx: e.x, hy: e.y });
+      if (e.k === 'u' && src && !src.dead && src.p !== e.p && !e.ord && !UNITS[e.t].heal && !UNITS[e.t].trade && !(e.hold && UNITS[src.t] && UNITS[src.t].rng) && UNITS[e.t].only !== 'b' && src.k === 'u') this.setOrd(e, { t: 'attack', id: src.id, auto: 1, hx: e.x, hy: e.y });
     }
     killU(u, p) { if (u.dead) return; if (u.t === 'hero') { const P = this.players[u.p]; P.heroAt = this.tick + ((P.perks || []).includes('oath') ? 25 : D.HERO_BACK) * 20; P.heroId = 0; this.emit('herodown', { x: u.x, y: u.y, p: u.p }); }
       if (p >= 0 && p !== u.p) this.learnXp(p, u.t === 'hero' ? 40 : u.t === 'wolf' ? 5 : u.t === 'villager' ? 3 : ['knight', 'ram', 'catapult', 'guard'].includes(u.t) ? 12 : 8, u.x, u.y);
@@ -747,7 +756,7 @@
         if (b.cd > 0) b.cd -= DT;
         else if ((this.tick + b.id) % 4 === 0) {
           const c = b.sz / 2; let e = null, bd = 1e9; const r = B.rng + c;
-          this.around(b.x + c, b.y + c, r, u => { if (u.p === b.p) return; let d = Math.hypot(u.x - b.x - c, u.y - b.y - c); if (d > r) return; if (UNITS[u.t].cls.includes('siege')) d += 20; if (d < bd) { bd = d; e = u; } });
+          this.around(b.x + c, b.y + c, r, u => { if (!this.foe(b.p, u.p)) return; let d = Math.hypot(u.x - b.x - c, u.y - b.y - c); if (d > r) return; if (UNITS[u.t].cls.includes('siege')) d += 20; if (d < bd) { bd = d; e = u; } });
           if (e) { const n = b.gar ? Math.min(5, b.gar.reduce((k, u) => k + (u.t === 'villager' || UNITS[u.t].cls.includes('arc') ? 1 : 0), 0)) : 0; b.cd = B.cd / (1 + .6 * n); this.shoot('arrow', b.x + c, b.y + c, e.x, e.y, b, B, e); }
         }
       }
@@ -783,7 +792,7 @@
     count() {
       for (const P of this.players) { P.pop = 0; P.cap = 0; }
       for (const u of this.units) if (!u.dead && u.t !== 'hero') this.players[u.p].pop++;
-      for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop; }
+      for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop + (b.t === 'house' && this.peace && this.players[b.p].disc.medicine ? 1 : 0); }
       for (const P of this.players) P.cap = Math.min(D.POP_MAX, P.cap);
     }
     see() {
@@ -877,21 +886,21 @@
       this.projectiles(); this.flush(); this.separate(); this.count();
       if (this.tick % 5 === 0) { this.see(); if (this.sites.length) this.siteTick(); }
       if (this.tick % 20 === 10) this.heroTick();
-      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); }
+      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); if (this.peace && !this.over) getPeace().run(this); }
       if (this.tick % 1200 === 0) for (const P of this.players) if (!P.out && !P.wild) this.note(P);
       if (!this.over) { const A = getAI(); if (A) for (const P of this.players) if (P.level && !P.out && (this.tick + P.p * 3) % 10 === 0) A.think(this, P.p); }
     }
 
     /* ---------- saving ---------- */
     toJSON() {
-      this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission']) o[k] = this[k];
+      this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission', 'peace']) o[k] = this[k];
       o.terr = Array.from(this.terr).join(''); o.fog = Array.from(this.fog).join('');
       o.units = this.units.map(u => Object.assign({}, u, { path: null })); o.blds = this.blds;
       o.nodes = this.nodes.map(n => NODES[n.t].animal ? n : [n.id, n.t, n.x, n.y, n.n]); return o;
     }
     static load(j) {
       if (typeof j === 'string') j = JSON.parse(j); else j = JSON.parse(JSON.stringify(j)); const s = new Sim();
-      for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'units', 'blds']) s[k] = j[k];
+      for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'units', 'blds']) s[k] = j[k];
       s.terr = Uint8Array.from(j.terr, Number); s.fog = Uint8Array.from(j.fog, Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids();
       s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
       for (const b of s.blds) s.stampB(b, true); for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);

@@ -105,7 +105,8 @@
     if (v == null) { try { v = sim.us(u.p, u.t).spd; } catch (_) { } v = v || D.UNITS[u.t].spd; maxCache.set(k, v); }
     return v;
   }
-  const isCav = t => t === 'scout' || t === 'knight', isSiege = t => t === 'ram' || t === 'catapult';
+  const foe = e => e && e.p > 0 && e.k !== 'r' && (!sim.foe || sim.foe(0, e.p)); // neighbours in a peaceful game are not targets
+  const isCav = t => t === 'scout' || t === 'knight' || t === 'trader', isSiege = t => t === 'ram' || t === 'catapult';
   function fogAt(x, y) {
     if (sim.revealed || !sim.fog) return 2;
     const W = sim.W; x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= W ? 0 : sim.fog[y * W + x];
@@ -376,6 +377,10 @@
       case 'level': case 'heroback': if (vis) { spell('beam', x, y, 1.5, { col: '#ffd65a' }); motes(x, y, .7, 12, ['#ffd76a', '#fff6d0']); if (ev.e === 'level' && ev.p === 0) float(x, y, 'Level ' + ev.lv, '#ffe07a'); } break;
       case 'herodown': if (vis) { dust(x, y, 6, 12, 10); spell('beam', x, y, 1.8, { col: colorOf(ev.p) }); } if (ev.p === 0) ping(x, y); break;
       case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === 0) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
+      case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
+      case 'found': if (ev.p === 0) for (const b of sim.blds) if (b.p === 0 && b.done && ['library', 'chapel', 'archive', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
+      case 'marvel': if (ev.p === 0 || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
+      case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
       case 'capture': if (vis) { const c = colorOf(ev.p); spell('beam', x, y, 1.7, { col: c }); spell('cry', x, y, .9, { r: 2, col: c, dark: 'rgba(30,12,16,.5)', glow: c }); motes(x, y, .9, 8, [shd(c, .4), '#fff6d0']); } if (ev.p === 0) ping(x, y, colorOf(0)); break;
       case 'impact': if (vis) { dust(x, y, 7, 14, 10); burst(x, y, 12, ['#7a5230', '#9c8a70', '#5f5648'], { h: 2, v: 60, up: 90, s: 2.5, life: .8 }); shake = Math.max(shake, 1.5); } break;
     }
@@ -712,6 +717,18 @@
     if (xf) { gx(); gy(); } else { gy(); gx(); } return out.slice(0, 80);
   }
   function placeTile(sx, sy, t) { const w = toWorld(sx, sy), z = D.BUILDINGS[t].sz; return { x: Math.round(w.x - z / 2), y: Math.round(w.y - z / 2) }; }
+  let hintAt = '', hint = null;
+  function charmHint(t, B, at) { // which homes this spot would please, shown while placing
+    const k = [t, at.x, at.y, sim.blds.length].join(), P = root.PEACE;
+    if (k !== hintAt) {
+      hintAt = k; const cx = at.x + B.sz / 2, cy = at.y + B.sz / 2;
+      if (t === 'house') hint = { n: P.charmOf(sim, { p: 0, x: at.x, y: at.y, sz: B.sz }).length, l: [] };
+      else { const l = sim.blds.filter(b => b.p === 0 && b.t === 'house' && b.done && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) <= P.CHARM_R + B.sz / 2).filter(b => { const c = P.charmOf(sim, b); return c.length < 4 && !sim.blds.some(o => o.p === 0 && o.done && D.BUILDINGS[o.t].charm === B.charm && Math.hypot(o.x + o.sz / 2 - b.x - 1, o.y + o.sz / 2 - b.y - 1) <= P.CHARM_R + o.sz / 2); }); hint = { n: l.length, l }; }
+    }
+    for (const b of hint.l) { diamond(b.x, b.y, b.sz, .05); ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = 'rgba(255,214,110,.22)'; ctx.fill(); }
+    const s = t === 'house' ? (hint.n ? `${hint.n} of 4 comforts near` : 'No comforts near') : `Pleases ${hint.n} more home${hint.n === 1 ? '' : 's'}`, x = isoX(at.x + B.sz / 2, at.y + B.sz / 2), u = 1 / Math.min(1, cam.z), y = isoY(at.x + B.sz, at.y + B.sz) + 17 * u;
+    ctx.font = '700 ' + 15 * u + 'px "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,18,.9)'; ctx.lineWidth = 4 * u; ctx.strokeText(s, x, y); ctx.fillStyle = hint.n ? '#ffe07a' : '#f1e6cf'; ctx.fillText(s, x, y);
+  }
   function ghost() {
     const m = V.mode; if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
     const B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t), tiles = B.wall && drag && drag.wall ? linePath(drag.wall, at) : [at], set = new Set(tiles.map(t => t.y * 4096 + t.x));
@@ -724,6 +741,7 @@
       const s = bSprite(m.t, 0, 1, 1, 1, B.wall || m.t === 'gate' ? wallBits(t.x, t.y, 0, set) : 0);
       ctx.globalAlpha = .6; ctx.drawImage(tinted(s.c, ok ? '#7ede58' : '#f0402a'), isoX(t.x, t.y) - s.ax, isoY(t.x, t.y) - s.ay, s.w, s.h); if (m.t === 'mill') sails(isoX(t.x, t.y), isoY(t.x, t.y), 0, .6); ctx.globalAlpha = 1;
     });
+    if (sim.peace && root.PEACE && (B.charm || m.t === 'house')) charmHint(m.t, B, at);
   }
 
   /* ---------- minimap ---------- */
@@ -742,6 +760,11 @@
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(a, b, -a, b, w / 2, 0); g.imageSmoothingEnabled = true; g.drawImage(miniC, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
     const rev = sim.revealed || !sim.fog, u = Math.max(2, Math.round(1.9 * q));
     for (const e of sim.blds) { if (e.p !== 0 && !rev && !e.seen) continue; const s = Math.max(e.sz * 1.5 * a, u); g.fillStyle = 'rgba(20,8,14,.8)'; const x = X(e.x + e.sz / 2, e.y + e.sz / 2), y = Y(e.x + e.sz / 2, e.y + e.sz / 2); if (e.sz > 1) g.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2); g.fillStyle = colorOf(e.p); g.fillRect(x - s / 2, y - s / 2, s, s); }
+    if (sim.peace) { // roads the traders keep warm
+      const seen = new Set(); g.setLineDash([3 * q, 3 * q]); g.lineWidth = 1.4 * q; g.strokeStyle = 'rgba(255,224,140,.75)';
+      for (const e of sim.units) if (e.ord && e.ord.t === 'route' && (e.p === 0 || e.ord.q === 0)) { const k = e.p + '-' + e.ord.q; if (seen.has(k)) continue; const A = sim.blds.find(b => b.p === e.p && b.t === 'market' && b.done) || sim.blds.find(b => b.p === e.p && b.t === 'tc'), B = sim.ents.get(e.ord.id); if (!A || !B || (e.p !== 0 && !sim.peace.met[e.p])) continue; seen.add(k); g.beginPath(); g.moveTo(X(A.x + 1.5, A.y + 1.5), Y(A.x + 1.5, A.y + 1.5)); g.lineTo(X(B.x + 1.5, B.y + 1.5), Y(B.x + 1.5, B.y + 1.5)); g.stroke(); }
+      g.setLineDash([]);
+    }
     for (const e of sim.units) { if (e.p !== 0 && fogAt(e.x, e.y) < 2) continue; g.fillStyle = shd(colorOf(e.p), .35); g.fillRect(X(e.x, e.y) - u / 2, Y(e.x, e.y) - u / 2, u, u); }
     for (const e of sim.sites || []) {
       if ((!rev && !e.seen) || (e.done && e.t !== 'shrine')) continue; const x = X(e.x, e.y), y = Y(e.x, e.y), k = (e.t === 'shrine' ? 4.2 : 3.2) * q;
@@ -783,7 +806,9 @@
     if (!us.length) { const bs = own('b').filter(b => D.BUILDINGS[b.t].trains); if (!bs.length) return false; return rally(e, w, bs); }
     const vils = us.filter(u => u.t === 'villager'), rest = us.filter(u => u.t !== 'villager'); let r;
     const go = (list, x, y, qq) => cmd({ c: 'move', ids: ids(list), x, y, q: !!qq });
-    if (e && e.p > 0 && (e.k === 'u' || e.k === 'b')) {
+    const carts = sim.peace && e && e.k === 'b' && e.p > 0 ? us.filter(u => u.t === 'trader') : [];
+    if (carts.length) { r = cmd({ c: 'route', ids: ids(carts), id: e.id, shift: q }); flash(e, GOLD); const o = us.filter(u => u.t !== 'trader'); if (o.length) go(o, w.x, w.y, q); }
+    else if (foe(e) && (e.k === 'u' || e.k === 'b')) {
       const heal = us.filter(u => u.t === 'healer'), fight = us.filter(u => u.t !== 'healer'); // healers come along but never strike
       if (fight.length) { r = cmd({ c: 'attack', ids: ids(fight), id: e.id, q }); flash(e, RED); } else mark(w.x, w.y, GO);
       if (heal.length) go(heal, w.x, w.y, q);
@@ -807,7 +832,7 @@
   }
   function modeClick(sx, sy, shift, onMini) { // non-place modes; true when consumed
     const m = V.mode; if (!m || m.m === 'place') return false; const w = onMini || toWorld(sx, sy), e = onMini ? null : pick(sx, sy);
-    if (m.m === 'amove') { const us = own('u'); if (us.length) { if (e && e.p > 0 && e.k !== 'r') smart(e, w, shift); else { cmd({ c: 'amove', ids: ids(us), x: w.x, y: w.y, q: shift }); mark(w.x, w.y, RED); } snd('order'); } }
+    if (m.m === 'amove') { const us = own('u'); if (us.length) { if (foe(e)) smart(e, w, shift); else { cmd({ c: 'amove', ids: ids(us), x: w.x, y: w.y, q: shift }); mark(w.x, w.y, RED); } snd('order'); } }
     else if (m.m === 'patrol') { const us = own('u'); if (us.length) { cmd({ c: 'patrol', ids: ids(us), x: clamp(w.x, .1, sim.W - .1), y: clamp(w.y, .1, sim.W - .1) }); mark(w.x, w.y, GOLD); snd('order'); } }
     else if (m.m === 'garrison') { if (!garrison(e, shift)) { V.say('Choose your town centre, a tower or a castle', 'error'); snd('error'); return true; } }
     else rally(e, w);
@@ -838,7 +863,7 @@
   function boxSelect(d, shift) {
     const a = toIso(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1)), b = toIso(Math.max(d.x0, d.x1), Math.max(d.y0, d.y1));
     let u = order.filter(i => i.k === 'u' && i.e.p === 0 && sim.ents.has(i.e.id) && i.x + 6 > a.x && i.x - 6 < b.x && i.y > a.y && i.y - 22 < b.y).map(i => i.e);
-    const mil = u.filter(e => e.t !== 'villager'); if (mil.length) u = mil; const s = ids(u);
+    const mil = u.filter(e => e.t !== 'villager' && e.t !== 'trader'), vil = u.filter(e => e.t === 'villager'); if (mil.length) u = mil; else if (vil.length) u = vil; const s = ids(u);
     if (shift) select([...new Set(ownSel('u').concat(s))]); else select(s); if (s.length) snd('select');
   }
 
@@ -990,7 +1015,7 @@
     if (!hov) { setCur(cursor('arrow')); return; }
     const us = own('u'), v = us.filter(u => u.t === 'villager');
     if (hov.k === 's' && us.length) { setCur(cursor('rally')); return; }
-    setCur(cursor(us.some(u => u.t !== 'healer') && hov.p > 0 && hov.k !== 'r' ? 'attack' : v.length && hov.k === 'r' ? 'gather' : wants(v, hov) ? (hov.t === 'farm' && hov.done ? 'gather' : 'build') : 'select'));
+    setCur(cursor(us.some(u => u.t !== 'healer') && foe(hov) ? 'attack' : hov.k === 'b' && hov.p > 0 && us.some(u => u.t === 'trader') ? 'rally' : v.length && hov.k === 'r' ? 'gather' : wants(v, hov) ? (hov.t === 'farm' && hov.done ? 'gather' : 'build') : 'select'));
   }
   function setCur(c) { if (c !== curNow) { curNow = c; cv.style.cursor = c; } }
   V.stats = () => ({ sprites: nItems, chunks: chunks.size, parts: parts.length, decals: decals.length });

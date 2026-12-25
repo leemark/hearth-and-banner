@@ -5,6 +5,7 @@
   let acc = 0, last = 0, uiAt = 0, autoAt = 0, memSave = null;
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
+  const SOFT = { found: 'tech', marvel: 'wonder', friends: 'level', met: 'capture', thanks: 'loot', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
   const RIVALS = ['Lady Ysolde', 'Baron Hask', 'Queen Maerwen'];
 
   const GAME = window.GAME = {
@@ -96,6 +97,7 @@
         if (e.p === 0 && ['loot', 'capture', 'level', 'herodown', 'heroback'].includes(e.e)) vol = Math.max(vol, .8);
         if (['age', 'wonder', 'alert', 'wave', 'built', 'trained', 'tech', 'raid'].includes(e.e)) vol = Math.max(vol, .7);
       }
+      if (SOFT[e.e]) { if ((e.p === 0 || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: 0 }, e.e === 'thanks' ? .5 : .8, 0); continue; }
       if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? 0 : e.p }) : e, Math.min(1, vol), pan);
     }
     if (sim.over && !GAME.demo && !sim.told) { sim.told = true; memSave = null; try { localStorage.removeItem(KEY); } catch (e) { /* fine */ } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }

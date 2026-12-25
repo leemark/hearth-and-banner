@@ -1,6 +1,6 @@
 # Hearth & Banner
 
-A single-player medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town, advance through four ages and defeat up to three computer rivals.
+A single-player medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through four ages, either in peace with your neighbours or at war with them.
 
 **Play it online:** https://leemark.github.io/hearth-and-banner/
 
@@ -18,6 +18,17 @@ A single-player medieval strategy game that runs in the browser. Gather food, wo
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
 | Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` |
+
+## Peaceful games
+Nobody attacks in a peaceful game. The other towns are neighbours, and you win in your own time.
+
+- **Discoveries** (`K`): 19 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
+- **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues and wonders. While you place one, the homes it would please light up.
+- **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
+- **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
+- **Five ways to win:** finish the discoveries, build three of the five wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
+
+Bandits still sit in their camps out in the wild, but they stay there.
 
 ## Your Captain and the wilds
 Every player starts with a Captain, who gains levels from nearby fights and discoveries. War cry (level 1) makes nearby soldiers hit harder and run faster, Earthbreaker (level 2) hurts and stuns enemies around the Captain, and Hearthlight (level 3) heals nearby friends. A fallen Captain returns to your town centre after 60 seconds at the same level.

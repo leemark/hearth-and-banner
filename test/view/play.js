@@ -1,6 +1,6 @@
-// node --experimental-websocket test/view/play.js [desk|touch] outPrefix : plays the real index.html through DevTools input events
+// node --experimental-websocket test/view/play.js [desk|touch|hero|campaign|peace|peacetouch] outPrefix : plays the real index.html through DevTools input events
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const mode = process.argv[2] || 'desk', out = process.argv[3], touch = mode === 'touch', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hbp')), port = 9400 + (process.pid % 500);
+const mode = process.argv[2] || 'desk', out = process.argv[3], touch = /touch/.test(mode), peace = /^peace/.test(mode), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hbp')), port = 9400 + (process.pid % 500);
 const ch = cp.spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--no-first-run', '--allow-file-access-from-files', '--user-data-dir=' + dir, '--remote-debugging-port=' + port, '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 const wait = ms => new Promise(r => setTimeout(r, ms)); const kill = setTimeout(() => { console.log('timeout'); ch.kill(); process.exit(1); }, 105000);
 let ws, id = 0; const wtg = new Map(), errs = [];
@@ -41,9 +41,9 @@ const pickIds = t => ev(`V.select(own('${t}').map(u=>u.id))`);
   if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Page.navigate', { url: require('url').pathToFileURL(require('path').join(__dirname, '../../index.html')).href }); await wait(3500);
-  await shot('menu'); await press('document.querySelector("#title .start")', 'start'); await wait(1800);
+  await ev(`document.querySelector('[name=mode][value=${peace ? 'peace' : 'conquest'}]').click();return 1`); await shot('menu'); await ev(`let a=${+process.env.SEED || 7};window.rnd=Math.random;Math.random=()=>(a=(a*16807)%2147483647)/2147483647;return 1`); await press('document.querySelector("#title .start")', 'start'); await wait(1800); await ev('Math.random=window.rnd;return 1'); // the same map every run (SEED=n for another)
   T('game started', await ev('return !GAME.demo&&!document.body.classList.contains("title")'));
   if (await ev('return GAME.demo')) throw new Error('did not start');
-  await ev(`const P=s.players[0];P.res={f:5000,w:5000,g:5000,s:5000};P.age=2;const x=tc.x+5,y=tc.y+5;let n=0;for(let i=0;i<60&&n<7;i++){const a=x+(i%6)*.8,b=y+(i/6|0)*.8;if(s.free(a,b,0)){s.addUnit(['footman','footman','footman','archer','archer','healer','healer'][n],0,a,b);n++}}const e=s.addUnit('footman',1,tc.x+6,tc.y-2);e.hp=9999;window.foe=e`);
-  await (mode === 'hero' ? require('./play-hero.js') : mode === 'campaign' ? require('./play-campaign.js') : touch ? require('./play-touch.js') : require('./play-desk.js'))({ ev, T, shot, M, click, right, drag, key, esc, tp, tap, swipe, btn, byText, press, cmdKey, spot, run, ground, node, sel, ords, at, home, pickIds, wait });
+  if (!peace) await ev(`const P=s.players[0];P.res={f:5000,w:5000,g:5000,s:5000};P.age=2;const x=tc.x+5,y=tc.y+5;let n=0;for(let i=0;i<60&&n<7;i++){const a=x+(i%6)*.8,b=y+(i/6|0)*.8;if(s.free(a,b,0)){s.addUnit(['footman','footman','footman','archer','archer','healer','healer'][n],0,a,b);n++}}const e=s.addUnit('footman',1,tc.x+6,tc.y-2);e.hp=9999;window.foe=e`);
+  await (mode === 'hero' ? require('./play-hero.js') : mode === 'campaign' ? require('./play-campaign.js') : peace ? require('./play-peace.js') : touch ? require('./play-touch.js') : require('./play-desk.js'))({ ev, T, shot, M, click, right, drag, key, esc, tp, tap, swipe, btn, byText, press, cmdKey, spot, run, ground, node, sel, ords, at, home, pickIds, wait });
 })().catch(e => { bad++; console.log('CRASH ' + e.stack); }).finally(async () => { try { await shot('end'); } catch (e) { } console.log('errors', JSON.stringify(errs.slice(0, 6)), 'failed', bad); clearTimeout(kill); ch.kill(); setTimeout(() => process.exit(), 300); });

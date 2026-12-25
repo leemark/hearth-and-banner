@@ -69,12 +69,12 @@
         S.cnt[u.t] = (S.cnt[u.t] || 0) + 1;
         if (u.t === 'villager') {
           const j = jobOf(sim, u); S.vils.push(u); S.job[j]++; u.ord && track(S, u, j);
-        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove && !(S.L.raids && S.A.waveN < 2))) S.army.push(u); // early on the Captain explores alone (sim.heroTick)
-      } else if (!sim.players[u.p].out && !sim.players[u.p].wild) S.foes.push(u);
+        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove && !(S.L.raids && S.A.waveN < 2))) { if (u.t !== 'trader') S.army.push(u); } // early on the Captain explores alone (sim.heroTick)
+      } else if (!sim.peace && !sim.players[u.p].out && !sim.players[u.p].wild) S.foes.push(u);
     }
     for (const b of sim.blds) {
       if (b.hp <= 0) continue;
-      if (b.p !== p) { if (!sim.players[b.p].out) S.foeB.push(b); continue; }
+      if (b.p !== p) { if (!sim.peace && !sim.players[b.p].out) S.foeB.push(b); continue; }
       S.blds.push(b); (S.by[b.t] || (S.by[b.t] = [])).push(b);
       for (const it of b.queue || []) { const k = it.id; S.q[k] = (S.q[k] || 0) + 1; if (it.k === 'u') S.qn++; }
     }
@@ -413,7 +413,7 @@
     hold(S, c, A.save ? 1 : .5);
     return true;
   }
-  function minArmy(S) { const a = S.pl.age, w = S.L.wave * S.st.wave; return Math.round(a === 1 ? (S.st === STYLE.rush ? 3 : 0) : a === 2 ? w * .8 : w * 1.2); }
+  function minArmy(S) { if (S.sim.peace) return 0; const a = S.pl.age, w = S.L.wave * S.st.wave; return Math.round(a === 1 ? (S.st === STYLE.rush ? 3 : 0) : a === 2 ? w * .8 : w * 1.2); }
 
   function military(S) {
     const { pl, A } = S, a = pl.age, N = S.vils.length, H = S.home, fr = homeBias(S, 1);
@@ -422,25 +422,33 @@
     if (!has(S, 'barracks')) { add('barracks', 1); return; }
     const busy = ['range', 'stable', 'smithy', 'market', 'siege', 'castle'].reduce((n, t) => n + pending(S, t), 0);
     if (busy >= 2) return;
-    let k = 0; for (const t of S.st.order) {
+    const plan = S.sim.peace ? ['market', 'chapel', 'smithy', 'stable'] : S.st.order; let k = 0; for (const t of plan) {
       if (has(S, t)) continue; k++;
-      if (a === 2 && has(S, S.st.order[0]) && has(S, S.st.order[1]) && (N < 24 || pl.res.w < 260)) break;
-      add(t, k === 1 && (a > 2 || !(has(S, S.st.order[0]) && has(S, S.st.order[1])))); break;
+      if (a === 2 && has(S, plan[0]) && has(S, plan[1]) && (N < 24 || pl.res.w < 260)) break;
+      add(t, k === 1 && (a > 2 || !(has(S, plan[0]) && has(S, plan[1])))); break;
     }
     if (a >= 3) {
-      if (!has(S, 'siege')) add('siege', 1);
+      if (!has(S, 'siege') && !S.sim.peace) add('siege', 1);
       if (!has(S, 'castle') && !pending(S, 'castle')) { if (pl.res.s >= 500) raise(S, 'castle', H.x, H.y, 9, 22, fr, 1); else if (pl.res.s > 250) hold(S, { s: pl.res.s }); }
       if (has(S, 'tc') < 2 && N > 18 && (S.st === STYLE.boom || S.sec > 960 || !has(S, 'castle'))) newTown(S, has(S, 'siege') && !has(S, 'castle'));
     }
-    if (a >= 2 && pl.res.s >= 110 && has(S, 'tower') < (a >= 3 ? 3 : 2) && S.sec > 480 && !pending(S, 'tower') && (a === 2 || has(S, 'castle'))) {
+    if (!S.sim.peace && a >= 2 && pl.res.s >= 110 && has(S, 'tower') < (a >= 3 ? 3 : 2) && S.sec > 480 && !pending(S, 'tower') && (a === 2 || has(S, 'castle'))) {
       const cs = (S.by.mine || []).concat(S.by.lumber || [], S.by.mill || []).filter(b => !(S.by.tower || []).some(t => hyp(t.x, t.y, b.x, b.y) < 8));
       const c = cs.length ? cs[Math.floor(rnd(A) * cs.length)] : null; if (c) raise(S, 'tower', cx(c), cy(c), 3, 6, null, 0);
     }
     // more halls to train in when rich
-    if (S.pop > 20 && pl.res.w > 420 && (pl.res.f > 350 || pl.res.g > 350) && S.army.length < S.L.army) {
+    if (!S.sim.peace && S.pop > 20 && pl.res.w > 420 && (pl.res.f > 350 || pl.res.g > 350) && S.army.length < S.L.army) {
       const t = ['barracks', 'range', 'stable'].filter(t => has(S, t) && !pending(S, t) && has(S, t) < (a >= 3 ? 3 : 2) && (S.by[t] || []).every(b => b.queue.length))
         .sort((x, y) => has(S, x) - has(S, y))[0]; if (t) add(t, 0);
     }
+  }
+  // Peaceful neighbours make their towns pleasant and, when they can afford it, raise wonders.
+  function civics(S) {
+    const { sim, pl } = S, a = pl.age, H = S.home, N = S.vils.length; if (N < 14) return;
+    const hs = (S.by.house || []).filter(b => b.done), near = hs.length ? hs[Math.floor(rnd(S.A) * hs.length)] : null, at = near ? [cx(near), cy(near)] : [H.x, H.y];
+    for (const [t, n] of [['garden', a + 1], ['library', a - 1], ['fountain', a - 1], ['statue', (a - 2) * 2]]) if (has(S, t) < n && !pending(S, t) && !sim.lock(S.p, 'b', t)) { raise(S, t, at[0], at[1], 2, 12, null, t === 'library'); break; }
+    if (a < 3 || N < 24) return; const L = ['archive', 'orchard', 'exchange', 'observatory', 'wonder']; if (L.some(t => pending(S, t))) return;
+    const t = L.find(t => !has(S, t) && !sim.lock(S.p, 'b', t)); if (t && (a === 4 || S.sec > 1200)) raise(S, t, H.x, H.y, 8, 24, null, a === 4);
   }
   function newTown(S, must) {
     const { sim, A } = S; if (A.nf.tc > sim.tick || pending(S, 'tc') || sim.lock(S.p, 'b', 'tc')) return;
@@ -514,6 +522,7 @@
     const { sim, p, pl, A } = S; if (pl.pop >= pl.cap && pl.cap < POP_MAX) return;
     let total = S.army.length; for (const t of SOLDIERS) total += S.q[t] || 0;
     let max = S.L.army; if (pl.age === 1) max = S.st === STYLE.rush ? 4 : S.sec > 300 ? 3 : 0; else if (pl.age === 2) max = Math.min(max, Math.round(S.L.wave * S.st.wave * 1.9) + A.waveN * 2);
+    if (S.sim.peace) max = 3; // a few guards for show
     if (total >= max) return;
     const m = mixFor(S); let sum = 0; for (const t in m) if (done(S, FROM[t]) && !sim.lock(p, 'u', t)) sum += m[t];
     if (!sum) return;
@@ -706,7 +715,7 @@
         S.want = wants(S);
         camps(S); if (!saving || S.vils.length < ageVils(S) + 4) trainVils(S);
         if (S.hot && pow(S.army) < pow(S.inv) * 1.2) trainArmy(S);
-        military(S); techs(S); trainArmy(S); trainVils(S); trade(S);
+        military(S); if (sim.peace) civics(S); techs(S); trainArmy(S); trainVils(S); trade(S);
       }
       war(S);
       if (S.vils.length) rebalance(S);

@@ -57,6 +57,14 @@
     cry: '<path fill="#e9dfc6" d="M3 12c6 5 11 3 19-7l7 10c-9 8-20 10-26-3z"/><path fill="#d9a441" d="m20 6 3-3 8 12-3 2z"/><path d="M7 21c0 5 8 6 12 1" fill="none" stroke="#d8432b" stroke-width="2.6"/>',
     strike: '<path fill="#8c5630" d="m14 3 4 0v17h-4z"/><path fill="#c9cdd2" d="M6 12h20v10H6z"/><path fill="none" stroke="#f3c44a" stroke-width="2.4" d="m16 24-3 3 4 2-2 2M7 25l-4 4M25 25l4 4"/>',
     light: '<path fill="#f3a53a" d="M16 2c2 7 10 10 10 18 0 6-4 10-10 10S6 26 6 20c0-4 2-6 4-9 1 2 2 3 3 3 1-4 0-8 3-12z"/><path fill="#fbe9a8" d="M16 15c1 4 5 5 5 9 0 3-2 5-5 5s-5-2-5-5c0-4 4-5 5-9z" stroke-width="1"/>',
+    book: '<path fill="#8c3a2c" d="M3 7c5-3 10-2 13 1 3-3 8-4 13-1v20c-5-3-10-2-13 0-3-2-8-3-13 0z"/><path fill="#f1e6cf" d="M5 6c5-2 9-1 11 2v17c-3-2-7-3-11-1zM27 6c-5-2-9-1-11 2v17c3-2 7-3 11-1z"/><path d="M8 11l5 1M8 15l5 1M8 19l5 1M24 11l-5 1M24 15l-5 1M24 19l-5 1" stroke="#8c6a4a" stroke-width="1.3"/>',
+    leaf: '<path fill="#7da24c" d="M28 3C12 3 5 10 5 19c0 3 1 5 3 7 12 1 20-6 20-23z"/><path d="M4 29C10 19 16 13 23 8" stroke-width="1.8"/><path d="M12 19l1-6M16 15l7 1M10 22l8 1" stroke-width="1.1"/>',
+    pot: '<path fill="#c26a3c" d="M11 4h10v3l-2 3c6 2 8 6 8 10 0 5-3 8-6 9H11c-3-1-6-4-6-9 0-4 2-8 8-10l-2-3z"/><path d="M6 17c7 3 13 3 20 0M6 21c7 3 13 3 20 0" stroke="#f3d08a" stroke-width="2"/>',
+    scroll: '<path fill="#f1e2bb" d="M8 4h18c-3 1-3 4-3 6v14c0 3-1 5-4 5H5c3-1 3-3 3-5z"/><path fill="#d9b978" d="M8 4c-4 0-5 5-1 6h1zM19 29c4 0 5-5 1-6H10c1 3 0 6-5 6z"/><path d="M11 11h9M11 15h9M11 19h7" stroke-width="1.3"/>',
+    road: '<path fill="#9d9a97" d="M12 3h8l9 26H3z"/><path d="M16 5v4M16 13v5M16 22v6" stroke="#f1e6cf" stroke-width="2.4"/>',
+    men: '<circle cx="10" cy="10" r="4.5" fill="#e8bd92"/><circle cx="22" cy="10" r="4.5" fill="#d9a477"/><path fill="#4f7fb4" d="M2 28c0-8 3-12 8-12s8 4 8 12z"/><path fill="#d8432b" d="M14 28c0-8 3-12 8-12s8 4 8 12z"/>',
+    star: '<path fill="#f3c44a" d="M16 2l4 10 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z"/>',
+    hands: '<path fill="#e8bd92" d="M2 12l7-4 7 3 7-3 7 4-3 9-8 7c-2 1-4 1-6 0l-8-7z"/><path d="M16 11l-5 5c2 2 4 1 6-1l7 7M12 23l2 2M16 21l3 3" stroke-width="1.4"/><path fill="#4f7fb4" d="M1 10l5-3 3 11-4 2z"/><path fill="#d8432b" d="M31 10l-5-3-3 11 4 2z"/>',
     check: '<path d="m6 17 7 7L27 8" fill="none" stroke="#a9c66a" stroke-width="4.5"/>',
   };
   const ic = (n, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#22100f" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none">${I[n] || I.shield}</g></svg>`;
@@ -114,8 +122,8 @@
   /* ---------- state ---------- */
   let sim = null, page = 'orders', cmds = [], armed = 0, lastSel = '', lastAlert = null, ended = false, steps = [], advSig = '', cyc = {}, said = {}, dialogKind = '', focusBack = null;
   const prefs = Object.assign({ sfx: .8, music: .5, sfxOn: true, musicOn: true }, store.get('prefs', {}));
-  const form = Object.assign({ map: 'green', size: 'medium', opponents: 1, level: 'easy', people: 'thornwick', rich: false, mode: 'conquest' }, store.get('form', {}));
-  if (form.mode !== 'stand') form.mode = 'conquest';
+  const form = Object.assign({ map: 'green', size: 'medium', opponents: 1, level: 'easy', people: 'thornwick', rich: false, mode: 'peace' }, store.get('form', {}));
+  if (!['stand', 'conquest'].includes(form.mode)) form.mode = 'peace';
   if (!D.MAPS[form.map]) form.map = 'green'; if (!D.SIZES[form.size]) form.size = 'medium'; if (!D.LEVELS[form.level]) form.level = 'easy'; if (!D.PEOPLES[form.people]) form.people = 'thornwick';
   const me = () => sim.players[0];
   const set = (el, k, v) => { if (el['_' + k] !== v) { el['_' + k] = v; if (k === 'html') el.innerHTML = v; else if (k === 'text') el.textContent = v; else if (k === 'w') el.style.width = v; else if (k === 'hidden') el.hidden = v; else if (k === 'cls') el.className = v; else el.setAttribute(k, v); } };
@@ -280,7 +288,7 @@
     if (es[0].k === 'u') {
       const vil = es.every(e => e.t === 'villager'), anyVil = es.some(e => e.t === 'villager');
       if (vil && page !== 'orders') {
-        (page === 'build' ? D.BUILD_MENU : D.WALL_MENU).forEach((t, i) => {
+        (page === 'town' ? D.CITY_MENU : page === 'build' ? D.BUILD_MENU.filter(t => !sim.peace || t !== 'wonder') : D.WALL_MENU).forEach((t, i) => {
           const b = D.BUILDINGS[t], s = sim.bs ? sim.bs(0, t) : b;
           put(i, { kind: 'make', art: ['b', t, color, Math.max(age, b.age)], name: b.n, cost: sim.costOf('b', t), lock: sim.lock(0, 'b', t), desc: b.d, stats: `Health ${num(s.hp)}${b.pop ? ' · Room for ' + b.pop : ''}${b.atk ? ' · Attack ' + num(s.atk || b.atk) + ' · Range ' + num(s.rng || b.rng) : ''} · ${b.sz}×${b.sz} tiles`, act: () => place(t) });
         });
@@ -288,9 +296,13 @@
       }
       if (vil) {
         order(0, 'build', 'Build', 'Houses, camps, farms and military buildings.', () => { page = 'build'; snd('click'); refresh(); });
+        if (sim.peace) order(3, 'leaf', 'Town', 'Gardens, fountains, libraries, statues and wonders.', () => { page = 'town'; snd('click'); refresh(); });
         order(1, 'walls', 'Defence', 'Walls, gates, watchtowers and castles.', () => { page = 'walls'; snd('click'); refresh(); });
         order(2, 'repair', 'Help build or repair', 'Goes to the nearest unfinished or damaged building.', () => repair(ids));
         [['f', 'Gather food'], ['w', 'Chop wood'], ['g', 'Mine gold'], ['s', 'Quarry stone']].forEach(([r, n], i) => order(5 + i, r, n, 'Sends them to the nearest source.', () => nearest(ids, r)));
+      } else if (PC() && es.every(e => e.t === 'trader')) {
+        const P = PC(), h = sim.blds.find(b => b.p === 0 && b.t === 'market' && b.done) || P.town(sim, 0), l = P.others(sim, 0).filter(q => sim.peace.met[q]);
+        l.forEach((q, i) => { const t = P.town(sim, q); if (t) order(i, 'cart', 'Trade with ' + sim.players[q].name, `Goes back and forth between your market and their town. Each round trip brings about ${h ? P.worth(sim, 0, h, t) : 0} gold and warms your friendship.`, () => { if (cmd({ c: 'route', ids, id: t.id }) === true) { snd('order'); if (V().flash) V().flash(t); } }, { badge: h ? '+' + P.worth(sim, 0, h, t) : '', on: es.every(e => e.ord && e.ord.t === 'route' && e.ord.q === q) }); });
       } else {
         const held = es.every(e => e.hold);
         order(2, 'patrol', 'Patrol', 'Walk back and forth between here and a place you choose, and fight on the way.', () => { snd('click'); setMode({ m: 'patrol' }); });
@@ -298,12 +310,12 @@
         order(0, 'amove', 'Attack-move', 'March to a place and fight everything on the way.', () => { snd('click'); setMode({ m: 'amove' }); });
       }
       order(10, 'shelter', 'Shelter', 'Go inside a town centre, watchtower or castle. They heal there, and archers and villagers add arrows.', () => { snd('click'); setMode({ m: 'garrison' }); }, { lock: sim.blds.some(b => b.p === 0 && b.done && D.BUILDINGS[b.t].gar) ? null : 'Needs a town centre, tower or castle' });
-      if (anyVil) order(3, 'drop', 'Return cargo', 'Carries the load to the nearest drop-off.', () => { if (cmd({ c: 'drop', ids }) === true) snd('order'); }, { lock: es.some(e => e.carry && e.carry.n > 0) ? null : 'Not carrying anything' });
+      if (anyVil) order(sim.peace ? 9 : 3, 'drop', 'Return cargo', 'Carries the load to the nearest drop-off.', () => { if (cmd({ c: 'drop', ids }) === true) snd('order'); }, { lock: es.some(e => e.carry && e.carry.n > 0) ? null : 'Not carrying anything' });
       if (es.some(e => e.t === 'hero')) Object.entries(D.SPELLS || {}).forEach(([a, S], i) => {
         const h = es.find(e => e.t === 'hero'), left = coolOf(h, a);
         order(7 + i, a, S.n, S.d, () => cast(a), { lock: (h.lv || 1) < S.lv ? 'Needs level ' + S.lv : null, cool: left > 0, badge: left > 0 ? String(left) : '', stats: spellStats(S) });
       });
-      order(vil ? 4 : 1, 'stop', 'Stop', 'Drops all orders and stands still.', () => { if (cmd({ c: 'stop', ids }) === true) snd('order'); });
+      order(vil ? 4 : es.every(e => e.t === 'trader') ? 11 : 1, 'stop', 'Stop', 'Drops all orders and stands still.', () => { if (cmd({ c: 'stop', ids }) === true) snd('order'); });
       delCmd(); return out;
     }
     const same = es.every(e => e.t === es[0].t), done = es.filter(e => e.done), t = es[0].t, B = D.BUILDINGS[t];
@@ -323,6 +335,7 @@
           put(5 + i, { kind: 'trade', icon: r, sign: '−', name: `Sell 100 ${n}`, cost: { [r]: 100 }, badge: '+' + get, desc: `Brings ${get} gold. ` + 'Each sale lowers the price.', act: sh => { for (let k = 0; k < (sh ? 5 : 1); k++) if ((k && me().res[r] < 100) || cmd({ c: 'trade', sell: r }) !== true) break; snd('click'); } });
         });
       }
+      if (sim.peace && t === 'market') { const n = done.reduce((a, b) => a + b.queue.length, 0); put(3, { kind: 'make', art: ['u', 'trader', color, Math.max(2, age)], name: 'Train trader', cost: sim.costOf('u', 'trader'), lock: sim.lock(0, 'u', 'trader'), desc: D.UNITS.trader.d + ' Sets out by itself for a town you have met.', stats: `Health ${D.UNITS.trader.hp}`, badge: n ? String(n) : '', act: sh => train(done, 'trader', sh ? 5 : 1) }); }
       for (const id of sim.techsAt(0, t)) {
         const T = D.TECHS[id]; let i = slot;
         const inq = done.some(b => b.queue.some(q => q.id === id));
@@ -375,9 +388,9 @@
     }
     const vil = mine(es) && es.every(e => e.t === 'villager');
     $('#grid').classList.toggle('paged', vil && page !== 'orders');
-    const tabs = $('#tabs');
+    const tabs = $('#tabs'), tm = sim.peace ? 'vp' : 'v';
     if (vil) {
-      if (tabs._mode !== 'v') { tabs._mode = 'v'; tabs.innerHTML = ''; for (const [k, n] of [['orders', 'Orders'], ['build', 'Build'], ['walls', 'Defence']]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.textContent = n; press(b, () => { page = k; snd('click'); refresh(); }); tabs.append(b); } }
+      if (tabs._mode !== tm) { tabs._mode = tm; tabs.innerHTML = ''; for (const [k, n] of [['orders', 'Orders'], ['build', 'Build'], ...(sim.peace ? [['town', 'Town']] : []), ['walls', 'Defence']]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.textContent = n; press(b, () => { page = k; snd('click'); refresh(); }); tabs.append(b); } }
       for (const b of tabs.children) set(b, 'aria-pressed', String(b.dataset.p === page));
     } else { const n = 'Orders'; if (tabs._mode !== n) { tabs._mode = n; tabs.innerHTML = `<span>${n}</span>`; } }
     $('#cmd').hidden = !cmds.some(Boolean);
@@ -385,6 +398,7 @@
 
   /* ---------- selection panel ---------- */
   const DOING = { w: 'Chopping wood', g: 'Mining gold', s: 'Quarrying stone', f: 'Gathering food', farm: 'Tending the farm', heal: 'Healing the wounded', build: 'Building' };
+  const happy = e => { const P = PC(); if (!P) return ''; const k = P.charmOf(sim, e); return k.length ? `Happy (${k.length} of 4): ${k.map(c => D.CHARMS[c]).join(', ')}` : 'No garden, water or chapel close by'; };
   const one = {}, qb = [], many = [];
   function makeSel() {
     const o = $('#one'); one.cv = o.querySelector('canvas'); one.h = o.querySelector('h2'); one.sub = o.querySelector('.sub'); one.bar = o.querySelector('.bar'); one.stats = o.querySelector('.stats'); one.work = o.querySelector('.work'); one.prog = o.querySelector('.prog'); one.hint = o.querySelector('.hint');
@@ -458,12 +472,12 @@
     const who = own ? '' : `<i class="dot" style="background:${pl.color}"></i>${esc(pl.name || D.PEOPLES[pl.people].n)}`;
     if (e.k === 'u') {
       const s = (sim.stat && e.t === 'hero' && sim.stat(e)) || sim.us(e.p, e.t); set(one.h, 'text', D.UNITS[e.t].n);
-      set(one.sub, 'html', e.t === 'hero' ? (who ? who + ', level ' + (e.lv || 1) : `Level ${e.lv || 1} · ${xpText(e)}`) : who || (e.st === 'work' ? DOING[e.wk] || 'Working' : e.st === 'attack' ? 'Fighting' : e.ord && e.ord.t === 'patrol' ? 'On patrol' : e.st === 'walk' ? 'On the move' : e.hold ? 'Holding ground' : 'Idle'));
-      set(one.stats, 'html', (D.UNITS[e.t].heal ? stat('heal', num(s.heal || D.UNITS[e.t].heal) + ' a second', 'Healing') : stat('sword', num(s.atk), 'Attack')) + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour') + (s.rng ? stat('bow', num(s.rng), 'Range') : '') + (own && e.carry && e.carry.n >= 1 ? stat(e.carry.r, Math.floor(e.carry.n), 'Carried') : ''));
+      set(one.sub, 'html', e.t === 'trader' && own && e.ord && e.ord.t === 'route' ? (e.carry ? `Bringing home ${e.carry.n} gold` : 'On the way to ' + esc(names(e.ord.q))) : e.t === 'hero' ? (who ? who + ', level ' + (e.lv || 1) : `Level ${e.lv || 1} · ${xpText(e)}`) : who || (e.st === 'work' ? DOING[e.wk] || 'Working' : e.st === 'attack' ? 'Fighting' : e.ord && e.ord.t === 'patrol' ? 'On patrol' : e.st === 'walk' ? 'On the move' : e.hold ? 'Holding ground' : 'Idle'));
+      set(one.stats, 'html', D.UNITS[e.t].trade ? stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour') + (own && e.carry ? stat('g', Math.floor(e.carry.n), 'Carried') : '') : (D.UNITS[e.t].heal ? stat('heal', num(s.heal || D.UNITS[e.t].heal) + ' a second', 'Healing') : stat('sword', num(s.atk), 'Attack')) + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour') + (s.rng ? stat('bow', num(s.rng), 'Range') : '') + (own && e.carry && e.carry.n >= 1 ? stat(e.carry.r, Math.floor(e.carry.n), 'Carried') : ''));
       set(one.work, 'hidden', true); return;
     }
     const s = sim.bs(e.p, e.t), B = D.BUILDINGS[e.t];
-    set(one.h, 'text', B.n); set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : '') : 'Under construction'));
+    set(one.h, 'text', B.n); set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? happy(e) || 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : '') : 'Under construction'));
     set(one.stats, 'html', (B.atk ? stat('bow', num(s.atk || B.atk), 'Attack') + stat('tower', num(s.rng || B.rng), 'Range') : '') + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour'));
     set(one.work, 'hidden', !own); if (!own) return;
     const Q = (e.done && e.queue) || [], q = Q[0];
@@ -514,7 +528,8 @@
     set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
     set($('#pausedflag'), 'hidden', !G().paused || !$('#shade').hidden || ended);
     drawCaptain();
-    let won = null; for (const b of sim.blds) if (b.t === 'wonder' && b.done && b.hp > 0) won = b;
+    drawRealm();
+    let won = null; if (!sim.peace) for (const b of sim.blds) if (b.t === 'wonder' && b.done && b.hp > 0) won = b;
     const we = $('#wonder'), wv = sim.wave; set(we, 'hidden', !won && (!wv || !!sim.over));
     if (!won && wv) set(we, 'html', wv.n >= wv.total ? `${ic('sword')}<span>Last wave: finish them</span>` : `${ic('hourglass')}<span>Wave ${wv.n + 1} of ${wv.total} in</span><b>${time(Math.ceil((wv.at - sim.tick) * dt()))}</b>`);
     if (won) { const left = wonderLeft(won), pl = sim.players[won.p]; set(we, 'html', `${ic('hourglass')}<span>${won.p ? `${esc(pl.name)}’s Wonder wins in` : 'Hold your Wonder for'}</span><b>${time(left)}</b>`); }
@@ -531,7 +546,7 @@
 
   /* ---------- adviser ---------- */
   const own = (t, done) => sim.blds.filter(b => b.p === 0 && (!t || t.includes(b.t)) && (!done || b.done)).length;
-  const STEPS = [
+  const STEPS0 = [
     ['Gather food', 'Select your villagers, then % the berries or sheep near your town centre.', () => me().stats.gathered.f > 0],
     ['Train villagers until you have 8', 'Select the town centre and train more. Never let it stand idle.', () => sim.units.filter(u => u.p === 0 && u.t === 'villager').length >= 8],
     ['Build a house', 'Select a villager, choose Build, then House. Each one makes room for five.', () => own(['house'], 1) > 0],
@@ -541,6 +556,16 @@
     ['Build a barracks', 'It costs 150 wood and trains your first soldiers.', () => own(['barracks'], 1) > 0],
     ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
     ['Train an army of 8', 'Mix spearmen and archers. Attack-move sends them out to fight.', () => sim.units.filter(u => u.p === 0 && u.t !== 'villager').length >= 8],
+  ];
+  const PSTEPS = [
+    STEPS0[0], STEPS0[1],
+    ['Choose a discovery', 'Press the book at the top right (K). Your people think it over while they work.', () => me().study.cur || Object.keys(me().disc).length > 0],
+    STEPS0[2], STEPS0[4],
+    ['Meet a neighbour', 'Send your Captain (Y) out to explore. The other towns are friendly.', () => Object.keys(sim.peace.met).length > 0], STEPS0[5],
+    ['Plant a garden', 'Discover Pottery first. Then select a villager, choose Town, and set the garden among your houses.', () => own(['garden'], 1) > 0],
+    ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
+    ['Send out a trader', 'Build a market and train a trader there. It finds its own way to a neighbour.', () => sim.peace.earned[0] > 0 || sim.units.some(u => u.p === 0 && u.t === 'trader')],
+    ['Build a library', 'Discover Writing first. Libraries bring new discoveries sooner.', () => own(['library'], 1) > 0],
   ];
   function drawGoals() {
     const el = $('#adviser'), M = CAMPAIGN.byId(sim.mission.id), L = CAMPAIGN.goals(sim), cur = L.find(g => !g.ok && !g.opt && !g.end) || L.find(g => !g.ok && !g.end), small = UI._advSmall;
@@ -557,7 +582,7 @@
   let talk = [], talkEnd = 0;
   function nextLine() {
     const el = $('#talk'), l = talk.shift(); if (!l) { el.hidden = true; talkEnd = 0; return; }
-    const w = CAMPAIGN.WHO[l.who]; paint(el.querySelector('canvas'), 'u', w.t, w.c, 3, w.lv ? { lv: w.lv } : null); el.querySelector('b').textContent = w.n; el.querySelector('i').textContent = l.text;
+    const w = CAMPAIGN.WHO[l.who]; paint(el.querySelector('canvas'), 'u', w.t, l.col || w.c, 3, w.lv ? { lv: w.lv } : null); el.querySelector('b').textContent = w.n; el.querySelector('i').textContent = l.text;
     el.hidden = true; void el.offsetWidth; el.hidden = false; talkEnd = 2600 + l.text.length * 62;
   }
   let talkAt = 0;
@@ -598,17 +623,72 @@
   function drawAdviser() {
     const el = $('#adviser'); if (sim.mission) return drawGoals();
     if (store.get('adviser', 'on') === 'off' || UI._advOff) { set(el, 'hidden', true); return; }
-    STEPS.forEach((s, i) => { try { if (!steps[i] && s[2]()) steps[i] = true; } catch (e) { /* stat not there yet */ } });
-    const cur = STEPS.findIndex((s, i) => !steps[i]), small = UI._advSmall, sig = [cur, small, STEPS.map((s, i) => +!!steps[i]).join('')].join('|');
+    const STEPS = sim.peace ? PSTEPS : STEPS0; STEPS.forEach((s, i) => { try { if (!steps[i] && s[2]()) steps[i] = true; } catch (e) { /* stat not there yet */ } });
+    const cur = STEPS.findIndex((s, i) => !steps[i]), small = UI._advSmall, sig = [cur, small, STEPS.map((s, i) => +!!steps[i]).join(''), cur < 0 && PC() ? PC().GOALS.map(g => g.now(sim) + '' + !!sim.peace.won[g.id]).join() : ''].join('|');
     set(el, 'hidden', false);
     if (sig === advSig) return; advSig = sig;
     const n = steps.filter(Boolean).length;
     el.className = small ? 'small' : '';
     el.innerHTML = `<button type="button" class="ah" aria-expanded="${!small}"><span>Adviser</span><b>${n}/${STEPS.length}</b></button>` + (cur < 0
-      ? '<p class="cur">Your town stands on its own feet. Now take the field.</p>'
+      ? sim.peace ? `<ol class="ways">${PC().GOALS.map(goalLi).join('')}</ol><p class="cur"><b>Ways to win. </b>Reach any one of them, in your own time.</p>` : '<p class="cur">Your town stands on its own feet. Now take the field.</p>'
       : `<ol>${STEPS.map((s, i) => `<li class="${steps[i] ? 'ok' : i === cur ? 'now' : ''}"><i>${steps[i] ? ic('check') : ''}</i>${s[0]}</li>`).join('')}</ol><p class="cur"><b>${STEPS[cur][0]}. </b>${STEPS[cur][1].replace('%', touch() ? 'tap' : 'right-click')}</p>`) + '<button type="button" class="link">Dismiss the adviser</button>';
     press(el.querySelector('.ah'), () => { UI._advSmall = !UI._advSmall; drawAdviser(); });
     press(el.querySelector('.link'), () => { store.set('adviser', 'off'); UI._advOff = true; drawAdviser(); UI.toast('You can bring the adviser back from the menu'); });
+  }
+
+  /* ---------- peaceful games: discoveries, neighbours and ways to win ---------- */
+  const PC = () => sim && sim.peace && has('PEACE'), rl = {};
+  const near1 = n => (Math.round(n * 10) / 10).toFixed(n < 10 ? 1 : 0);
+  function makeRealm() {
+    const el = $('#realm'); if (!el) return;
+    el.innerHTML = `<button type="button" class="rk">${ic('book')}<span><b></b><i class="pb"><u></u></i></span><kbd>K</kbd></button><button type="button" class="rn">${ic('crown')}<span></span><kbd>N</kbd></button><div class="nbs"></div>`;
+    rl.el = el; rl.k = el.querySelector('.rk'); rl.n = el.querySelector('.rn'); rl.box = el.querySelector('.nbs');
+    press(rl.k, () => tree()); press(rl.n, () => realm()); tipOn(rl.k, () => PC() && (() => { const id = me().study.cur, T = id && D.DISC[id]; return `<h3>${T ? 'Studying: ' + T.n : 'Nothing is being studied'}<kbd>K</kbd></h3><p>${T ? T.d : 'Open the discoveries and choose what your people should learn.'}</p><p class="st">${near1(sim.peace.rate[0])} knowledge a minute</p>`; })());
+    tipOn(rl.n, () => PC() && `<h3>Your realm<kbd>N</kbd></h3><p>Renown, neighbours and the ways to win.</p>`);
+  }
+  // One neighbour: friendship, what they ask for, and what you can do about it. Shared by the panel and the realm screen.
+  function nbHtml(q) {
+    const P = PC(), E = sim.peace, L = sim.players[q], v = P.friend(sim, 0, q), r = P.rankOf(v), w = E.want[q], a = P.STEPS[r], b = P.STEPS[r + 1] || 100;
+    return `<div class="nb" data-q="${q}"><b><i class="dot" style="background:${L.color}"></i>${esc(L.name)}</b><small>${P.RANK[r]}</small><i class="pb"><u style="width:${r === 3 ? 100 : Math.round((v - a) / (b - a) * 100)}%"></u></i>${w ? `<p>Asks for ${w.n} ${D.RES_NAME[w.r].toLowerCase()}</p><button type="button" class="plain send" data-c="send">${ic(w.r)}Send it</button>` : ''}<button type="button" class="plain gift" data-c="gift" title="Give 100 gold" ${v >= 100 ? 'hidden' : ''} ${(E.gift[q] || 0) > sim.tick || me().res.g < 100 ? 'disabled' : ''}>${ic('g')}Gift</button></div>`;
+  }
+  function wireNb(box, after) { box.querySelectorAll('[data-c]').forEach(b => press(b, () => { if (cmd({ c: b.dataset.c, q: +b.closest('.nb').dataset.q }) === true) snd('order'); after(); })); }
+  function drawRealm() {
+    if (!rl.el) return; const P = PC(); set(rl.el, 'hidden', !P); if (!P) return;
+    const S = me().study, id = S.cur, T = id && D.DISC[id], all = Object.keys(D.DISC).every(k => me().disc[k]), E = sim.peace;
+    set(rl.k, 'cls', 'rk' + (!T && !all ? ' idle' : '')); set(rl.k.querySelector('b'), 'text', T ? T.n : all ? 'All discoveries made' : touch() ? 'Discover' : 'Choose a discovery'); set(rl.k.querySelector('u'), 'w', T ? Math.min(100, Math.round((S.got[id] || 0) / T.cost * 100)) + '%' : all ? '100%' : '0%');
+    const asks = Object.keys(E.want).length; set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[0])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[0])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
+    const l = P.others(sim, 0).filter(q => E.met[q]), h = l.length ? l.map(nbHtml).join('') : '<p class="none">You have not met anybody yet. Send your Captain to explore.</p>';
+    if (rl.h !== h) { rl.h = h; const f = document.activeElement, was = f && rl.box.contains(f) && [f.closest('.nb').dataset.q, f.dataset.c]; rl.box.innerHTML = h; wireNb(rl.box, drawRealm); if (was) { const n = rl.box.querySelector(`[data-q="${was[0]}"] [data-c=${was[1]}]`); if (n) n.focus(); } }
+  }
+  const goalLi = g => { const P = PC(), [a, b] = g.now(sim), ok = !!sim.peace.won[g.id]; return `<li class="${ok ? 'ok' : ''}"><i>${ok ? ic('check') : ''}</i><span>${g.t}</span><em>${ok ? '' : `${Math.min(a, b).toLocaleString('en')}/${b.toLocaleString('en')}`}</em></li>`; };
+  function realm() {
+    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const E = sim.peace, l = P.others(sim, 0), un = l.filter(q => !E.met[q]).length, pl = me();
+    const rows = [['Happy homes', E.charm[0] * .1], ['Wonders', P.marvels(sim, 0).length * 8], ['Libraries', Math.min(3, sim.own(0, 'library', true)) * .5], ['Statues', Math.min(4, sim.own(0, 'statue', true))], ['Shrines', sim.sites.filter(s => s.t === 'shrine' && s.owner === 0).length * 2], ['Friendships', l.reduce((n, q) => n + P.rank(sim, 0, q), 0)], [D.AGES[pl.age], pl.age - 1]].filter(r => r[1] > 0);
+    openDialog('realm', `<h2>Your realm</h2><div class="rc"><section><h3>Ways to win</h3><p>Reach any of these. You can keep building afterwards and go for the rest.</p><ol class="ways">${P.GOALS.map(goalLi).join('')}</ol>
+      <h3>Renown: ${Math.floor(E.fame[0])}</h3><p>${rows.length ? 'Every minute brings ' + near1(P.fameRate(sim, 0)) + ': ' + rows.map(r => `${r[0].toLowerCase()} ${near1(r[1])}`).join(', ') + '.' : 'Discoveries, friendships, wonders and happy homes bring renown.'}</p></section>
+      <section><h3>Neighbours</h3><div class="nbs">${l.filter(q => E.met[q]).map(nbHtml).join('')}</div>${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
+      <p>Trade visits, gifts and help all warm a friendship. Good neighbours show you their town, friends teach you a craft, and allies share their stores.</p>
+      <h3>Happy homes: ${E.charm[0]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'wide realm');
+    wireNb($('#dialog'), () => realm());
+  }
+  let treeAt = null;
+  function tree(focus) {
+    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = 5, H = 96, src = P.sources(sim, 0);
+    const pos = id => [(X[id].tier - 1) / W * 100, X[id].row * H], state = id => (pl.disc[id] ? 'known' : S.cur === id ? 'now' : !P.lock(sim, 0, id) ? 'can' : (S.plan || []).includes(id) ? 'plan' : 'shut'), wait = id => { const n = (S.plan || []).indexOf(id); return n < 0 ? '' : 'Next in line'; };
+    const lines = Object.keys(X).flatMap(id => X[id].need.map(k => { const a = pos(k), b = pos(id), x0 = a[0] * 10 + 184, x1 = b[0] * 10 + 4, y0 = a[1] + H / 2 - 5, y1 = b[1] + H / 2 - 5, on = pl.disc[k]; return `<path class="${on ? 'on' : ''}" d="M${x0} ${y0}C${x0 + (x1 - x0) * .5} ${y0} ${x0 + (x1 - x0) * .5} ${y1} ${x1} ${y1}"/>`; })).join('');
+    const node = id => { const T = X[id], st = state(id), [l, t] = pos(id), g = S.got[id] || 0; return `<button type="button" class="dn ${st}" data-d="${id}" style="left:${l + .4}%;top:${t}px" aria-label="${T.n}. ${T.d} ${st === 'known' ? 'Known' : st === 'now' ? 'Being studied' : P.lock(sim, 0, id) || 'Ready to study'}">${ic(T.ic)}<span><b>${T.n}</b><small>${T.d}</small></span>${st === 'known' ? `<i class="ck">${ic('check')}</i>` : g ? `<i class="pb"><u style="width:${Math.min(100, Math.round(g / T.cost * 100))}%"></u></i>` : ''}</button>`; };
+    const cur = S.cur && X[S.cur], left = cur ? Math.max(0, cur.cost - (S.got[S.cur] || 0)) / Math.max(.1, sim.peace.rate[0]) * 60 : 0;
+    const note = cur ? `Studying <b>${cur.n}</b>, ready in about ${time(Math.ceil(left))}${S.plan && S.plan.length ? `. Then ${S.plan.filter(k => !pl.disc[k]).map(k => X[k].n).join(', ') || 'your choice'}` : ''}.` : Object.keys(X).every(k => pl.disc[k]) ? 'Your people have made every discovery.' : 'Choose something to study. Pick one further along and your people will work toward it.';
+    openDialog('tree', `<h2>Discoveries</h2><p class="tn" role="status">${note}</p><div class="tw"><div class="tg"><div class="th">${[1, 2, 3, 4].map(a => `<b class="${pl.age >= a ? 'on' : ''}">${D.AGES[a]}</b>`).join('')}<b class="${pl.disc.golden ? 'on' : ''}">The end of the road</b></div><div class="tb" style="height:${H * 5}px"><svg viewBox="0 0 1000 ${H * 5}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${Object.keys(X).map(node).join('')}</div></div></div>
+      <p class="ks"><b>${near1(src.reduce((n, l) => n + l[1], 0))} knowledge a minute</b> ${src.map(l => `${l[0].toLowerCase()} ${near1(l[1])}`).join(', ')}</p><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'tree');
+    const d = $('#dialog'), tw = d.querySelector('.tw'); if (treeAt != null && focus) tw.scrollLeft = treeAt; else tw.scrollLeft = Math.max(0, (pl.age - 2) * 190);
+    d.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.d; if (pl.disc[id] || S.cur === id) return; treeAt = tw.scrollLeft; if (cmd({ c: 'study', id }) === true) { snd('click'); tree(id); } }));
+    if (focus) { const n = d.querySelector(`[data-d=${focus}]`); if (n) n.focus({ preventScroll: true }); }
+  }
+  function peaceWon(id) {
+    const g = PC().GOALS.find(q => q.id === id), n = Object.keys(sim.peace.won).length, E = sim.peace; if (G().pause) G().pause(true);
+    openDialog('peacewin', `<h1 class="won">${g.n}</h1><p class="lead">${g.win}</p><p class="tally">${n === 1 ? 'You have won this game' : `That is ${n} of ${PC().GOALS.length} ways to win`}, ${time(sim.tick * dt())} after lighting the first hearth.</p><ol class="ways">${PC().GOALS.map(goalLi).join('')}</ol>
+      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, 0).length} wonders, ${Math.floor(E.earned[0]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[0])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button><button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
   }
 
   /* ---------- dialogs ---------- */
@@ -629,7 +709,7 @@
       <div class="two"><button type="button" data-a="help">How to play</button><button type="button" data-a="controls">Map controls</button></div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
-      <div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div></div><p class="note" role="status"></p>`);
+      ${sim.peace ? '<button type="button" data-a="doquit">Save and go to the title</button>' : '<div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div>'}</div><p class="note" role="status"></p>`);
     const d = $('#dialog');
     d.querySelectorAll('[data-v]').forEach(r => r.addEventListener('input', () => { const k = r.dataset.v; prefs[k] = r.value / 100; prefs[k + 'On'] = +r.value > 0; store.set('prefs', prefs); applySound(); soundButtons(); }));
     d.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { if (G().setSpeed) G().setSpeed(+b.dataset.s); d.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
@@ -679,14 +759,14 @@
       <h3>With a touchpad</h3><dl><dt>Two fingers, pinch</dt><dd>Move the map, zoom</dd><dt>Tap with two fingers</dt><dd>Give an order, like a right click</dd></dl>
       <h3>By touch</h3><dl><dt>Tap</dt><dd>Select, then tap a target to give the order</dd><dt>Drag, pinch</dt><dd>Scroll and zoom</dd><dt>Hold a button</dt><dd>Read what it does</dd></dl></section>
       <section><h3>Keys</h3><dl class="keys"><dt>${k('Q W E R T')}</dt><dd>Top row of buttons; A and Z start the next rows</dd><dt>${k('.')} ${k(',')}</dt><dd>Next idle villager, next idle soldier</dd><dt>${k('H')}</dt><dd>Town centre</dd><dt>${k('G')}</dt><dd>Town bell, unless a button on show uses G</dd><dt>${k('Y')} ${k('U I O')}</dt><dd>Your Captain, and the Captain’s three skills</dd><dt>${k('Space')}</dt><dd>Jump to the last alert</dd><dt>${k('Ctrl')} + ${k('1–9')}</dt><dd>Make a group; the number recalls it</dd><dt>${k('+')} ${k('−')}</dt><dd>Zoom in and out</dd><dt>${k('P')} ${k('M')} ${k('Esc')}</dt><dd>Pause, mute, back or menu</dd><dt>${k('Delete')}</dt><dd>Destroy your own, press twice</dd></dl></section>
-      <section><h3>Winning</h3><p>Destroy every rival, or raise a Wonder in the Crown Age and hold it for four minutes. In Last stand, outlive 12 waves of raiders. In the story campaign, each mission lists its goals at the top left; click a goal to see where it is.</p><ol><li>Keep the town centre training villagers. Around twenty is a sound start.</li><li>Put camps and mills beside what you gather. Short walks win games.</li><li>Stay ahead on houses. To advance you need the food and two different buildings of your current age.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, skirmishers beat archers.</li><li>Explore with your Captain. Treasures, ruins and shrines pay well, and every fight teaches a new skill.</li><li>Bring rams against walls and castles. Swords barely scratch stone.</li><li>When raiders come, ring the town bell. Villagers shelter and shoot back.</li><li>Take healers along, and keep them behind the line.</li></ol></section></div><button type="button" class="big" data-first data-a="menu">Done</button>`, 'wide');
+      <section><h3>Peaceful games</h3><p>Nobody attacks. Work through the discoveries (${k('K')}), design a town where homes sit near gardens, water, chapels and libraries, send traders to your neighbours and raise wonders. Your realm (${k('N')}) lists five ways to win and what your neighbours need.</p><h3>Winning a battle</h3><p>Destroy every rival, or raise a Wonder in the Crown Age and hold it for four minutes. In Last stand, outlive 12 waves of raiders. In the story campaign, each mission lists its goals at the top left; click a goal to see where it is.</p><ol><li>Keep the town centre training villagers. Around twenty is a sound start.</li><li>Put camps and mills beside what you gather. Short walks win games.</li><li>Stay ahead on houses. To advance you need the food and two different buildings of your current age.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, skirmishers beat archers.</li><li>Explore with your Captain. Treasures, ruins and shrines pay well, and every fight teaches a new skill.</li><li>Bring rams against walls and castles. Swords barely scratch stone.</li><li>When raiders come, ring the town bell. Villagers shelter and shoot back.</li><li>Take healers along, and keep them behind the line.</li></ol></section></div><button type="button" class="big" data-first data-a="menu">Done</button>`, 'wide');
   }
 
   /* ---------- title ---------- */
   function start() {
     store.set('form', form); snd('click'); closeDialog(); UI.hideMenu();
     try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound();
-    if (G().start) G().start({ map: form.map, size: form.size, opponents: +form.opponents, level: form.level, people: form.people, rich: !!form.rich, mode: form.mode });
+    if (G().start) G().start({ map: form.map, size: form.size, opponents: +form.opponents, level: form.mode === 'peace' ? 'normal' : form.level, people: form.people, rich: !!form.rich, mode: form.mode });
   }
   function makeTitle() {
     const seg = (name, label, opts) => `<fieldset class="seg"><legend>${label}</legend><div>${opts.map(([v, n]) => `<label><input type="radio" name="${name}" value="${v}" ${String(form[name]) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
@@ -695,9 +775,9 @@
       <button type="button" class="cont story" id="t-camp"><b>Story campaign</b><small></small></button>
       <fieldset class="maps"><legend>Land</legend><div>${Object.entries(D.MAPS).map(([id, m]) => `<label><input type="radio" name="map" value="${id}" ${form.map === id ? 'checked' : ''}><span>${mapArt(id)}<b>${m.n}</b></span></label>`).join('')}</div><p id="mapd"></p></fieldset>
       <fieldset class="people"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="people" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<span><b>${p.n}</b><small>${p.d}</small></span></span></label>`).join('')}</div></fieldset>
-      <div class="segs">${seg('mode', 'Battle', [['conquest', 'Conquest'], ['stand', 'Last stand']]).replace('</fieldset>', '<p id="battled"></p></fieldset>')}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
+      <div class="segs">${seg('mode', 'Game', [['peace', 'Peaceful'], ['conquest', 'Conquest'], ['stand', 'Last stand']]).replace('</fieldset>', '<p id="battled"></p></fieldset>')}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
       <div class="go"><button type="submit" class="start">Start game</button><button type="button" id="t-help" class="plain">How to play</button></div></form>`;
-    const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; $('#battled').textContent = st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
+    const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', pc = form.mode === 'peace', lv = f.querySelector('[name=level]').closest('fieldset'), op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; lv.hidden = lv.disabled = pc; op.querySelector('legend').textContent = pc ? 'Neighbours' : 'Opponents'; $('#battled').textContent = pc ? 'Build, discover, trade and raise wonders. Nobody attacks' : st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
     f.addEventListener('change', e => { const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click'); });
     f.addEventListener('submit', e => { e.preventDefault(); start(); });
     $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', help); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
@@ -712,7 +792,7 @@
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
       $('#talk').addEventListener('click', nextLine);
       Object.assign(V().prefs || {}, store.get('cam', {})); press($('#z-in'), () => V().zoom(1.3)); press($('#z-out'), () => V().zoom(1 / 1.3));
-      makeTop(); makeCaptain(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
+      makeTop(); makeCaptain(); makeRealm(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
       $('#hud').addEventListener('contextmenu', e => e.preventDefault());
       $('#dialog').addEventListener('keydown', e => {
         if (e.key !== 'Tab') return; const f = [...$('#dialog').querySelectorAll('button:not(:disabled),input')]; if (!f.length) return;
@@ -726,7 +806,7 @@
       talk = []; talkEnd = 0; $('#talk').hidden = true;
       sim = s; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
-      cap.k = ''; cap.last = 1; if (sim && !G().demo) UI.update(sim);
+      cap.k = ''; cap.last = 1; rl.h = null; treeAt = null; if (sim && !G().demo) UI.update(sim);
     },
     update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); tickTalk(); },
     toast(text, kind) {
@@ -741,10 +821,16 @@
         case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
         case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;
         case 'alert': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; if (once('al', 14)) UI.banner(ev.k === 'bld' ? 'Your town is under attack' : 'Your people are under attack', touch() ? '' : 'Press Space to go there', 'bad'); } break;
-        case 'built': if (mineEv && !D.BUILDINGS[ev.t].wall && !['house', 'farm', 'gate', 'wonder'].includes(ev.t)) UI.toast(D.BUILDINGS[ev.t].n + ' finished', 'good'); break;
+        case 'built': if (mineEv && !D.BUILDINGS[ev.t].wall && !['house', 'farm', 'gate', 'wonder'].includes(ev.t) && !D.BUILDINGS[ev.t].marvel) UI.toast(D.BUILDINGS[ev.t].n + ' finished', 'good'); break;
         case 'wonder': UI.banner(mineEv ? 'Your Wonder stands' : names(ev.p) + ' has built a Wonder', mineEv ? 'Defend it for four minutes to win.' : 'Tear it down within four minutes or lose.', mineEv ? 'good' : 'bad'); if (!mineEv) lastAlert = { x: ev.x, y: ev.y }; break;
         case 'wave': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.n >= ev.total ? 'The last wave is coming' : `Wave ${ev.n} is coming`, touch() ? '' : 'Press Space to see where', 'bad'); break;
         case 'say': talk.push(ev); break;
+        case 'found': if (mineEv) { const T = D.DISC[ev.id]; UI.banner(T.n, T.d, 'good'); if (!me().study.cur && Object.keys(me().disc).length < Object.keys(D.DISC).length) UI.toast('What should your people study next?' + (touch() ? '' : ' Press K to choose.'), 'gold'); } break;
+        case 'marvel': if (mineEv) UI.banner(D.BUILDINGS[ev.t].n, 'Your wonder stands, and people travel far to see it.', 'good'); else if (sim.peace.met[ev.p]) UI.toast(`${names(ev.p)} has finished a wonder: ${D.BUILDINGS[ev.t].n}`, 'gold'); break;
+        case 'met': if (ev.x != null) lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); break;
+        case 'friends': UI.banner(ev.text, ev.gift, 'good'); break;
+        case 'thanks': UI.toast(ev.text, 'good'); break;
+        case 'peacewin': peaceWon(ev.id); break;
         case 'raid': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.text, touch() ? '' : 'Press Space to see where', 'bad'); break;
         case 'ping': lastAlert = { x: ev.x, y: ev.y }; break;
         case 'goal': UI.toast((ev.opt ? 'Extra goal met: ' : 'Done: ') + ev.text, 'gold'); snd('click'); break;
@@ -772,7 +858,7 @@
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
-      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'pause') resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : 'menu'); return true; } return false; }
+      if (dialogKind) { if (k === 'Escape') { if (['pause', 'tree', 'realm', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;
@@ -787,6 +873,8 @@
         case '.': case '>': cycle('v'); return true;
         case ',': case '<': cycle('s'); return true;
         case 'h': cycle('h'); return true;
+        case 'k': if (!PC()) return false; tree(); return true;
+        case 'n': if (!PC()) return false; realm(); return true;
         case 'p': if (G().pause) G().pause(!G().paused); drawTop(); return true;
         case 'y': { const h = hero(); pickHero(h && (V().sel || []).length === 1 && V().sel[0] === h.id); return true; }
         case 'u': case 'i': case 'o': if (!D.SPELLS) return false; cast(Object.keys(D.SPELLS)['uio'.indexOf(low)]); return true;

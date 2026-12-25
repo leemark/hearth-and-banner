@@ -61,6 +61,18 @@ const T = {
       const u = s.addUnit('footman', 0, x + .9007, y + .99999), f = s.nearFree(x + 8.5, y + 7.5, 0); if (!f || s.findPath(u.x, u.y, f[0], f[1], f[0], f[1], .5, 0).part) { s.killU(u, -1); continue; }
       n++; const x0 = u.x, y0 = u.y; s.cmd(0, { c: 'amove', ids: [u.id], x: f[0], y: f[1] }); run(s, 4); assert(Math.hypot(u.x - x0, u.y - y0) > 1.5, 'moved away from ' + x + ',' + y); s.killU(u, -1);
     } assert(n > 3); },
+  peace() { // neighbours never fight, routes pay both ways, study unlocks things, and it all survives a save
+    const P = require('../js/peace.js'), D = require('../js/data.js');
+    const s = new SIM.Sim({ map: 'green', size: 'small', seed: 5, level: 'normal', mode: 'peace', players: [{ people: 'thornwick', level: null, name: 'You' }, { people: 'eshar', level: 'normal', name: 'R' }] }), me = s.players[0];
+    const tc = s.blds.find(b => b.p === 0 && b.t === 'tc'), th = s.blds.find(b => b.p === 1 && b.t === 'tc'), near = (t, b) => { const z = D.BUILDINGS[t].sz; for (let r = 3; r < 14; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r && s.canPlace(b.p, t, b.x + i, b.y + j)) return s.addBld(t, b.p, b.x + i, b.y + j, true); };
+    assert(!s.foe(0, 1)); const f = s.addUnit('footman', 0, th.x - 1.5, th.y + 1.5), hp = th.hp; s.cmd(0, { c: 'attack', ids: [f.id], id: th.id }); run(s, 6); assert.strictEqual(th.hp, hp, 'a neighbour cannot be attacked');
+    assert.notStrictEqual(s.lock(0, 'b', 'library'), null, 'libraries wait for writing'); assert.strictEqual(s.cmd(0, { c: 'study', id: 'writing' }), true); assert.strictEqual(me.study.cur, 'tally'); assert.deepStrictEqual(me.study.plan, ['writing']);
+    me.age = 2; me.study.got.tally = D.DISC.tally.cost - .01; run(s, 3); assert(me.disc.tally != null); assert.strictEqual(me.study.cur, 'writing', 'the plan carries on');
+    s.peace.met[1] = 1; const m = near('market', tc), u = s.addUnit('trader', 0, m.x - .5, m.y + 1.5), g = me.res.g; assert.strictEqual(s.cmd(0, { c: 'route', ids: [u.id], id: th.id }), true); run(s, 150); assert(s.peace.earned[0] > 0, 'a round trip pays'); assert(me.res.g > g); assert(P.friend(s, 0, 1) > 0);
+    const h = near('house', tc), c = P.charmOf(s, h).length; near('garden', h); assert(P.charmOf(s, h).length >= c && P.charmOf(s, h).length > 0, 'a garden pleases a home');
+    const t = SIM.load(JSON.stringify(s)); assert.strictEqual(JSON.stringify(t.peace), JSON.stringify(s.peace)); assert(t.players[0].disc.tally != null); run(t, 5); run(s, 5); assert.strictEqual(JSON.stringify(t.peace), JSON.stringify(s.peace), 'plays on the same after loading');
+    s.peace.f['0-1'] = 100; run(s, 3); assert(s.peace.won.friends != null, 'alliances win'); assert(!s.over, 'and the game goes on');
+  },
   campaign() {
     const C = require('../js/campaign.js');
     for (const M of C.MISSIONS) for (const level of ['easy', 'normal', 'hard']) {
@@ -73,4 +85,5 @@ const T = {
     const s = C.create({ id: 'embers', level: 'normal' }), c = s.ents.get(s.mission.v.site), f = s.addUnit('footman', 1, c.x, c.y); s.step(); run(s, 2); assert(!c.done, 'raiders never take the goal camp'); void f;
   },
 };
-let bad = 0; for (const k in T) { try { T[k](); console.log('ok   ' + k); } catch (e) { bad++; console.log('FAIL ' + k + ': ' + e.message + '\n' + (e.code === 'ERR_ASSERTION' ? '' : e.stack)); } } process.exit(bad ? 1 : 0);
+let bad = 0; const only = process.argv.slice(2), skip = only[0] === 'not' && only.splice(0); // names to run, or: not name name
+for (const k in T) { if (skip ? skip.includes(k) : only.length && !only.includes(k)) continue; try { T[k](); console.log('ok   ' + k); } catch (e) { bad++; console.log('FAIL ' + k + ': ' + e.message + '\n' + (e.code === 'ERR_ASSERTION' ? '' : e.stack)); } } process.exit(bad ? 1 : 0);

@@ -611,6 +611,15 @@
     }
   }
 
+  // A merchant on a laden packhorse: baskets either side, rolled cloth behind the saddle.
+  function trader(col, age, st, fr, full) {
+    const run = st === 'walk', h = horse(col, age, run ? 'walk' : 'idle', fr, { coat: '#8a6a4c', mane: '#3a271c', sock: '#d9c7a8', blaze: 1 }), b = h.bob, far = C >= 0 ? -1 : 1, D0 = V([0, 0, 14]).d;
+    [far, -far].forEach((r, i) => { if (!i && Math.abs(C) > .5) return; const d = D0 + (i ? 6 : -6), w = r * 6.6; box(-11.6, -3.4, w - 2.4, w + 2.4, 9.4 + b, 17.4 + b, '#b5803f', 0, { d }); for (const u of [11.4, 14]) stick([-11.8, w + r * 2.5, u + b], [-3.2, w + r * 2.5, u + b], .4, '#7a5230', .1, { d, noline: 1 }); ball([-9.6, w, 18 + b], 2.1, full ? '#f0c24a' : '#c8503c', .1, { d }); ball([-6, w, 18.2 + b], 2.2, full ? '#ffd76a' : '#e6b44a', .12, { d }); });
+    tube([[-9.2, -5.4, 21.4 + b], [-9.2, 5.4, 21.4 + b]], [2.3, 2.3], tone(col, .1), 0, { d: D0 + (S < -.05 ? 7 : .5) }); tube([[-7.4, -4.6, 24.2 + b], [-7.4, 4.6, 24.2 + b]], [1.8, 1.8], '#efe0ba', 0, { d: D0 + (S < -.05 ? 7.1 : .6) });
+    const o = { seat: 1, hip: 20, bob: b, lean: .06, flut: run ? 1.6 : 0, f0: -.2 }; o.hL = [6.6, -1.4, 23.4 + b]; o.hR = [6, 2, 23 + b];
+    o.s = { skin: SKINS[1], hair: HAIRS[1], trim: col, torso: '#efe4c6', arm: CREAM, fore: SKINS[1], legs: '#7a5a40', boot: '#5a3822', hat: 'straw', cape: col, capeLen: 9, belt: LEATHER, under: tone(col, .4) }; person(o);
+  }
+
   // ---------- siege ----------
   function wheel(f, r, R, rot, bias = 0) {
     const sd = Math.sign(r), n = [0, sd, 0], D = V([f, r, R]).d + bias, vis = r * C > .05 ? 1 : 0, face = [f, r + sd * .9, R], pt = (c, a, k) => [c[0] + cos(a) * k, c[1], c[2] + sin(a) * k];
@@ -750,7 +759,8 @@
       v = ((extra && extra.v) | 0) & 3; wk = extra && extra.wk || '';
       if (st === 'idle' || st === 'walk') carry = extra && extra.carry || '';
       if (st === 'idle' || carry) wk = ''; else if (st === 'work' && !wk) wk = 'build';
-    } else if (type === 'ram' || type === 'catapult') { age = 4; if (st === 'idle') frame = 0; }
+    } else if (type === 'trader') { age = max(2, age); if (st !== 'walk') st = 'idle'; frame %= FR[st]; carry = extra && extra.carry ? 'g' : ''; }
+    else if (type === 'ram' || type === 'catapult') { age = 4; if (st === 'idle') frame = 0; }
     else if (type === 'guard' || type === 'knight') age = max(3, age);
     else if (type === 'healer') age = max(2, age);
     else if (type === 'hero') { age = 1; v = max(1, min(5, (extra && extra.lv) | 0 || 1)); }
@@ -762,6 +772,7 @@
     else if (type === 'hero') hero(color, v, st, frame);
     else if (type === 'wolf') wolf(st, frame);
     else if (FOOT[type]) FOOT[type](color, age, st, frame);
+    else if (type === 'trader') trader(color, age, st, frame, carry);
     else if (type === 'ram') ram(color, st, frame);
     else if (type === 'catapult') catapult(color, st, frame);
     else rider(type, color, age, st, frame);
