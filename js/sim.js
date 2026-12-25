@@ -9,6 +9,8 @@
   const getMapgen = () => root.MAPGEN || (inNode ? require('./mapgen.js') : null);
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
+  const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
+
   // Distance from a point to a rectangle.
   const rectDist = (x, y, x0, y0, x1, y1) => {
     const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
@@ -20,7 +22,7 @@
       if (!o) return;
       this.map = o.map || 'green'; this.size = o.size || 'medium'; this.seed = (o.seed || 1) >>> 0;
       this.W = D.SIZES[this.size].w; this.tick = 0; this.nid = 1; this.rng = this.seed || 1;
-      this.over = null; this.revealed = !!o.revealed;
+      this.over = null; this.revealed = !!o.revealed; this.mission = null; // set by campaign.js: { id, k, got, v }
       this.ents = new Map(); this.units = []; this.blds = []; this.nodes = []; this.sites = []; this.proj = []; this.ev = [];
       if (o.mode === 'stand') { // one town against waves of raiders, who are a player without a town
         o = Object.assign({}, o, { players: [o.players[0], { people: 'eshar', level: null, name: 'The raiders', raid: true }] });
@@ -33,11 +35,13 @@
         i, p: i, people: q.people || 'thornwick', level: q.level || null, raid: !!q.raid, name: q.name || (i ? 'Rival ' + i : 'You'), color: D.COLORS[i],
         res: o.rich ? { f: 800, w: 800, g: 500, s: 500 } : { f: 200, w: 200, g: 100, s: 150 },
         age: 1, techs: {}, pop: 0, cap: 10, out: false, ai: {}, price: { f: 100, w: 100, s: 130 }, alert: null, alertT: -999,
+        perks: q.perks || [], heroLv: q.lv || 0, heroXp: q.xp || 0, lvCap: q.lvCap || 5,
         stats: { kills: 0, lost: 0, razed: 0, trained: 0, gathered: { f: 0, w: 0, g: 0, s: 0 } },
       }));
       for (const n of g.nodes) this.addNode(n.t, n.x, n.y);
       this.starts.slice(0, o.players.length).forEach((s, p) => {
         if (this.players[p].raid) return;
+        if (o.players[p].bare) { this.addHero(p, s.x + 2, s.y + 2); return; } // a mission without a town
         const tc = this.addBld('tc', p, s.x, s.y, true); if (p === 0) tc.seen = true;
         const spots = [[-1, 1], [-1, 2.6], [1, 5], [2.6, 5]];
         for (const [dx, dy] of spots) this.addUnit('villager', p, s.x + dx + .5, s.y + dy + .5);
@@ -67,36 +71,40 @@
     }
     /* ---------- the Captain ---------- */
     addHero(p, x, y) {
-      const P = this.players[p]; P.heroLv = P.heroLv || 1; const h = this.addUnit('hero', p, x, y);
+      const P = this.players[p]; P.heroLv = P.heroLv || 1; this.uc = {}; const h = this.addUnit('hero', p, x, y);
       h.lv = P.heroLv; h.xp = P.heroXp || 0; h.cds = { cry: 0, strike: 0, light: 0 }; P.heroId = h.id; P.heroAt = 0; return h;
     }
     heroOf(p) { const h = this.ents.get(this.players[p].heroId); return h && !h.dead ? h : null; }
     learnXp(p, n, x, y) { // deeds near the Captain teach
       const P = this.players[p]; if (!P || !P.heroId) return; const h = this.heroOf(p); if (!h || (x != null && Math.hypot(h.x - x, h.y - y) > 10)) return;
-      h.xp += n; P.heroXp = h.xp;
-      while (h.lv < 5 && h.xp >= HERO_XP[h.lv + 1]) { const was = this.us(p, 'hero').hp; h.lv++; P.heroLv = h.lv; this.uc = {}; h.hp += this.us(p, 'hero').hp - was; this.emit('level', { x: h.x, y: h.y, p, lv: h.lv, id: h.id }); }
+      const cap = P.lvCap || 5; h.xp += n; if (h.lv >= cap && cap < 5) h.xp = Math.min(h.xp, HERO_XP[cap + 1] - 1); P.heroXp = h.xp;
+      while (h.lv < cap && h.xp >= HERO_XP[h.lv + 1]) { const was = this.us(p, 'hero').hp; h.lv++; P.heroLv = h.lv; this.uc = {}; h.hp += this.us(p, 'hero').hp - was; this.emit('level', { x: h.x, y: h.y, p, lv: h.lv, id: h.id }); }
     }
     cast(p, h, a) {
       const S = SPELLS[a]; if (!h || h.dead || h.t !== 'hero' || !S) return 'Your Captain is not on the field';
       if (h.lv < S.lv) return 'Needs level ' + S.lv; if (h.cds[a] > this.tick) return 'Not ready yet'; if (h.stun > this.tick) return 'The Captain is stunned';
-      h.cds[a] = this.tick + S.cd * 20; const near = []; this.around(h.x, h.y, S.r, u => { if (Math.hypot(u.x - h.x, u.y - h.y) <= S.r) near.push(u); });
+      const perk = k => (this.players[p].perks || []).includes(k); h.cds[a] = this.tick + S.cd * 20; const near = []; this.around(h.x, h.y, S.r, u => { if (Math.hypot(u.x - h.x, u.y - h.y) <= S.r) near.push(u); });
       for (const u of near) {
-        if (a === 'cry' && u.p === p && u.t !== 'villager') u.buff = this.tick + 240;
-        if (a === 'light' && u.p === p && !UNITS[u.t].cls.includes('siege')) u.hp = Math.min(this.us(p, u.t).hp, u.hp + 35 + 10 * h.lv);
-        if (a === 'strike' && u.p !== p) { u.stun = this.tick + 40; u.sw = 0; this.hurt(u, { atk: 22 + 7 * h.lv, ty: 'm', cls: ['hero'] }, p, h); }
+        if (a === 'cry' && u.p === p && u.t !== 'villager') u.buff = this.tick + (perk('horn') ? 400 : 240);
+        if (a === 'light' && u.p === p && !UNITS[u.t].cls.includes('siege')) u.hp = Math.min(this.us(p, u.t).hp, u.hp + (35 + 10 * h.lv) * (perk('lantern') ? 1.6 : 1));
+        if (a === 'strike' && u.p !== p) { u.stun = this.tick + (perk('hammer') ? 80 : 40); u.sw = 0; this.hurt(u, { atk: 22 + 7 * h.lv, ty: 'm', cls: ['hero'] }, p, h); }
       }
       this.emit('cast', { a, x: h.x, y: h.y, p, id: h.id, r: S.r }); return true;
     }
+    heroFight(p, h, mx) { // abilities for Captains nobody is steering
+      let foes = 0, close = 0; this.around(h.x, h.y, 5, u => { if (u.p === p) return; const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < 5) foes++; if (d < 2.6) close++; });
+      if (foes >= 3) this.cast(p, h, 'cry'); if (close >= 2) this.cast(p, h, 'strike'); if (foes && h.hp < mx * .55) this.cast(p, h, 'light'); return foes;
+    }
     heroTick() { // every second: regrowth, returning, and the computer players' Captains
       for (const P of this.players) {
+        if (P.raid && P.heroId) { const h = this.heroOf(P.p); if (h) this.heroFight(P.p, h, this.us(P.p, 'hero').hp); }
         if (P.wild || P.raid || P.out || P.heroLv == null) continue; const h = this.heroOf(P.p);
         if (P.heroAt) { if (this.tick < P.heroAt) continue; const tc = this.blds.find(b => b.p === P.p && b.t === 'tc' && b.done && !b.dead); if (!tc) continue; const f = this.nearFree(tc.x + 2, tc.y + tc.sz + .7, P.p, 20); if (!f) continue; const n = this.addHero(P.p, f[0], f[1]); this.emit('heroback', { x: n.x, y: n.y, p: P.p, id: n.id }); continue; }
         if (!h) continue; const mx = this.us(P.p, 'hero').hp; if (h.hp < mx && (!h.ord || h.ord.t !== 'attack')) h.hp = Math.min(mx, h.hp + 2);
         if (!P.level) continue;
-        let foes = 0, close = 0; this.around(h.x, h.y, 5, u => { if (u.p === P.p) return; const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < 5) foes++; if (d < 2.6) close++; });
-        if (foes >= 3) this.cast(P.p, h, 'cry'); if (close >= 2) this.cast(P.p, h, 'strike'); if (foes && h.hp < mx * .55) this.cast(P.p, h, 'light');
+        const foes = this.heroFight(P.p, h, mx);
         const home = this.starts[P.p]; if (h.hp < mx * .3 && home && Math.hypot(h.x - home.x, h.y - home.y) > 12 && (!h.ord || h.ord.t !== 'move')) { const f = this.nearFree(home.x + 2, home.y + 5, P.p, 20); if (f) this.give(h, { t: 'move', x: f[0], y: f[1] }); }
-        else if (!h.ord && this.tick < 13000 && h.hp > mx * .8) { // early on it goes looking for treasure
+        else if (!h.ord && (this.tick < 13000 || P.rove) && h.hp > mx * .8) { // early on it goes looking for treasure
           if (this.sites.some(t => !t.done && t.owner !== P.p && (t.t === 'ruin' || t.t === 'shrine') && Math.hypot(t.x - h.x, t.y - h.y) < 1.5)) continue; // busy exploring
           let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.owner === P.p || (t.t === 'camp' && h.lv < 2)) continue; const d = Math.hypot(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
         }
@@ -105,20 +113,25 @@
     }
 
     /* ---------- treasure, camps, ruins and shrines ---------- */
-    wilds() {
-      const W = this.W, w = this.players.length, N = w - (this.players.some(P => P.raid) ? 1 : 0), H = this.starts.slice(0, N).map(s => [s.x + 2, s.y + 2]);
-      this.players.push({ i: w, p: w, people: 'thornwick', level: null, wild: true, name: 'The wilds', color: '#8b7f6c', res: { f: 0, w: 0, g: 0, s: 0 }, age: 1, techs: {}, pop: 0, cap: 0, out: false, ai: {}, price: { f: 100, w: 100, s: 130 }, alert: null, alertT: -999, stats: { kills: 0, lost: 0, razed: 0, trained: 0, gathered: { f: 0, w: 0, g: 0, s: 0 } } });
-      const put = (t, guards, cx, cy, r0, r1) => {
-        for (let k = 0; k < 60; k++) {
+    wildPlayer() {
+      const w = this.players.length; this.players.push({ i: w, p: w, people: 'thornwick', level: null, wild: true, name: 'The wilds', color: '#8b7f6c', res: { f: 0, w: 0, g: 0, s: 0 }, age: 1, techs: {}, pop: 0, cap: 0, out: false, ai: {}, price: { f: 100, w: 100, s: 130 }, alert: null, alertT: -999, stats: { kills: 0, lost: 0, razed: 0, trained: 0, gathered: { f: 0, w: 0, g: 0, s: 0 } } }); return w;
+    }
+    putSite(t, guards, cx, cy, r0, r1, H, w = this.players.findIndex(P => P.wild)) { // one place to find, between r0 and r1 from a point, away from the homes H
+        const W = this.W;
+        for (let k = 0; k < 90; k++) {
           const a = this.rand() * 6.283, d = r0 + this.rand() * (r1 - r0), x = Math.floor(cx + Math.cos(a) * d) + .5, y = Math.floor(cy + Math.sin(a) * d) + .5;
           if (x < 4 || y < 4 || x > W - 4 || y > W - 4 || H.some(h => Math.hypot(h[0] - x, h[1] - y) < (t === 'chest' && !guards.length ? 12 : 17)) || this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 8)) continue;
           let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1; i++) if (!this.free(x + i, y + j, -1)) { ok = false; break; }
           if (!ok || this.findPath(x, y, H[0][0] - 2, H[0][1] - 2, H[0][0] + 2, H[0][1] + 2, REACH, -1).part) continue;
           const s = { id: this.nid++, k: 's', t, x, y, done: false, owner: -1, cap: null, seen: false, by: -1, guard: [] }; this.sites.push(s); this.ents.set(s.id, s);
-          for (const g of guards) { const q = this.rand() * 6.283, f = this.nearFree(x + Math.cos(q) * 1.6, y + Math.sin(q) * 1.6, w); if (f) s.guard.push(this.addUnit(g, w, f[0], f[1]).id); }
+          for (const g of guards) { const q = this.rand() * 6.283, f = this.nearFree(x + Math.cos(q) * 1.6, y + Math.sin(q) * 1.6, w); if (f) s.guard.push(this.addUnit(g, g !== 'wolf' && this.mission && this.mission.guards ? this.mission.guards : w, f[0], f[1]).id); }
           return s;
         }
-      };
+        return null;
+    }
+    wilds() {
+      const W = this.W, H = this.starts.slice(0, this.players.filter(P => !P.raid).length).map(s => [s.x + 2, s.y + 2]); this.wildPlayer();
+      const put = (t, guards, cx, cy, r0, r1) => this.putSite(t, guards, cx, cy, r0, r1, H);
       const B = ['footman', 'spearman', 'footman'], c = W / 2;
       put('shrine', ['spearman', 'spearman', 'archer'], c, c, 0, W * .16); if (W > 90) put('shrine', ['footman', 'spearman', 'archer'], c, c, W * .2, W * .42);
       for (const [x, y] of H) { put('chest', [], x, y, 12, 19); put('chest', ['wolf', 'wolf'], x, y, 17, 27); put('ruin', ['footman', 'spearman'], x, y, 18, 30); }
@@ -131,7 +144,8 @@
       for (const s of this.sites) {
         if (s.done) continue; const R = s.t === 'shrine' ? 2.6 : 1.7, who = new Set(); let hero = null;
         this.around(s.x, s.y, R, u => { if (Math.hypot(u.x - s.x, u.y - s.y) > R || u.t === 'villager') return; who.add(u.p); if (u.t === 'hero') hero = u; });
-        const guarded = who.has(w) || s.guard.some(g => this.ents.has(g)); who.delete(w); const p = who.size === 1 ? [...who][0] : -1;
+        let band = false; for (const q of who) if (this.players[q].raid) { who.delete(q); band = true; } // raiders take nothing, but they stand in the way
+        const guarded = band || who.has(w) || s.guard.some(g => this.ents.has(g)); who.delete(w); const p = who.size === 1 ? [...who][0] : -1;
         if (s.t === 'chest') { if (p >= 0) this.loot(s, p); continue; }
         if (s.t === 'camp') { if (p >= 0 && !guarded) this.loot(s, p); continue; }
         const go = s.t === 'ruin' ? hero && p >= 0 && !guarded : p >= 0 && p !== s.owner && !guarded;
@@ -203,7 +217,7 @@
         const f = this.fx(p).filter(m => m.u && (m.u === t || s.cls.includes(m.u)));
         for (const m of f) if (m.a) s[m.k] += m.a;
         for (const m of f) if (m.x) s[m.k] *= m.x;
-        if (t === 'hero') { const l = (this.players[p].heroLv || 1) - 1; s.hp += 30 * l; s.atk += 2.5 * l; }
+        if (t === 'hero') { const l = (this.players[p].heroLv || 1) - 1; s.hp += 30 * l; s.atk += 2.5 * l; for (const k of this.players[p].perks || []) { const q = D.PERKS[k]; if (q && q.fx) for (const n in q.fx) s[n] += q.fx[n]; } }
       }
       s.hp = Math.round(s.hp); return this.uc[k] = s;
     }
@@ -391,7 +405,12 @@
         if (++u.pi >= u.path.length) { u.path = null; u.fail++; if (u.part) { u.rt = this.tick + 16; if (u.fail > 1) return -1; } else if (u.fail > 4) return -1; }
       } else {
         const nx = u.x + dx / d * step, ny = u.y + dy / d * step;
-        if (!this.free(nx, ny, u.p) && this.free(u.x, u.y, u.p)) { u.path = null; u.fail += .5; u.rt = this.tick + 3; if (u.fail > 4) return -1; return 0; }
+        if (!this.free(nx, ny, u.p) && this.free(u.x, u.y, u.p)) {
+          u.fail += .5; u.rt = this.tick + 3; if (u.fail > 4) { u.path = null; return -1; }
+          const cx = Math.floor(u.x) + .5, cy = Math.floor(u.y) + .5; // clipped a corner: step to the middle of this tile, then look for a way again
+          if (Math.hypot(cx - u.x, cy - u.y) > .1) { u.path = [[cx, cy]]; u.pi = 0; u.part = false; } else u.path = null;
+          return 0;
+        }
         u.x = nx; u.y = ny;
       }
       if (this.tick - u.ct >= 24) { if (Math.hypot(u.x - u.cx, u.y - u.cy) < .35) { u.path = null; u.fail++; if (u.fail > 3) return -1; } u.ct = this.tick; u.cx = u.x; u.cy = u.y; }
@@ -708,7 +727,7 @@
       if (e.hp <= 0) return e.k === 'u' ? this.killU(e, p) : this.killB(e, p);
       if (e.k === 'u' && src && !src.dead && src.p !== e.p && !e.ord && !UNITS[e.t].heal && !(e.hold && UNITS[src.t] && UNITS[src.t].rng) && UNITS[e.t].only !== 'b' && src.k === 'u') this.setOrd(e, { t: 'attack', id: src.id, auto: 1, hx: e.x, hy: e.y });
     }
-    killU(u, p) { if (u.dead) return; if (u.t === 'hero') { const P = this.players[u.p]; P.heroAt = this.tick + D.HERO_BACK * 20; P.heroId = 0; this.emit('herodown', { x: u.x, y: u.y, p: u.p }); }
+    killU(u, p) { if (u.dead) return; if (u.t === 'hero') { const P = this.players[u.p]; P.heroAt = this.tick + ((P.perks || []).includes('oath') ? 25 : D.HERO_BACK) * 20; P.heroId = 0; this.emit('herodown', { x: u.x, y: u.y, p: u.p }); }
       if (p >= 0 && p !== u.p) this.learnXp(p, u.t === 'hero' ? 40 : u.t === 'wolf' ? 5 : u.t === 'villager' ? 3 : ['knight', 'ram', 'catapult', 'guard'].includes(u.t) ? 12 : 8, u.x, u.y);
       this.drop(u); this.players[u.p].stats.lost++; if (p >= 0 && p !== u.p) this.players[p].stats.kills++; this.emit('death', { t: u.t, x: u.x, y: u.y, p: u.p, f: u.f }); }
     killB(b, p) {
@@ -798,24 +817,37 @@
     raiders() {
       const w = this.wave, home = this.blds.find(b => b.p === 0 && b.t === 'tc' && !b.dead) || this.blds.find(b => b.p === 0 && !b.dead) || this.units.find(u => u.p === 0); if (!home || this.over) return;
       const [hx, hy] = this.mid(home), R = this.players[1], mine = this.units.filter(u => u.p === 1);
-      if (w.n >= w.total) { if (!mine.length) return this.end(0, 'stand'); }
+      if (w.n >= w.total) { if (!mine.length) { if (this.mission) { w.done = true; return; } return this.end(0, 'stand'); } }
       else if (this.tick >= w.at) {
         w.n++; w.at = this.tick + 110 * 20; const n = w.n; R.age = Math.min(4, 1 + (n / 3.5 | 0)); this.uc = {};
         if (n >= 5) R.techs.blades = R.techs.mail = true; if (n >= 8) R.techs.steel = R.techs.fletching = true; if (n >= 11) R.techs.veterans = R.techs.plate = true;
         const kinds = ['footman', 'footman', 'spearman']; if (n > 2) kinds.push('archer', 'skirmisher'); if (n > 4) kinds.push('scout', 'archer'); if (n > 6) kinds.push('knight', 'knight', 'ram'); if (n > 9) kinds.push('guard', 'knight', 'catapult');
         const worth = { scout: 1, ram: 3, knight: 2, catapult: 3, guard: 1.6 }, W = this.W, sides = n > 5 ? 2 : 1; let spot = null;
         for (let k = 0; k < sides; k++) {
-          for (let i = 0; i < 30; i++) { // somewhere on the rim with a way through to the town
-            const a = this.rand() * 6.283, f = this.nearFree(Math.max(1.5, Math.min(W - 2.5, W / 2 + Math.cos(a) * W * .7)), Math.max(1.5, Math.min(W - 2.5, W / 2 + Math.sin(a) * W * .7)), 1, 8);
-            if (!f || Math.hypot(f[0] - hx, f[1] - hy) < 24) continue; const q = this.findPath(f[0], f[1], ...this.rect(home), REACH, 1); if (i < 24 && q.part) continue; spot = f; break;
-          }
+          spot = this.rim(home, 1) || spot;
           if (!spot) continue; const ids = []; let pts = (2 + n * 1.6) * w.k / sides;
           while (pts > 0 && ids.length < 45) { const t = kinds[this.rand() * kinds.length | 0]; pts -= worth[t] || 1; const f = this.nearFree(spot[0] + this.rand() * 4 - 2, spot[1] + this.rand() * 4 - 2, 1); if (f) ids.push(this.addUnit(t, 1, f[0], f[1]).id); }
-          this.cmd(1, { c: 'amove', ids, x: hx, y: hy }); for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const i = (spot[0] | 0) + x, j = (spot[1] | 0) + y; if (x * x + y * y < 28 && i >= 0 && j >= 0 && i < W && j < W && !this.fog[j * W + i]) this.fog[j * W + i] = 1; } // scouts report where they come from
+          this.cmd(1, { c: 'amove', ids, x: hx, y: hy }); this.reveal(spot[0], spot[1], 5.3); // scouts report where they come from
           this.emit('wave', { n, total: w.total, x: spot[0], y: spot[1], p: 1 });
         }
       }
-      if (this.tick % 200 === 0) for (const u of mine) if (!u.ord) { let e = null, bd = 1e9; for (const l of [this.blds, this.units]) for (const c of l) if (c.p === 0 && !c.dead && !BUILDINGS[c.t]?.wall) { const d = this.dist(c, u.x, u.y); if (d < bd) { bd = d; e = c; } } if (e) { const m = this.mid(e), f = this.nearFree(m[0], m[1], 1); if (f) this.give(u, { t: 'amove', x: f[0], y: f[1] }); } }
+      if (this.tick % 200 === 0) this.hunt(mine, 1);
+    }
+    rim(home, p) { // somewhere on the edge of the map with a way through to a town
+      const W = this.W, [hx, hy] = this.mid(home);
+      for (let i = 0; i < 30; i++) {
+        const a = this.rand() * 6.283, f = this.nearFree(Math.max(1.5, Math.min(W - 2.5, W / 2 + Math.cos(a) * W * .7)), Math.max(1.5, Math.min(W - 2.5, W / 2 + Math.sin(a) * W * .7)), p, 8);
+        if (!f || Math.hypot(f[0] - hx, f[1] - hy) < 24) continue; const q = this.findPath(f[0], f[1], ...this.rect(home), REACH, p); if (i < 24 && q.part) continue; return f;
+      }
+      return null;
+    }
+    reveal(x, y, r) {
+      const W = this.W; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(W - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(W - 1, x + r); i++) if (Math.hypot(i - x, j - y) <= r && !this.fog[j * W + i]) this.fog[j * W + i] = 1;
+      for (const c of this.sites) if (Math.hypot(c.x - x, c.y - y) <= r) c.seen = true;
+      for (const b of this.blds) if (this.dist(b, x, y) <= r) b.seen = true;
+    }
+    hunt(list, p) { // idle raiders go for the nearest thing of yours
+      for (const u of list) if (!u.ord) { let e = null, bd = 1e9; for (const l of [this.blds, this.units]) for (const c of l) if (c.p === 0 && !c.dead && !BUILDINGS[c.t]?.wall) { const d = this.dist(c, u.x, u.y); if (d < bd) { bd = d; e = c; } } if (e) { const m = this.mid(e), f = this.nearFree(m[0], m[1], p); if (f) this.give(u, { t: 'amove', x: f[0], y: f[1] }); } }
     }
     note(P) { // one line a minute for the chart on the end screen
       const g = P.stats.gathered; let v = 0, a = 0; for (const u of this.units) if (u.p === P.p) { if (u.t === 'villager') v++; else a++; }
@@ -830,6 +862,7 @@
         if (ok && P.level && this.units.reduce((n, u) => n + (u.p === P.p && !u.dead ? 1 : 0), 0) < 6 && !this.blds.some(b => b.p === P.p && b.done && !b.dead && BUILDINGS[b.t].trains)) ok = false; // a rival with nothing left gives up, so nobody has to hunt the last villager
         if (!ok) { P.out = true; this.emit('defeat', { p: P.p }); for (const b of this.blds) if (b.p === P.p && !b.dead) this.killB(b, -1); for (const u of this.units) if (u.p === P.p && !u.dead) this.killU(u, -1); }
       }
+      if (this.mission) return; // the mission decides
       const live = this.players.filter(P => !P.out && !P.wild); if (!this.over && this.players.filter(P => !P.wild).length > 1) { if (live.length <= 1) this.end(live.length ? live[0].p : -1, 'conquest'); else if (this.players[0].out && !this.players[0].level) this.end(live[0].p, 'conquest'); }
     }
     step() {
@@ -841,21 +874,21 @@
       this.projectiles(); this.flush(); this.separate(); this.count();
       if (this.tick % 5 === 0) { this.see(); if (this.sites.length) this.siteTick(); }
       if (this.tick % 20 === 10) this.heroTick();
-      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); }
+      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); }
       if (this.tick % 1200 === 0) for (const P of this.players) if (!P.out && !P.wild) this.note(P);
       if (!this.over) { const A = getAI(); if (A) for (const P of this.players) if (P.level && !P.out && (this.tick + P.p * 3) % 10 === 0) A.think(this, P.p); }
     }
 
     /* ---------- saving ---------- */
     toJSON() {
-      this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites']) o[k] = this[k];
+      this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission']) o[k] = this[k];
       o.terr = Array.from(this.terr).join(''); o.fog = Array.from(this.fog).join('');
       o.units = this.units.map(u => Object.assign({}, u, { path: null })); o.blds = this.blds;
       o.nodes = this.nodes.map(n => NODES[n.t].animal ? n : [n.id, n.t, n.x, n.y, n.n]); return o;
     }
     static load(j) {
       if (typeof j === 'string') j = JSON.parse(j); else j = JSON.parse(JSON.stringify(j)); const s = new Sim();
-      for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'units', 'blds']) s[k] = j[k];
+      for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'units', 'blds']) s[k] = j[k];
       s.terr = Uint8Array.from(j.terr, Number); s.fog = Uint8Array.from(j.fog, Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids();
       s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
       for (const b of s.blds) s.stampB(b, true); for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);

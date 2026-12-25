@@ -4,6 +4,7 @@
   const KEY = 'hearth-and-banner-save', STEP = SIM.DT * 1000;
   let acc = 0, last = 0, uiAt = 0, autoAt = 0, memSave = null;
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
+  const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
   const RIVALS = ['Lady Ysolde', 'Baron Hask', 'Queen Maerwen'];
 
   const GAME = window.GAME = {
@@ -16,6 +17,24 @@
       const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2);
       VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); save(true);
     },
+    /* The campaign. hero[i] is the Captain who begins mission i, so replaying a mission is always fair. */
+    progress() {
+      if (!road) { try { road = JSON.parse(localStorage.getItem(ROAD)); } catch (e) { /* storage blocked */ } if (!road || !road.done) road = { done: 0, met: {}, xp: [0], perks: [], level: 'normal' }; }
+      return road;
+    },
+    keepProgress() { try { localStorage.setItem(ROAD, JSON.stringify(road)); } catch (e) { /* kept for this visit */ } },
+    startMission(i, level) {
+      const M = CAMPAIGN.MISSIONS[i], R = GAME.progress(); if (!M || i > R.done) return false; if (level) { R.level = level; GAME.keepProgress(); }
+      const xp = R.xp[i] || 0; let lv = 1; while (lv < 5 && xp >= DATA.HERO_XP[lv + 1]) lv++;
+      GAME.opts = { mission: i }; use(CAMPAIGN.create({ id: M.id, level: R.level, lv, xp, perks: R.perks.slice(0, i).filter(Boolean) }), false);
+      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); save(true); return true;
+    },
+    missionWon(sim) { // the Captain takes at least one level from every mission
+      const R = GAME.progress(), i = CAMPAIGN.indexOf(sim.mission.id), M = CAMPAIGN.MISSIONS[i]; if (i < 0) return;
+      R.done = Math.max(R.done, i + 1); const met = new Set(R.met[M.id] || []); for (const g of M.goals) if (g.opt && sim.mission.got[g.id]) met.add(g.id); R.met[M.id] = [...met];
+      R.xp[i + 1] = Math.max(R.xp[i + 1] || 0, sim.players[0].heroXp || 0, DATA.HERO_XP[Math.min(5, i + 2)]); GAME.keepProgress();
+    },
+    pickPerk(i, k) { const R = GAME.progress(); R.perks[i] = k; GAME.keepProgress(); },
     startDemo() {
       const maps = Object.keys(DATA.MAPS), map = maps[Math.random() * maps.length | 0], seed = (Math.random() * 1e9 | 0) + 1;
       use(new SIM.Sim({ map, size: 'small', seed, rich: true, revealed: true, players: [{ people: 'sunmere', level: 'hard', name: 'A' }, { people: 'karhold', level: 'hard', name: 'B' }] }), true);
@@ -65,6 +84,7 @@
     const ev = sim.ev; if (!ev.length) return; sim.ev = [];
     const c = VIEW.cam;
     for (const e of ev) {
+      if (e.e === 'raid' || e.e === 'ping') VIEW.ping(e.x, e.y, e.e === 'ping' ? '#ffd76a' : undefined);
       VIEW.event(e); if (GAME.demo) continue;
       UI.event(e);
       if (!has('AUDIO', 'event')) continue;
@@ -74,11 +94,11 @@
         const dx = ((e.x - e.y) - (c.x - c.y)) * 32 * c.z / innerWidth, dy = ((e.x + e.y) - (c.x + c.y)) * 16 * c.z / innerHeight;
         vol = Math.max(0, 1.15 - Math.max(Math.abs(dx), Math.abs(dy)) * 1.5) * (seen ? 1 : 0); pan = Math.max(-1, Math.min(1, dx * 1.6));
         if (e.p === 0 && ['loot', 'capture', 'level', 'herodown', 'heroback'].includes(e.e)) vol = Math.max(vol, .8);
-        if (['age', 'wonder', 'alert', 'wave', 'built', 'trained', 'tech'].includes(e.e)) vol = Math.max(vol, .7);
+        if (['age', 'wonder', 'alert', 'wave', 'built', 'trained', 'tech', 'raid'].includes(e.e)) vol = Math.max(vol, .7);
       }
-      if (vol > .02) AUDIO.event(e, Math.min(1, vol), pan);
+      if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? 0 : e.p }) : e, Math.min(1, vol), pan);
     }
-    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; memSave = null; try { localStorage.removeItem(KEY); } catch (e) { /* fine */ } UI.over(sim); }
+    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; memSave = null; try { localStorage.removeItem(KEY); } catch (e) { /* fine */ } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
   }
   let bad = 0;
   function frame(now) {

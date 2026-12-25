@@ -69,7 +69,7 @@
         S.cnt[u.t] = (S.cnt[u.t] || 0) + 1;
         if (u.t === 'villager') {
           const j = jobOf(sim, u); S.vils.push(u); S.job[j]++; u.ord && track(S, u, j);
-        } else if (u.t !== 'hero' || sim.tick >= 13000) S.army.push(u); // early on the Captain explores alone (sim.heroTick)
+        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove)) S.army.push(u); // early on the Captain explores alone (sim.heroTick)
       } else if (!sim.players[u.p].out && !sim.players[u.p].wild) S.foes.push(u);
     }
     for (const b of sim.blds) {

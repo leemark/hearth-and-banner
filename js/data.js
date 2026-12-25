@@ -119,6 +119,19 @@
   };
   const FARM_RATE = .5, POP_MAX = 120, WONDER_TIME = 240;
 
-  const DATA = { RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, SITES, FARM_RATE, POP_MAX, WONDER_TIME };
+  // Keepsakes the Captain can win between campaign missions, one of each pair.
+  const PERKS = {
+    cloak: { n: 'Wolfskin cloak', d: 'The Captain has 60 more health.', fx: { hp: 60 }, ic: 'armor' },
+    blade: { n: 'Sword of the hollow', d: 'The Captain hits for 5 more damage.', fx: { atk: 5 }, ic: 'sword' },
+    horn: { n: 'Garrick’s horn', d: 'War cry lasts 20 seconds instead of 12.', ic: 'cry' },
+    boots: { n: 'Road boots', d: 'The Captain walks and runs a quarter faster.', fx: { spd: .4 }, ic: 'cart' },
+    hammer: { n: 'Hammer of the pass', d: 'Earthbreaker stuns for four seconds instead of two.', ic: 'strike' },
+    lantern: { n: 'Ysolde’s lantern', d: 'Hearthlight heals 60% more.', ic: 'light' },
+    purse: { n: 'War chest', d: 'Later missions start with 300 more of everything.', ic: 'g' },
+    company: { n: 'Sworn company', d: 'Three Royal guards march with you in later missions.', ic: 'men' },
+    plate: { n: 'Castle plate', d: 'The Captain has 3 more armour against everything.', fx: { ma: 3, pa: 3 }, ic: 'armor' },
+    oath: { n: 'Hearth oath', d: 'A fallen Captain returns in 25 seconds instead of 60.', ic: 'light' },
+  };
+  const DATA = { RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

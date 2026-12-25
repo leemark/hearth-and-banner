@@ -496,7 +496,7 @@
   function makeTop() {
     for (const r of D.RES) { const el = $('#r-' + r); el.innerHTML = ic(r) + '<b>0</b><small></small>'; tipOn(el, () => { if (!sim) return ''; const n = sim.workers(0)[r]; return `<h3>${D.RES_NAME[r]}</h3><p>${n || 'No'} villager${n === 1 ? '' : 's'} gathering.</p>`; }); }
     $('#r-pop').innerHTML = ic('pop') + '<b>0/0</b>';
-    tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${me().pop >= me().cap ? (me().cap >= D.POP_MAX ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
+    tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${!me().cap ? 'You are on the march, without a town.' : me().pop >= me().cap ? (me().cap >= D.POP_MAX ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
     $('#b-idle').innerHTML = ic('idle') + '<b>0</b>'; press($('#b-idle'), () => cycle('v')); tipOn($('#b-idle'), () => '<h3>Idle villagers<kbd>.</kbd></h3><p>Jumps to the next villager with nothing to do.</p>');
     press($('#b-speed'), () => { const S = [1, 1.5, 2, 3], n = S[(S.indexOf(G().speed) + 1) % 4]; if (G().setSpeed) G().setSpeed(n); snd('click'); drawTop(); }); tipOn($('#b-speed'), () => '<h3>Game speed</h3>');
     press($('#b-sfx'), () => toggleSound('sfx')); press($('#b-music'), () => toggleSound('music')); tipOn($('#b-sfx'), () => '<h3>Sound<kbd>M</kbd></h3>'); tipOn($('#b-music'), () => '<h3>Music</h3>');
@@ -506,7 +506,7 @@
   function drawTop() {
     const p = me(), w = sim.workers(0);
     for (const r of D.RES) { const el = $('#r-' + r); set(el.children[1], 'text', String(Math.floor(p.res[r]))); set(el.children[2], 'text', w[r] ? String(w[r]) : ''); }
-    set($('#r-pop').children[1], 'text', p.pop + '/' + p.cap); set($('#r-pop'), 'cls', 'res pop' + (p.pop >= p.cap ? ' full' : p.cap - p.pop <= 2 ? ' near' : ''));
+    set($('#r-pop').children[1], 'text', p.cap ? p.pop + '/' + p.cap : String(p.pop)); set($('#r-pop'), 'cls', 'res pop' + (!p.cap ? '' : p.pop >= p.cap ? ' full' : p.cap - p.pop <= 2 ? ' near' : ''));
     let adv = null; for (const b of sim.blds) if (b.p === 0 && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
     const a = $('#age'), f = adv ? 1 - adv.left / adv.total : 0; set(a.children[0], 'text', D.AGES[p.age]); set(a.children[1], 'text', adv ? `${D.TECHS[adv.id].n} ${Math.floor(f * 100)}%` : ''); set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : '');
     set($('#clock'), 'text', time(sim.tick * dt()));
@@ -542,8 +542,61 @@
     ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
     ['Train an army of 8', 'Mix spearmen and archers. Attack-move sends them out to fight.', () => sim.units.filter(u => u.p === 0 && u.t !== 'villager').length >= 8],
   ];
+  function drawGoals() {
+    const el = $('#adviser'), M = CAMPAIGN.byId(sim.mission.id), L = CAMPAIGN.goals(sim), cur = L.find(g => !g.ok && !g.opt && !g.end) || L.find(g => !g.ok && !g.end), small = UI._advSmall;
+    const cnt = g => (g.left ? g.left : g.n ? `${Math.floor(g.n[0])}/${g.n[1]}${g.n[2] || ''}` : '');
+    const sig = [small, L.map(g => g.id + +g.ok + cnt(g) + +!!g.at).join()].join('|'); set(el, 'hidden', false); if (sig === advSig) return; advSig = sig; el.className = 'goals' + (small ? ' small' : '');
+    const li = g => `<li class="${g.ok ? 'ok' : g === cur ? 'now' : ''}${g.at ? ' go' : ''}" data-g="${g.id}" ${g.at ? 'role="button" tabindex="0" title="Show on the map"' : ''}><i>${g.ok ? ic('check') : ''}</i><span>${g.t}</span>${cnt(g) ? `<em>${cnt(g)}</em>` : ''}</li>`;
+    const main = L.filter(g => !g.opt), opt = L.filter(g => g.opt), f = document.activeElement, was = f && el.contains(f) && f.dataset.g;
+    el.innerHTML = `<button type="button" class="ah" aria-expanded="${!small}"><span>${M.n}</span><b>${main.filter(g => g.ok).length}/${main.length}</b></button><ol>${main.map(li).join('')}</ol>${opt.length ? `<p class="oh">If you can</p><ol class="opt">${opt.map(li).join('')}</ol>` : ''}` + (cur ? `<p class="cur"><b>${cur.t}${cnt(cur) ? ' (' + cnt(cur) + ')' : ''}. </b>${cur.h.replace('%', touch() ? 'tap' : 'right-click')}</p>` : '');
+    press(el.querySelector('.ah'), () => { UI._advSmall = !UI._advSmall; drawAdviser(); });
+    const go = e => { const g = CAMPAIGN.goals(sim).find(q => q.id === e.dataset.g); if (g && g.at) { sim.reveal(g.at[0], g.at[1], 3); V().centerOn(g.at[0], g.at[1]); if (V().ping) V().ping(g.at[0], g.at[1], '#ffd76a'); snd('click'); } };
+    el.querySelectorAll('li.go').forEach(e => { e.addEventListener('click', () => go(e)); e.addEventListener('keydown', k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); go(e); } }); if (e.dataset.g === was) e.focus(); });
+  }
+  /* ---------- people talking ---------- */
+  let talk = [], talkEnd = 0;
+  function nextLine() {
+    const el = $('#talk'), l = talk.shift(); if (!l) { el.hidden = true; talkEnd = 0; return; }
+    const w = CAMPAIGN.WHO[l.who]; paint(el.querySelector('canvas'), 'u', w.t, w.c, 3, w.lv ? { lv: w.lv } : null); el.querySelector('b').textContent = w.n; el.querySelector('i').textContent = l.text;
+    el.hidden = true; void el.offsetWidth; el.hidden = false; talkEnd = 2600 + l.text.length * 62;
+  }
+  let talkAt = 0;
+  function tickTalk() { const n = performance.now(), d = Math.min(250, n - talkAt); talkAt = n; if (G().paused || !$('#shade').hidden) return; if (talkEnd > 0) { talkEnd -= d; if (talkEnd <= 0) nextLine(); } else if (talk.length) nextLine(); }
+
+  /* ---------- campaign ---------- */
+  let campAt = -1;
+  const goalWords = M => M.goals.filter(g => g.opt).length;
+  function campaign(i) {
+    const R = G().progress(), L = CAMPAIGN.MISSIONS; if (i == null) i = campAt >= 0 ? campAt : Math.min(R.done, L.length - 1); i = Math.max(0, Math.min(i, L.length - 1)); campAt = i;
+    const M = L[i], open = i <= R.done, met = (R.met[M.id] || []).length, need = i > 0 && open && L[i - 1].perks.length && !R.perks[i - 1];
+    let xp = R.xp[i] || 0, lv = 1; while (lv < 5 && xp >= D.HERO_XP[lv + 1]) lv++;
+    const kept = R.perks.slice(0, i).filter(Boolean);
+    openDialog('campaign', `<h2>The Captain’s Road</h2><div class="camp"><ol class="road">${L.map((m, k) => `<li><button type="button" data-m="${k}" class="${k === i ? 'on' : ''} ${k < R.done ? 'done' : k === R.done ? 'next' : 'shut'}" ${k > R.done ? 'disabled' : ''} ${k === i ? 'aria-current="true"' : ''}><i>${k < R.done ? ic('check') : k + 1}</i><span><b>${m.n}</b><small>${k > R.done ? 'Not reached yet' : k < R.done ? `Won. ${(R.met[m.id] || []).length} of ${goalWords(m)} extra goals` : 'Next on the road'}</small></span></button></li>`).join('')}</ol>
+      <section class="brief"><h3>${M.n}</h3><p class="where">${D.MAPS[M.map].n}, about ${M.mins}</p>${M.brief.map(t => `<p>${t}</p>`).join('')}
+      <p class="cap"><canvas width="96" height="96"></canvas><span><b>Your Captain, level ${Math.min(lv, M.cap)}</b>${kept.length ? kept.map(k => D.PERKS[k].n).join(', ') : 'No keepsakes yet'}</span></p>
+      ${need ? perkHtml(i - 1) : ''}<div class="speeds" role="group" aria-label="Difficulty">${Object.keys(CAMPAIGN.SCALE).map(k => `<button type="button" data-l="${k}" aria-pressed="${R.level === k}">${D.LEVELS[k].n}</button>`).join('')}</div>
+      <button type="button" class="big" data-first data-go>${i < R.done ? 'Play again' : 'March out'}</button></section></div><button type="button" class="plain back" data-a="closecamp">Back</button>`, 'wide campaign');
+    const d = $('#dialog'); paint(d.querySelector('.cap canvas'), 'u', 'hero', D.COLORS[0], 3, { lv: Math.min(lv, M.cap) }); void met;
+    d.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { snd('click'); campaign(+b.dataset.m); }));
+    d.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => { snd('click'); R.level = b.dataset.l; G().keepProgress(); d.querySelectorAll('[data-l]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+    wirePerks(d, i - 1);
+    d.querySelector('[data-go]').addEventListener('click', () => { snd('click'); march(i); });
+  }
+  function march(i) { closeDialog(); UI.hideMenu(); campAt = -1; try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); G().startMission(i); }
+  const perkHtml = i => `<fieldset class="perks"><legend>Choose a keepsake for your Captain</legend><div>${CAMPAIGN.MISSIONS[i].perks.map(k => `<button type="button" data-p="${k}" aria-pressed="${G().progress().perks[i] === k}"><b>${D.PERKS[k].n}</b><small>${D.PERKS[k].d}</small></button>`).join('')}</div></fieldset>`;
+  function wirePerks(d, i) { d.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { snd('click'); G().pickPerk(i, b.dataset.p); d.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); })); }
+  function missionOver() {
+    const m = sim.mission, i = CAMPAIGN.indexOf(m.id), M = CAMPAIGN.MISSIONS[i], win = sim.over.winner === 0, last = i === CAMPAIGN.MISSIONS.length - 1, P = me().stats;
+    const li = g => `<li class="${m.got[g.id] ? 'ok' : 'no'}"><i>${m.got[g.id] ? ic('check') : ''}</i>${g.t}${g.opt ? ' <small>extra</small>' : ''}</li>`;
+    openDialog('over', `<h1 class="${win ? 'won' : 'lost'}">${win ? (last ? 'The road ends' : 'Victory') : 'Defeat'}</h1><p class="lead">${win ? M.win : esc(m.text) + ' ' + M.lose}</p>
+      <ul class="results">${M.goals.filter(g => win || !g.end).map(li).join('')}</ul><p class="tally">${time(sim.tick * dt())} played. ${P.kills} enemies beaten, ${P.lost} of yours lost.</p>
+      ${win && M.perks.length ? perkHtml(i) : ''}<div class="col">${win ? (last ? '<button type="button" class="big" data-first data-a="doquit">Back to title</button>' : `<button type="button" class="big" data-first data-next>Next: ${CAMPAIGN.MISSIONS[i + 1].n}</button>`) : '<button type="button" class="big" data-first data-again>Try again</button>'}
+      <div class="two"><button type="button" data-a="look">Look at the map</button><button type="button" data-a="doquit">Back to title</button></div></div>`, 'wide end mission');
+    const d = $('#dialog'); wirePerks(d, i); const n = d.querySelector('[data-next]'), a = d.querySelector('[data-again]');
+    if (n) n.addEventListener('click', () => { snd('click'); campaign(i + 1); }); if (a) a.addEventListener('click', () => { snd('click'); march(i); });
+  }
   function drawAdviser() {
-    const el = $('#adviser');
+    const el = $('#adviser'); if (sim.mission) return drawGoals();
     if (store.get('adviser', 'on') === 'off' || UI._advOff) { set(el, 'hidden', true); return; }
     STEPS.forEach((s, i) => { try { if (!steps[i] && s[2]()) steps[i] = true; } catch (e) { /* stat not there yet */ } });
     const cur = STEPS.findIndex((s, i) => !steps[i]), small = UI._advSmall, sig = [cur, small, STEPS.map((s, i) => +!!steps[i]).join('')].join('|');
@@ -570,7 +623,7 @@
   function pauseMenu() {
     if (!sim || G().demo) return;
     if (G().pause) G().pause(true);
-    const adv = store.get('adviser', 'on') === 'off';
+    const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>Game paused</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
       <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="load" ${G().hasSave && G().hasSave() ? '' : 'disabled'}>Load</button></div>
       <button type="button" data-a="help">How to play</button>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
@@ -590,7 +643,7 @@
     else if (a === 'load') { closeDialog(); if (G().load && G().load()) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
     else if (a === 'help') help();
     else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
-    else if (a === 'resign') confirmBox('Give up the fight?', 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
+    else if (a === 'resign') confirmBox('Give up the fight?', sim.mission ? 'The mission ends here. You can start it again from the campaign.' : 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
     else if (a === 'quit') confirmBox('Leave this game?', sim.over ? 'The battle is already decided.' : 'It is saved first, so you can continue from the title screen.', 'Quit to title', 'doquit');
     else if (a === 'menu') { if (dialogKind === 'help' && document.body.classList.contains('title')) closeDialog(); else pauseMenu(); }
     else if (a === 'doresign') {
@@ -600,6 +653,7 @@
     else if (a === 'doquit') { closeDialog(); if (G().pause) G().pause(false); if (G().quit) G().quit(); if (!document.body.classList.contains('title')) UI.showMenu(); }
     else if (a === 'again') { closeDialog(); start(); }
     else if (a === 'look') closeDialog();
+    else if (a === 'closecamp') { closeDialog(); campAt = -1; if (!document.body.classList.contains('title')) act('doquit'); }
   }
   // Score of every player, minute by minute. The SVG stretches, so its labels are HTML.
   function timeline() {
@@ -614,7 +668,7 @@
       <dt>Left click, or drag</dt><dd>Select one, or everything in a box</dd><dt>Double click</dt><dd>Select all of that kind on screen</dd><dt>Right click</dt><dd>Move, gather, attack, build, or set a gather point. With Alt on a shelter: go inside</dd><dt>Shift</dt><dd>Queue orders, place several, train five</dd><dt>Wheel, arrows, screen edge</dt><dd>Zoom and scroll</dd></dl>
       <h3>By touch</h3><dl><dt>Tap</dt><dd>Select, then tap a target to give the order</dd><dt>Drag, pinch</dt><dd>Scroll and zoom</dd><dt>Hold a button</dt><dd>Read what it does</dd></dl></section>
       <section><h3>Keys</h3><dl class="keys"><dt>${k('Q W E R T')}</dt><dd>Top row of buttons; A and Z start the next rows</dd><dt>${k('.')} ${k(',')}</dt><dd>Next idle villager, next idle soldier</dd><dt>${k('H')}</dt><dd>Town centre</dd><dt>${k('G')}</dt><dd>Town bell, unless a button on show uses G</dd><dt>${k('Y')} ${k('U I O')}</dt><dd>Your Captain, and the Captain’s three skills</dd><dt>${k('Space')}</dt><dd>Jump to the last alert</dd><dt>${k('Ctrl')} + ${k('1–9')}</dt><dd>Make a group; the number recalls it</dd><dt>${k('P')} ${k('M')} ${k('Esc')}</dt><dd>Pause, mute, back or menu</dd><dt>${k('Delete')}</dt><dd>Destroy your own, press twice</dd></dl></section>
-      <section><h3>Winning</h3><p>Destroy every rival, or raise a Wonder in the Crown Age and hold it for four minutes. In Last stand, outlive 12 waves of raiders.</p><ol><li>Keep the town centre training villagers. Around twenty is a sound start.</li><li>Put camps and mills beside what you gather. Short walks win games.</li><li>Stay ahead on houses. To advance you need the food and two different buildings of your current age.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, skirmishers beat archers.</li><li>Explore with your Captain. Treasures, ruins and shrines pay well, and every fight teaches a new skill.</li><li>Bring rams against walls and castles. Swords barely scratch stone.</li><li>When raiders come, ring the town bell. Villagers shelter and shoot back.</li><li>Take healers along, and keep them behind the line.</li></ol></section></div><button type="button" class="big" data-first data-a="menu">Done</button>`, 'wide');
+      <section><h3>Winning</h3><p>Destroy every rival, or raise a Wonder in the Crown Age and hold it for four minutes. In Last stand, outlive 12 waves of raiders. In the story campaign, each mission lists its goals at the top left; click a goal to see where it is.</p><ol><li>Keep the town centre training villagers. Around twenty is a sound start.</li><li>Put camps and mills beside what you gather. Short walks win games.</li><li>Stay ahead on houses. To advance you need the food and two different buildings of your current age.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, skirmishers beat archers.</li><li>Explore with your Captain. Treasures, ruins and shrines pay well, and every fight teaches a new skill.</li><li>Bring rams against walls and castles. Swords barely scratch stone.</li><li>When raiders come, ring the town bell. Villagers shelter and shoot back.</li><li>Take healers along, and keep them behind the line.</li></ol></section></div><button type="button" class="big" data-first data-a="menu">Done</button>`, 'wide');
   }
 
   /* ---------- title ---------- */
@@ -627,6 +681,7 @@
     const seg = (name, label, opts) => `<fieldset class="seg"><legend>${label}</legend><div>${opts.map(([v, n]) => `<label><input type="radio" name="${name}" value="${v}" ${String(form[name]) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
     $('#title').innerHTML = `<form id="board"><h1>Hearth <i>&amp;</i> Banner</h1><div class="scroll">
       <button type="button" class="cont" id="t-cont" hidden>Continue saved game</button>
+      <button type="button" class="cont story" id="t-camp"><b>Story campaign</b><small></small></button>
       <fieldset class="maps"><legend>Land</legend><div>${Object.entries(D.MAPS).map(([id, m]) => `<label><input type="radio" name="map" value="${id}" ${form.map === id ? 'checked' : ''}><span>${mapArt(id)}<b>${m.n}</b></span></label>`).join('')}</div><p id="mapd"></p></fieldset>
       <fieldset class="people"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="people" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<span><b>${p.n}</b><small>${p.d}</small></span></span></label>`).join('')}</div></fieldset>
       <div class="segs">${seg('mode', 'Battle', [['conquest', 'Conquest'], ['stand', 'Last stand']]).replace('</fieldset>', '<p id="battled"></p></fieldset>')}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
@@ -634,7 +689,7 @@
     const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; $('#battled').textContent = st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
     f.addEventListener('change', e => { const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click'); });
     f.addEventListener('submit', e => { e.preventDefault(); start(); });
-    $('#t-help').addEventListener('click', help); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
+    $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', help); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
   }
 
   /* ---------- public ---------- */
@@ -644,6 +699,7 @@
   const UI = {
     init() {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
+      $('#talk').addEventListener('click', nextLine);
       makeTop(); makeCaptain(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
       $('#hud').addEventListener('contextmenu', e => e.preventDefault());
       $('#dialog').addEventListener('keydown', e => {
@@ -655,11 +711,12 @@
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && sim && !dialogKind && !V().mode && page !== 'orders' && !document.body.classList.contains('title')) { page = 'orders'; refresh(); e.preventDefault(); e.stopPropagation(); } }, true);
     },
     setSim(s) {
+      talk = []; talkEnd = 0; $('#talk').hidden = true;
       sim = s; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
       cap.k = ''; cap.last = 1; if (sim && !G().demo) UI.update(sim);
     },
-    update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); },
+    update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); tickTalk(); },
     toast(text, kind) {
       if (kind === 'error') kind = 'bad';
       const box = $('#toasts'), last = box.lastElementChild; if (last && last.textContent === text) { clearTimeout(last._t); last._t = setTimeout(() => last.remove(), 3200); return; }
@@ -675,22 +732,27 @@
         case 'built': if (mineEv && !D.BUILDINGS[ev.t].wall && !['house', 'farm', 'gate', 'wonder'].includes(ev.t)) UI.toast(D.BUILDINGS[ev.t].n + ' finished', 'good'); break;
         case 'wonder': UI.banner(mineEv ? 'Your Wonder stands' : names(ev.p) + ' has built a Wonder', mineEv ? 'Defend it for four minutes to win.' : 'Tear it down within four minutes or lose.', mineEv ? 'good' : 'bad'); if (!mineEv) lastAlert = { x: ev.x, y: ev.y }; break;
         case 'wave': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.n >= ev.total ? 'The last wave is coming' : `Wave ${ev.n} is coming`, touch() ? '' : 'Press Space to see where', 'bad'); break;
+        case 'say': talk.push(ev); break;
+        case 'raid': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.text, touch() ? '' : 'Press Space to see where', 'bad'); break;
+        case 'ping': lastAlert = { x: ev.x, y: ev.y }; break;
+        case 'goal': UI.toast((ev.opt ? 'Extra goal met: ' : 'Done: ') + ev.text, 'gold'); snd('click'); break;
+        case 'goalnew': UI.toast('New goal: ' + ev.text, 'good'); break;
         case 'wonderlost': UI.banner(mineEv ? 'Your Wonder has fallen' : names(ev.p) + '’s Wonder has fallen', '', mineEv ? 'bad' : 'good'); break;
         case 'defeat': if (!mineEv) UI.banner(names(ev.p) + ' is defeated', '', 'good'); break;
         case 'noroom': if (mineEv && once('room', 12)) UI.toast(me().cap >= D.POP_MAX ? 'Your population is at its limit' : 'No room for more people. Build a house.', 'bad'); break;
         case 'loot': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); } break;
         case 'capture': if (mineEv || ev.from === 0) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(mineEv ? 'The hearth shrine is yours. Gold will follow.' : ev.p >= 0 ? names(ev.p) + ' has taken your shrine' : 'You have lost a shrine', mineEv ? 'gold' : 'bad'); } break;
         case 'level': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; const S = Object.values(D.SPELLS).find(q => q.lv === ev.lv); UI.toast(`Your Captain is now level ${ev.lv}${S ? '. ' + S.n + ' learned.' : ''}`, 'gold'); } break;
-        case 'herodown': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(`Your Captain has fallen. Back in ${D.HERO_BACK} seconds.`, 'bad'); } break;
+        case 'herodown': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(sim.mission && !own(['tc']) ? 'Your Captain has fallen' : `Your Captain has fallen. Back in ${Math.round((me().heroAt - sim.tick) * dt())} seconds.`, 'bad'); } break;
         case 'heroback': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast('Your Captain has returned', 'good'); } break;
         case 'bell': if (mineEv) UI.toast(ev.on ? 'The bell rings. Villagers run for shelter.' : 'All clear. Everyone back to work.', ev.on ? 'bad' : 'good'); break;
         case 'farmdry': if (mineEv && once('farm', 12)) UI.toast('A farm lies bare. Replanting takes 60 wood.', 'bad'); break;
       }
     },
-    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); $('#hud').inert = true; },
+    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
     hideMenu() { document.body.classList.remove('title'); $('#hud').inert = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
     over(s) {
-      if (ended || G().demo) return; ended = true; if (s) sim = s; const win = sim.over && sim.over.winner === 0, wd = sim.over && sim.over.why === 'wonder';
+      if (ended || G().demo) return; ended = true; if (s) sim = s; if (sim.mission) { talk = []; $('#talk').hidden = true; missionOver(); return; } const win = sim.over && sim.over.winner === 0, wd = sim.over && sim.over.why === 'wonder';
       const row = p => { const t = p.stats, g = D.RES.reduce((a, r) => a + (t.gathered[r] || 0), 0); return `<tr class="${sim.over && sim.over.winner === p.i ? 'win' : ''}"><th scope="row"><i class="dot" style="background:${p.color}"></i>${esc(p.i ? names(p.i) : 'You')}</th><td>${p.raid ? '' : D.AGES[p.age].replace(' Age', '')}</td><td>${p.raid ? '' : Math.round(g)}</td><td>${t.trained}</td><td>${t.kills}</td><td>${t.lost}</td><td>${t.razed}</td></tr>`; };
       openDialog('over', `<h1 class="${win ? 'won' : 'lost'}">${win ? 'Victory' : 'Defeat'}</h1><p class="lead">${win ? (wd ? 'Your Wonder stood its ground.' : sim.over.why === 'stand' ? `You held the line through ${sim.wave ? sim.wave.total : 12} waves.` : 'No rival banner is left on the field.') : sim.wave ? (sim.wave.n ? `The raiders broke through on wave ${sim.wave.n}.` : 'Your town fell before the first wave.') : (wd ? 'A rival held their Wonder to the end.' : 'Your hearth has gone cold.')} ${time(sim.tick * dt())} played.</p>
         <div class="tbl"><table><thead><tr><th scope="col">Player</th><th scope="col">Age</th><th scope="col">Gathered</th><th scope="col">Trained</th><th scope="col">Kills</th><th scope="col">Lost</th><th scope="col">Razed</th></tr></thead><tbody>${people().map(row).join('')}</tbody></table></div>${timeline()}
@@ -698,7 +760,7 @@
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
-      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'pause') resume(); else act(dialogKind === 'over' ? 'look' : 'menu'); return true; } return false; }
+      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'pause') resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : 'menu'); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;

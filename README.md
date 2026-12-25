@@ -29,12 +29,15 @@ Every player starts with a Captain, who gains levels from nearby fights and disc
 | Ruin | Two or three bandits | Only the Captain can explore it, for about five seconds: a free technology, three soldiers, stone and gold, or a map |
 | Shrine | Three bandits | Hold it for five seconds to own it. Pays about 36 gold a minute until someone takes it |
 
+## Story campaign
+The Captain's Road is six linked missions, from rebuilding a burned village to breaking Baron Hask's last stronghold. Each has main goals and extra ones, at Easy, Normal or Hard. Your Captain keeps levels from mission to mission and picks one of two keepsakes after most of them. Progress is saved in your browser, and any mission you have won can be replayed. Click a goal in the panel to see where it is.
+
 ## Winning
 You win by destroying every rival, or by building a Wonder in the Crown Age and holding it for four minutes.
 
 ## Code
 Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
 
-Tests: `node test/sim.test.js` (rules), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
+Tests: `node test/sim.test.js` (rules), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
 
 Games save themselves every minute and when you leave the page; use Continue on the title screen.

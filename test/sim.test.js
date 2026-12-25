@@ -50,5 +50,21 @@ const T = {
     const o = JSON.parse(JSON.stringify(mk(1))); delete o.sites; o.units = o.units.filter(u => u.t !== 'hero' && u.p === 0); o.players.length = 1; delete o.players[0].heroId; delete o.players[0].heroLv; delete o.players[0].heroAt; run(SIM.load(JSON.stringify(o)), 5);
   },
   wildsStayOut() { const s = mk(2); s.blds.filter(b => b.p === 1).slice().forEach(b => s.killB(b, 0)); s.units.filter(u => u.p === 1).slice().forEach(u => s.killU(u, 0)); run(s, 3); assert(s.over && s.over.winner === 0, 'the wilds do not keep a game going'); },
+  corners() { // a unit pressed against the corner of a blocked tile still finds its way out
+    const s = mk(1, { tame: true }); let n = 0; for (let y = 6; y < s.W - 6 && n < 12; y++) for (let x = 6; x < s.W - 6 && n < 12; x++) if (s.free(x, y, 0) && !s.free(x, y + 1, 0) && s.free(x + 1, y + 1, 0) && s.free(x + 1, y, 0)) {
+      const u = s.addUnit('footman', 0, x + .9007, y + .99999), f = s.nearFree(x + 8.5, y + 7.5, 0); if (!f || s.findPath(u.x, u.y, f[0], f[1], f[0], f[1], .5, 0).part) { s.killU(u, -1); continue; }
+      n++; const x0 = u.x, y0 = u.y; s.cmd(0, { c: 'amove', ids: [u.id], x: f[0], y: f[1] }); run(s, 4); assert(Math.hypot(u.x - x0, u.y - y0) > 1.5, 'moved away from ' + x + ',' + y); s.killU(u, -1);
+    } assert(n > 3); },
+  campaign() {
+    const C = require('../js/campaign.js');
+    for (const M of C.MISSIONS) for (const level of ['easy', 'normal', 'hard']) {
+      const s = C.create({ id: M.id, level, lv: 3, xp: 200, perks: ['cloak', 'purse', 'company'] }), h = s.heroOf(0); assert(h && h.lv <= M.cap, M.id); assert.strictEqual(s.us(0, 'hero').hp, 150 + 30 * (h.lv - 1) + 60);
+      run(s, 3); assert(!s.over, M.id + ' does not end at once'); const g = C.goals(s); assert(g.length >= 2 && g.every(q => q.t)); for (const q of M.goals) if (q.at) q.at(s);
+      const t = SIM.load(JSON.stringify(s)); assert.strictEqual(t.mission.id, M.id); run(t, 2); assert(!t.over);
+      if (M.id === 'road') assert.strictEqual(s.mission.v.camps.length, 4); if (M.id === 'fires') assert.strictEqual(s.sites.filter(c => c.t === 'shrine').length, 3); if (M.id === 'keep') assert.strictEqual(s.mission.v.towers.length, 4);
+    }
+    for (const id of ['embers', 'pass', 'keep']) { const s = C.create({ id, level: 'normal' }); s.units.slice().forEach(u => u.p === 0 && s.killU(u, 1)); s.blds.slice().forEach(b => b.p === 0 && s.killB(b, 1)); run(s, 3); assert(s.over && s.over.winner === 1 && s.mission.text, id + ' can be lost'); }
+    const s = C.create({ id: 'embers', level: 'normal' }), c = s.ents.get(s.mission.v.site), f = s.addUnit('footman', 1, c.x, c.y); s.step(); run(s, 2); assert(!c.done, 'raiders never take the goal camp'); void f;
+  },
 };
 let bad = 0; for (const k in T) { try { T[k](); console.log('ok   ' + k); } catch (e) { bad++; console.log('FAIL ' + k + ': ' + e.message + '\n' + (e.code === 'ERR_ASSERTION' ? '' : e.stack)); } } process.exit(bad ? 1 : 0);
