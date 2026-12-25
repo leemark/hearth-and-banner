@@ -11,8 +11,8 @@ A single-player medieval strategy game that runs in the browser. Gather food, wo
 |---|---|
 | Select | Left click, drag a box, double-click for all of a kind |
 | Order (move, gather, attack, build, set rally) | Right click. Hold Shift to queue |
-| Move the map | Arrow keys, screen edges, middle-drag, or click the minimap |
-| Zoom | Mouse wheel or pinch |
+| Move the map | Two fingers on a touchpad, hold the right button and drag, arrow keys, screen edges, or click the minimap |
+| Zoom | Pinch, mouse wheel, `+` and `-`, or the buttons by the minimap. Speeds and wheel behaviour are under Menu, Map controls |
 | Commands | Keys by position: Q W E R T / A S D F G / Z X C V B |
 | Control groups | Ctrl+1 to 9 to set, 1 to 9 to recall |
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
