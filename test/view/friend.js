@@ -1,4 +1,4 @@
-// node --experimental-websocket test/view/friend.js outPrefix [phone|again] : two browser profiles meet through the real invite link and play together. Needs the internet.
+// node --experimental-websocket test/view/friend.js outPrefix [phone|again] : two browser profiles meet through the real invite link and play together. Needs the internet. SITE=address tries a published copy.
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const out = process.argv[2], phone = process.argv[3] === 'phone', later = process.argv[3] === 'again', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hbf')), port = 9400 + process.pid % 500, web = 8800 + process.pid % 100;
 const srv = cp.spawn(process.execPath, [path.join(__dirname, '../serve.js'), String(web)]);
@@ -15,7 +15,7 @@ const link = url => new Promise(ok => { const ws = new WebSocket(url), m = new M
       click: async q => { const p = await P.ev(`const e=document.querySelector(${JSON.stringify(q)});if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x,y,hit:e.contains(document.elementFromPoint(x,y))}`); if (!p || !p.hit) return T('press ' + q, false, p); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); await wait(150); },
       type: t => s('Input.insertText', { text: t }), until: async (x, sec = 15) => { for (let i = 0; i < sec * 5; i++) { if (await P.ev(`return !!(${x})`).catch(() => false)) return true; await wait(200); } return false; } };
     return P; };
-  const home = `http://127.0.0.1:${web}/index.html`, H = await open(home); await H.until('window.GAME&&GAME.demo'); await wait(1200);
+  const home = process.env.SITE || `http://127.0.0.1:${web}/index.html`, H = await open(home); await H.until('window.GAME&&GAME.demo'); await wait(1200);
   await H.click('#t-friend'); await H.shot('invite'); await H.click('#f-name'); await H.type('Ann'); await H.click('#dialog [data-go]'); T('waiting for a friend', await H.until(`NET.state==='waiting'`, 20), await H.ev('return [NET.state,NET.why]')); await H.shot('wait');
   const url = await H.ev('return document.querySelector(".lnk input").value'); T('link', /#join=[a-z0-9]{12}$/.test(url), url);
   const G = await open(url, phone); await G.until('window.GAME&&GAME.demo&&!document.querySelector("#shade").hidden'); await wait(800); await G.shot('join'); await G.click('#f-name'); await G.type('Ben <b>'); await G.click('.folk label:nth-child(4)'); await G.click('#dialog [data-go]');
