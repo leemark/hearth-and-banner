@@ -9,6 +9,12 @@ const guest = new NET.GUEST(m => { for (const p of NET.cut(JSON.stringify(m))) B
 const gin = NET.joiner(m => guest.hear(m, j => { const s = SIM.load(j); s.me = 1; return s; })), hin = NET.joiner(m => host.hear(m, now));
 // a person's stand-in: the computer player's own thinking, with its orders sent the way a person's are
 const play = (s, p, order) => { const P = s.players[p], real = s.cmd; P.level = 'hard'; const L = []; s.cmd = (q, o) => (q !== p ? real.call(s, q, o) : L.length < 8 ? (L.push(JSON.parse(JSON.stringify(o))), true) : 'Enough for now'); const { uc, pw, pathWork } = s; s.uc = {}; s.pw = pw.slice(); const rng = s.rng, keep = JSON.stringify(P.ai); s.ghost = s.ghost || {}; P.ai = s.ghost[p] || {}; try { AI.think(s, p); } finally { s.ghost[p] = P.ai; P.ai = JSON.parse(keep); s.rng = rng; Object.assign(s, { uc, pw, pathWork }); delete s.cmd; P.level = null; } L.forEach(order); };
+{ // which of two saved copies to go on with
+  const A = [['x', 2, 5000, 0]], solo = (id, who, t) => [...A, [id, who, t, 0]], k = (a, b) => NET.compare(a, b).keep;
+  assert.strictEqual(k(A, A), 'a'); assert.strictEqual(k(A, solo('g', 1, 9000)), 'b', 'only the friend went on'); assert.strictEqual(k(solo('h', 0, 9000), A), 'a', 'only the host went on');
+  assert.strictEqual(k(solo('h', 0, 9000), solo('g', 1, 8000)), 'ask', 'both went on'); assert.strictEqual(k(solo('h', 0, 5400), solo('g', 1, 8000)), 'b', 'seconds alone do not count'); assert.strictEqual(k([['x', 2, 5160, 0]], solo('g', 1, 8000)), 'b', 'a crash that lost a moment');
+  assert.strictEqual(k([...solo('h', 0, 9000), ['z', 2, 9500, 0]], [...solo('h', 0, 9000), ['z', 2, 9500, 0], ['g', 1, 12000, 0]]), 'b'); assert.strictEqual(k(A, [['q', 1, 9000, 0]]), 'ask', 'nothing in common');
+}
 host.world(now); let worst = 0, cut = 0;
 for (let i = 0; i < mins * 60 * 60; i++) {
   now += 1000 / 60; A.take(gin); if (!cut) B.take(hin);

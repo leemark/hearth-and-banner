@@ -33,7 +33,8 @@ Bandits still sit in their camps out in the wild, but they stay there.
 ## Playing with a friend
 Choose **Play with a friend** on the title screen, make an invite link and send it. You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
 
-- The world lives in the browser of the person who made the link, and only runs while they have the game open. It is saved there, apart from the ordinary save, and the same link works again next time.
+- The world is saved in both browsers, apart from the ordinary save. Either of you can open it again from the title screen or the link, and it waits until the other is back. You can also carry on alone, and your friend gets the newer version when they return. If you both carried on alone, you choose together which version to keep.
+- Time only passes while at least one of you has the world open.
 - The two browsers connect directly with [PeerJS](https://peerjs.com), loaded only when you invite or join. Its free public service introduces them, so nobody needs an account. The two players can see each other's internet address, and the service sees both. Some office or mobile networks block such connections.
 
 ## Your Captain and the wilds

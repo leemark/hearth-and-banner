@@ -769,16 +769,39 @@
   const takeName = () => { const v = ($('#f-name') ? $('#f-name').value : '').replace(/\s+/g, ' ').trim(); store.set('name', v); const p = $('#dialog [name=fpeople]:checked'); if (p) { form.people = p.value; store.set('form', form); } return v; };
   function invite() { // step one: who you are and what kind of world
     if (!has('NET')) return; if (!NT()) NET.leave(); lobby = null; const n = +form.opponents, old = G().shared();
-    openDialog('invite', `<h2>Play with a friend</h2><p class="lead">You each run a town in the same peaceful world. You can find each other, trade, send help and become allies.</p>${nameBox()}${peopleSeg()}
+    const row = w => `<li><span><b>With ${esc(w.friend)}</b><small>${esc(when(w.saved))}</small></span><button type="button" class="plain" data-open="${w.code}">Reopen</button><button type="button" class="plain" data-drop="${w.code}">Remove</button></li>`;
+    openDialog('invite', `<h2>Play with a friend</h2><p class="lead">You each run a town in the same peaceful world. You can find each other, trade, send help and become allies.</p>${old.length ? `<p class="lh">Worlds you share</p><ul class="worlds">${old.map(row).join('')}</ul><p class="lh">A new world</p>` : ''}${nameBox()}${peopleSeg()}
       <fieldset class="folk three"><legend>Other neighbours</legend><div>${[0, 1, 2].map(i => `<label><input type="radio" name="extra" value="${i}" ${i === Math.max(0, Math.min(2, n - 1)) ? 'checked' : ''}><span><b>${i || 'None'}</b></span></label>`).join('')}</div></fieldset>
-      <p class="dimp">Land, map size and starting stores come from the title screen: ${D.MAPS[form.map].n}, ${D.SIZES[form.size].n.toLowerCase()}, ${form.rich ? 'rich' : 'standard'}.${old ? ` This starts a new world in place of the one you share${old.friend ? ' with ' + esc(old.friend) : ''}.` : ''}</p><button type="button" class="big" data-go>Make an invite link</button><button type="button" class="back" data-a="shut">Back</button>`, 'friend');
+      <p class="dimp">Land, map size and starting stores come from the title screen: ${D.MAPS[form.map].n}, ${D.SIZES[form.size].n.toLowerCase()}, ${form.rich ? 'rich' : 'standard'}.</p><button type="button" class="big" data-go>Make an invite link</button><button type="button" class="back" data-a="shut">Back</button>`, 'friend');
+    $('#dialog').querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => reopen(b.dataset.open, b)));
+    $('#dialog').querySelectorAll('[data-drop]').forEach(b => b.addEventListener('click', () => { snd('click'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Remove for good?'; return; } G().dropShared(b.dataset.drop); sharedButton(); invite(); }));
     $('#dialog [data-go]').addEventListener('click', () => { const name = takeName() || 'Your friend', extra = +$('#dialog [name=extra]:checked').value; wake(); G().hostNew({ name, extra, map: form.map, size: form.size, rich: !!form.rich, people: form.people }); waitRoom(); });
   }
-  const WHY = { blocked: 'This page is not allowed to reach the internet services that joining needs. Try it at leemark.github.io/hearth-and-banner.', browser: 'This browser cannot connect directly to another one. A current Chrome, Edge, Firefox or Safari can.', service: 'The service that introduces the two browsers is not answering. Trying again.', taken: 'Reopening your world. This can take a minute.', away: 'Your friend does not have the world open right now. Trying again.', route: 'The two networks will not connect directly. Trying again. If it keeps failing, try another network, such as a phone hotspot.', gone: 'The connection dropped. Trying again.', full: 'Somebody else is already playing in this world.', ver: 'You and your friend have different versions of the game. Both of you should refresh the page.' };
+  const when = t => { const d = new Date(t || 0), h = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return 'Last played ' + (d.toDateString() === new Date().toDateString() ? 'today at ' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ') + h; };
+  function reopen(code, b) { wake(); if (!G().loadShared(code)) { b.textContent = 'Could not be opened'; b.disabled = true; } }
+  function sharedButton() { const w = G().shared()[0], b = $('#t-shared'); b.hidden = !w; b.disabled = false; if (w) { b.textContent = 'Reopen your world with ' + w.friend; b.dataset.code = w.code; } }
+  const linkBox = () => `<div class="lnk"><input type="text" readonly value="${esc(NET.link())}" aria-label="Invite link"><button type="button" data-copy>Copy</button></div>`;
+  function wireLink() {
+    const i = $('.lnk input'), c = $('[data-copy]'); i.addEventListener('focus', () => i.select());
+    c.addEventListener('click', async () => { snd('click'); let ok = false; try { await navigator.clipboard.writeText(i.value); ok = true; } catch (e) { i.select(); try { ok = document.execCommand('copy'); } catch (x) { /* they can copy it by hand */ } } c.textContent = ok ? 'Copied' : 'Press Ctrl+C'; }); return c;
+  }
+  function restRoom() { // your friend is not here, so the world waits
+    lobby = 'rest'; const who = esc(names(1 - ME));
+    openDialog('rest', `<h2>Waiting for ${who}</h2><p class="lead">Your world is saved. When ${who} opens it too, you both carry on from where you left off.</p>${linkBox()}<p class="stat" role="status"></p>
+      <button type="button" data-alone>Carry on alone for now</button><p class="dimp">What you build meanwhile will be there for both of you. If ${who} carries on alone too, you choose together which version to keep.</p><button type="button" class="back" data-a="leave">Save and go to the title</button>`, 'friend');
+    wireLink(); $('[data-alone]').addEventListener('click', () => { snd('click'); lobby = null; closeDialog(); NET.alone(); }); drawLobby();
+  }
+  function differRoom() { // both carried on apart: one copy has to be chosen, by both
+    const d = NET.differ; if (!d) return; lobby = null; const host = NET.role === 'host', her = names(1 - ME), len = t => { const m = Math.max(1, Math.round(t / 1200)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') : `${m / 60 | 0} h ${m % 60} min`; };
+    const card = k => { const w = d[k], mine = (k === 'h') === host; return `<button type="button" class="copy" data-w="${k}" aria-pressed="${d.mine === k}"><b>${mine ? 'Your copy' : esc(her) + '’s copy'}</b><span>${len(w.tick)} played, ${len(w.alone)} of it alone</span><span>${esc(when(w.when))}</span><span>Your town: ${w.pops[ME] | 0} people. ${esc(her)}’s: ${w.pops[1 - ME] | 0}.</span>${d.theirs === k ? `<em>${esc(her)} chose this</em>` : ''}</button>`; };
+    openDialog('differ', `<h2>Two versions of your world</h2><p class="lead">You each carried on alone, so the two saved copies are different. Choose together which one to go on with. The other one will be replaced in both browsers.</p><div class="copies">${card('h')}${card('g')}</div><p class="stat" role="status">${d.mine ? (d.theirs && d.theirs !== d.mine ? 'You chose different copies. It starts when you both choose the same one.' : `Waiting for ${esc(her)} to choose the same one.`) : ''}</p>${sayBox()}<button type="button" class="back" data-a="leave">Decide later</button>`, 'friend');
+    $('#dialog').querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { snd('click'); NET.pick(b.dataset.w); })); wireFriend($('#dialog'));
+  }
+  const WHY = { blocked: 'The services that joining needs cannot be reached from here. Check your internet connection, and play at leemark.github.io/hearth-and-banner.', browser: 'This browser cannot connect directly to another one. A current Chrome, Edge, Firefox or Safari can.', service: 'The service that introduces the two browsers is not answering. Trying again.', taken: 'Reopening your world. This can take a minute.', away: 'Your friend does not have the world open right now. Trying again.', route: 'The two networks will not connect directly. Trying again. If it keeps failing, try another network, such as a phone hotspot.', gone: 'The connection dropped. Trying again.', full: 'Somebody else is already playing in this world.', ver: 'You and your friend have different versions of the game. Both of you should refresh the page.' };
   function waitRoom(inGame) { // step two: the link
-    lobby = 'host'; const link = NET.link();
-    openDialog('wait', `<h2>Invite your friend</h2><p class="lead">Send them this link. When they open it and press Join, you both start.</p><div class="lnk"><input type="text" readonly value="${esc(link)}" aria-label="Invite link"><button type="button" data-copy>Copy</button></div><p class="stat" role="status"></p>
-      <ul class="tips"><li>Keep this page open. The world lives in your browser and rests while it is closed.</li><li>The same link works again later, so your friend can come back.</li><li>Only share it with the person you want to play with.</li></ul><button type="button" data-solo>${inGame ? 'Back to your town' : 'Start now, they can join later'}</button>${inGame ? '' : '<button type="button" class="back" data-a="unhost">Cancel</button>'}`, 'friend');
+    lobby = 'host';
+    openDialog('wait', `<h2>Invite your friend</h2><p class="lead">Send them this link. When they open it and press Join, you both start.</p>${linkBox()}<p class="stat" role="status"></p>
+      <ul class="tips"><li>Keep this page open until your friend is in.</li><li>The world is saved in both browsers. Either of you can open it again later, and the same link brings the other one back.</li><li>Only share it with the person you want to play with.</li></ul><button type="button" data-solo>${inGame ? 'Back to your town' : 'Start now, they can join later'}</button>${inGame ? '' : '<button type="button" class="back" data-a="unhost">Cancel</button>'}`, 'friend');
     const i = $('.lnk input'), c = $('[data-copy]'); i.addEventListener('focus', () => i.select());
     c.addEventListener('click', async () => { snd('click'); let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch (e) { i.select(); try { ok = document.execCommand('copy'); } catch (x) { /* they can copy it by hand */ } } c.textContent = ok ? 'Copied' : 'Press Ctrl+C'; });
     $('[data-solo]').addEventListener('click', () => { lobby = null; closeDialog(); if (!inGame) G().hostNow(); }); c.focus({ preventScroll: true }); drawLobby();
@@ -790,17 +813,17 @@
   }
   function drawLobby() {
     const p = $('#dialog .stat'); if (!p || !lobby) return; const st = NET.state, w = NET.why && NET.why !== 'gone' ? WHY[NET.why] : '';
-    p.textContent = w || (lobby === 'host' ? (st === 'opening' ? 'Opening your world to your friend.' : 'Waiting for your friend.') : 'Looking for your friend’s world.'); p.classList.toggle('bad', !!w);
+    p.textContent = w || (lobby === 'host' ? (st === 'opening' ? 'Opening your world to your friend.' : st === 'playing' ? 'Your friend is here.' : 'Waiting for your friend.') : lobby === 'rest' ? (st === 'waiting' ? 'The world is open. Waiting.' : 'Looking for your friend.') : 'Looking for your friend’s world.'); p.classList.toggle('bad', !!w);
     if (st === 'off') { const g = $('#dialog [data-go]'); if (g) { g.disabled = false; g.textContent = 'Try again'; } }
   }
   function netMenu() {
     const N = NT(), host = N.role === 'host', st = N.state; lobby = null;
     openDialog('pause', `<h2>${G().paused ? 'Game paused' : 'Menu'}</h2><p class="lead">${st === 'playing' ? `Playing with ${esc(names(1 - ME))}` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
-      <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button>${host ? '<button type="button" data-a="link">Show the invite link</button>' : ''}
+      <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button><button type="button" data-a="link">Show the invite link</button>
       <div class="two"><button type="button" data-a="help">How to play</button><button type="button" data-a="controls">Map controls</button></div>
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
-      <button type="button" data-a="leave">${host ? 'Save and go to the title' : 'Leave this world'}</button></div><p class="note">${host ? 'The world is saved in your browser. Your friend can only play while you have it open.' : 'Your town stays in your friend’s world. Open the same link to come back.'}</p>`);
+      <button type="button" data-a="leave">Save and go to the title</button></div><p class="note">The world is saved in both browsers, so either of you can open it again.</p>`);
     wireMenu();
   }
   const wake = () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); snd('click'); };
@@ -842,7 +865,7 @@
     const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', pc = form.mode === 'peace', lv = f.querySelector('[name=level]').closest('fieldset'), op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; lv.hidden = lv.disabled = pc; op.querySelector('legend').textContent = pc ? 'Neighbours' : 'Opponents'; $('#battled').textContent = pc ? 'Build, discover, trade and raise wonders. Nobody attacks' : st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
     f.addEventListener('change', e => { const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click'); });
     f.addEventListener('submit', e => { e.preventDefault(); start(); });
-    $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', help); $('#t-friend').addEventListener('click', () => { snd('click'); invite(); }); $('#t-shared').addEventListener('click', () => { wake(); if (!G().loadShared()) { $('#t-shared').textContent = 'That world could not be opened'; $('#t-shared').disabled = true; } }); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
+    $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', help); $('#t-friend').addEventListener('click', () => { snd('click'); invite(); }); $('#t-shared').addEventListener('click', e => reopen(e.currentTarget.dataset.code, e.currentTarget)); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
   }
 
   /* ---------- public ---------- */
@@ -854,13 +877,14 @@
     f.hidden = false; f.querySelector('input').focus();
   }
   const UI = {
-    knock, lobbyOver() { lobby = null; if (['invite', 'wait', 'join'].includes(dialogKind)) closeDialog(); },
+    knock, lobbyOver() { lobby = null; if (['invite', 'wait', 'join', 'rest', 'differ'].includes(dialogKind)) closeDialog(); },
     net(kind, x) { // news about the connection
       if (kind === 'state') {
-        drawLobby(); if (!sim || G().demo || !NT()) { if (NET.state === 'off' && NET.why && !lobby && !dialogKind) UI.toast(WHY[NET.why] || 'The connection ended', 'bad'); return; }
-        const who = names(1 - ME); if (NET.state === 'playing') UI.toast(NET.role === 'host' ? who + ' is here' : `You are in ${who}’s world`, 'good'); else if (NET.state === 'lost' && x === 'playing') UI.banner('Connection lost', `Waiting for ${who}. The world carries on when you are connected again.`, 'bad'); else if (NET.role === 'host' && x === 'playing') UI.toast(`${who} has left. The link still works if they come back.`, 'bad');
+        drawLobby(); if (!sim || G().demo || !NT()) { if (NET.state === 'off' && NET.why && (!lobby || lobby === 'rest')) UI.toast(WHY[NET.why] || 'The connection ended', 'bad'); return; }
+        const who = names(1 - ME); if (NET.state === 'playing') { if (x === 'playing') return; if (['rest', 'differ', 'wait'].includes(dialogKind)) { lobby = null; closeDialog(); } UI.toast(who + ' is here', 'good'); } else if (NET.state === 'differ') differRoom(); else if (NT().resting) { if (dialogKind !== 'rest') restRoom(); } else if (x === 'playing') UI.toast(`${who} has left. You can carry on, and the link still works.`, 'bad');
       } else if (kind === 'rate') { drawTop(); if (x !== ME && NT()) UI.toast(G().paused ? names(x) + ' paused the game' : `${names(x)}: ${G().speed}× speed`, 'gold'); if (dialogKind === 'pause') netMenu(); }
       else if (kind === 'say') { const t = document.createElement('div'); t.className = 'toast chat'; t.innerHTML = `<b>${x.mine ? 'You' : esc(names(1 - ME))}</b> ${esc(x.t)}`; const box = $('#toasts'); box.append(t); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => t.remove(), 9000); if (!x.mine) snd('select'); }
+      else if (kind === 'differ') { if (dialogKind === 'differ') { const t = $('#dialog .sayf input').value; differRoom(); $('#dialog .sayf input').value = t; } }
       else if (kind === 'no') { UI.toast(x, 'bad'); snd('error'); }
     },
     init() {
@@ -923,7 +947,7 @@
         case 'farmdry': if (mineEv && once('farm', 12)) UI.toast('A farm lies bare. Replanting takes 60 wood.', 'bad'); break;
       }
     },
-    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); { const w = G().shared && G().shared(), b = $('#t-shared'); b.hidden = !w; b.disabled = false; if (w) b.textContent = 'Reopen the world you share' + (w.friend ? ' with ' + w.friend : ''); } const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
+    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); sharedButton(); const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
     hideMenu() { document.body.classList.remove('title'); $('#hud').inert = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
     over(s) {
       if (ended || G().demo) return; ended = true; if (s) sim = s; if (sim.mission) { talk = []; $('#talk').hidden = true; missionOver(); return; } const win = sim.over && sim.over.winner === ME, wd = sim.over && sim.over.why === 'wonder';
@@ -934,7 +958,7 @@
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
-      if (dialogKind) { if (k === 'Escape') { if (['pause', 'tree', 'realm', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
+      if (dialogKind) { if (k === 'Escape') { if (['pause', 'tree', 'realm', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;

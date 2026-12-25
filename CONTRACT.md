@@ -89,10 +89,11 @@ data.js: units `hero` (the Captain) and `wolf`; SPELLS (cry, strike, light), HER
 
 ## Playing together (js/net.js)
 - The host's browser owns the clock. It applies every order at once, logs `[tick, player, order]` and streams it; the guest runs the same sim and steps only up to the newest tick it has heard of. Joining, rejoining and repair all send the whole world (`sim.adopt`). A hash every 100 ticks finds drift.
+- Both people save the world under `hearth-and-banner-shared-CODE`, with their seat (`me`) and its past. Either can reopen it: whoever claims the code first is the host, whatever their seat, and the other one calls. `compare()` in net.js picks the copy to go on with from the two pasts, or asks both people. A reopened world rests until both are there, unless someone carries on alone (`NET.alone`).
 - So the sim must be exactly repeatable: no `Math.random`, `Date`, `Math.sin/cos/atan2/hypot` or viewer state in data/mapgen/sim/ai/peace. Use `DATA.EXACT` and `sim.rng`.
 - `sim.me` is who is looking (0, or 1 for a guest) and is never saved. Never assume player 0 in ui/view/main. `sim.fog` is the viewer's; rules use `sim.fogs[p]` and `sim.saw(e)`. `players[i].human` marks a person other than player 0. `PEACE.of(sim, p)` is a person's own goals, meetings and requests.
 - All orders go through `GAME.cmd`. In a shared world it can only report a refusal later, as a toast.
-- Tests: `node test/net.js [seed] [minutes]`, and `node --experimental-websocket test/view/friend.js outPrefix [phone]` (two browser profiles through the real service).
+- Tests: `node test/net.js [seed] [minutes]`, and `node --experimental-websocket test/view/friend.js outPrefix [phone|again]` (two browser profiles through the real service).
 
 ## Campaign
 js/campaign.js (CAMPAIGN, no DOM, loaded after ai.js) holds the six missions as data plus small scripts. `CAMPAIGN.create({id,level,lv,xp,perks})` returns a Sim whose `sim.mission = {id,level,k,guards,got,seen,v}` is saved with the game. `sim.step` calls `CAMPAIGN.run(sim)` once a second; the mission alone decides `sim.over` (why 'mission', words in `mission.text`). `CAMPAIGN.goals(sim)` is what the goals panel draws. Events: say{who,text} raid{x,y,p,text} ping{x,y} goal{id,text,opt} goalnew{id,text}. Player fields: perks, lvCap, rove; `bare` players start without a town. Progress lives in localStorage under `hearth-and-banner-campaign` (GAME.progress, startMission, missionWon, pickPerk).

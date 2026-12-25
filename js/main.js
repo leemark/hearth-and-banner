@@ -1,7 +1,7 @@
 'use strict';
 /* Glue: the frame loop, starting, pausing, saving and leaving games. */
 (function () {
-  const KEY = 'hearth-and-banner-save', SHARED = 'hearth-and-banner-shared', STEP = SIM.DT * 1000;
+  const KEY = 'hearth-and-banner-save', SHARED = 'hearth-and-banner-shared-', STEP = SIM.DT * 1000;
   let acc = 0, last = 0, uiAt = 0, autoAt = 0, memSave = null;
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
@@ -43,13 +43,19 @@
     },
     setSpeed(v) { if (net()) NET.rate(v, GAME.paused); else GAME.speed = v; },
     pause(b, both) { if (net()) { if (both) NET.rate(GAME.speed, !!b); return; } GAME.paused = !!b; }, // in a shared world, opening a window does not stop your friend
-    /* Playing with a friend: the host's browser holds the world, saved apart from the ordinary game. */
-    hostNew(o) { hosting = o; NET.host(NET.newRoom(), o.name, null, hello => { hosting.friend = hello; return makeShared(); }); },
+    /* Playing with a friend: both browsers save the world, one save for each invite link, apart from the ordinary game. */
+    hostNew(o) { hosting = o; NET.host(NET.newRoom(), o.name, hello => { hosting.friend = hello; return makeShared(); }); },
     hostNow() { NET.world(makeShared()); },
-    shared() { try { const j = JSON.parse(localStorage.getItem(SHARED)); return j && j.net ? { friend: j.net.friend } : null; } catch (e) { return null; } },
-    loadShared() {
-      try { const j = JSON.parse(localStorage.getItem(SHARED)); if (!j || !j.net) return false; NET.leave(); restore(j); NET.host(j.net.room, j.net.name, GAME.sim); NET.core.speed = GAME.speed; return true; } catch (e) { console.error(e); return false; }
+    shared() { // newest first
+      const l = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(SHARED)) try { const n = JSON.parse(localStorage.getItem(k)).net; l.push({ code: n.room.code, friend: n.friend, saved: n.saved }); } catch (e) { /* not readable */ } } } catch (e) { /* storage blocked */ } return l.sort((a, b) => b.saved - a.saved);
     },
+    loadShared(code) {
+      try {
+        const j = JSON.parse(localStorage.getItem(SHARED + code)), n = j && j.net; if (!n) return false; const s = SIM.load(j.sim); s.me = n.me === 1 ? 1 : 0;
+        NET.leave(); j.live = s; restore(j); NET.resume({ room: n.room, name: n.name, friend: n.friend, past: n.past, sim: s, speed: GAME.speed }); UI.net('state', 'title'); return true;
+      } catch (e) { console.error(e); NET.leave(); return false; }
+    },
+    dropShared(code) { try { localStorage.removeItem(SHARED + code); } catch (e) { /* storage blocked */ } },
     cmd(o) {
       if (!GAME.sim || GAME.demo) return 'No game';
       const r = net() ? NET.cmd(GAME.sim.me, o) : GAME.sim.cmd(0, o);
@@ -71,7 +77,7 @@
     },
     quit() { if (GAME.sim && !GAME.demo && !GAME.sim.over) save(true); if (window.NET) NET.leave(); if (/join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu(); },
   };
-  let hosting = null; const net = () => !!window.NET && NET.active && !GAME.demo;
+  let hosting = null, noRoom = false; const net = () => !!window.NET && NET.active && !GAME.demo;
   function makeShared() {
     const o = hosting, f = o.friend || {}, seed = (Math.random() * 1e9 | 0) + 1, all = Object.keys(DATA.PEOPLES), rest = all.filter(k => k !== o.people && k !== f.people), fp = f.people || rest[seed % rest.length], left = all.filter(k => k !== o.people && k !== fp);
     const players = [{ people: o.people, level: null, name: o.name }, { people: fp, level: null, name: f.name || 'Your friend', human: true }];
@@ -80,20 +86,21 @@
   }
   function settle() { const s = GAME.sim.starts[GAME.sim.me]; UI.lobbyOver(); VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); }
   function netNews(kind, x) {
-    if (kind === 'world') { if (x) { GAME.opts = { shared: true }; use(NET.core.sim, false); settle(); UI.net('state', 'joining'); } else { VIEW.fresh(); } kind = 'rate'; x = GAME.sim.me; }
+    if (kind === 'save') return save(true);
+    if (kind === 'world') { if (x) { GAME.opts = { shared: true }; use(NET.core.sim, false); settle(); } else VIEW.fresh(); kind = 'rate'; x = GAME.sim.me; }
     if (kind === 'rate' && NET.core) { GAME.speed = NET.core.speed; GAME.paused = NET.core.paused; }
-    UI.net(kind, x); if (kind === 'state' && NET.role === 'host' && NET.state === 'playing') save(true);
-    if (kind === 'state' && NET.state === 'off' && !GAME.demo && GAME.sim.me) GAME.quit(); // a guest has no world without the host
+    UI.net(kind, x); if (kind === 'state' && ['playing', 'lost', 'waiting'].includes(NET.state) && NET.state !== x) save(true);
+    if (kind === 'state' && !NET.role && !GAME.demo && GAME.opts && GAME.opts.shared) GAME.quit(); // turned away
   }
   function restore(j) {
-    use(SIM.load(j.sim), false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; prime(); return true;
+    use(j.live || SIM.load(j.sim), false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; prime(); return true;
   }
   function pack() { return { v: 1, sim: GAME.sim.toJSON(), opts: GAME.opts, cam: { x: VIEW.cam.x, y: VIEW.cam.y, z: VIEW.cam.z }, speed: GAME.speed }; }
   function save() {
     if (!GAME.sim || GAME.demo || GAME.sim.over) return false;
-    if (GAME.opts && GAME.opts.shared) { // only the host keeps a shared world
-      if (!net() || NET.role !== 'host') return false; const F = GAME.sim.players[1];
-      try { localStorage.setItem(SHARED, JSON.stringify(Object.assign(pack(), { net: { room: NET.room, name: NET.name, friend: F.name } }))); return true; } catch (e) { return false; }
+    if (GAME.opts && GAME.opts.shared) { // both people keep a copy
+      if (!net()) return false; const me = GAME.sim.me, F = GAME.sim.players[1 - me];
+      try { localStorage.setItem(SHARED + NET.room.code, JSON.stringify(Object.assign(pack(), { net: { room: NET.room, name: NET.name, friend: F.name, me, past: NET.core.past, saved: Date.now() } }))); return true; } catch (e) { if (!noRoom) { noRoom = true; UI.toast('This browser has no room to save the world you share', 'bad'); } return false; }
     }
     const t = JSON.stringify(pack()); memSave = t; try { localStorage.setItem(KEY, t); } catch (e) { /* kept in memory for this visit */ } return true;
   }
@@ -155,7 +162,7 @@
     requestAnimationFrame(t => { last = t; frame(t); });
     if (window.NET) {
       NET.on = netNews; NET.keepTime((ms, now) => { NET.advance(ms, now, 60); if (GAME.sim) events(GAME.sim); });
-      const door = () => { const m = /^#join=([a-z0-9]{6,40})$/.exec(location.hash); if (m && !(net() && NET.room && NET.room.code === m[1])) { if (!GAME.demo) GAME.quit(); UI.knock(m[1]); } }; door(); addEventListener('hashchange', door);
+      const door = () => { const m = /^#join=([a-z0-9]{6,40})$/.exec(location.hash); if (m && !(net() && NET.room && NET.room.code === m[1])) { if (!GAME.demo) GAME.quit(); if (!GAME.loadShared(m[1])) UI.knock(m[1]); } }; door(); addEventListener('hashchange', door);
     }
   }
   // Leaving the tab never loses more than a moment of play.
