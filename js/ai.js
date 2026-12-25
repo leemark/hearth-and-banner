@@ -69,7 +69,7 @@
         S.cnt[u.t] = (S.cnt[u.t] || 0) + 1;
         if (u.t === 'villager') {
           const j = jobOf(sim, u); S.vils.push(u); S.job[j]++; u.ord && track(S, u, j);
-        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove)) S.army.push(u); // early on the Captain explores alone (sim.heroTick)
+        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove && !(S.L.raids && S.A.waveN < 2))) S.army.push(u); // early on the Captain explores alone (sim.heroTick)
       } else if (!sim.players[u.p].out && !sim.players[u.p].wild) S.foes.push(u);
     }
     for (const b of sim.blds) {
@@ -606,12 +606,13 @@
     const set = W ? new Set(W.ids) : null, home = S.army.filter(u => !(set && set.has(u.id)));
     const foeUnits = S.foes.filter(u => u.p === A.tgt), foeArmy = foeUnits.filter(u => u.t !== 'villager'), foeB = S.foeB.filter(b => b.p === A.tgt);
     const solid = foeB.filter(b => !BUILDINGS[b.t].wall && b.t !== 'farm');
-    const beaten = S.sec > 420 && (solid.length <= 3 || pow(foeArmy) < 2.5 && solid.length <= 8);
+    const gentle = S.L.raids && A.waveN <= S.L.raids, beaten = S.sec > (S.L.raids ? 1500 : 420) && !gentle && (solid.length <= 3 || pow(foeArmy) < 2.5 && solid.length <= 8);
     if (!S.hot) { // gather the home army at the rally point
       const go = home.filter(u => isIdle(u) && hyp(u.x, u.y, rp.x, rp.y) > 7).map(u => u.id); if (go.length) sim.cmd(p, { c: 'amove', ids: go, x: rp.x, y: rp.y });
     }
     if (!W) {
       if (A.tgt < 0) return;
+      if (S.L.calm && S.sec < S.L.calm && !sim.players[A.tgt].level && sim.players[A.tgt].age < 2) return; // Easy: nobody marches on a village still finding its feet
       const ready = home.filter(u => hyp(u.x, u.y, rp.x, rp.y) < 14), t0 = S.L.first * S.st.first, strength = pow(ready);
       // go early when plainly stronger, and do not sit at home for ever
       const wait = (sim.tick - Math.max(A.lastWave, t0 * SEC)) / SEC, ease = A.waveN && strength > pow(foeArmy) * 1.35 ? .55 : wait > 240 && strength > pow(foeArmy) * .95 ? .7 : 1;
@@ -619,10 +620,12 @@
       const full = S.army.length >= S.L.army * .85 || S.pl.pop >= POP_MAX - 4;
       const okPow = strength > pow(foeArmy) * .75 || full || A.waveN === 0;
       const hitters = ready.some(u => UNITS[u.t].cls[0] !== 'arc');
-      if (S.sec >= t0 && !S.hot && hitters && sim.tick - A.lastWave > 50 * SEC && (ready.length >= size && okPow || beaten && ready.length >= 4 && strength > pow(foeArmy) * 1.2 || full && ready.length >= size * .7)) {
+      if (S.sec >= t0 && !S.hot && hitters && sim.tick - A.lastWave > (S.L.raids ? 170 : 50) * SEC && (ready.length >= size && okPow || beaten && ready.length >= 4 && strength > pow(foeArmy) * 1.2 || full && ready.length >= size * .7)) {
         const e = foePos(S); if (!e) return;
         const d = hyp(e.x, e.y, S.home.x, S.home.y) || 1, back = Math.min(17, d * .45); const st = land(S, e.x + (S.home.x - e.x) / d * back, e.y + (S.home.y - e.y) / d * back);
-        A.wave = { ids: ready.map(u => u.id), st: 'go', x: st.x, y: st.y, n: ready.length, p0: strength, t: sim.tick, tgt: A.tgt }; A.waveN++;
+        if (S.L.raids) { ready.sort((a, b) => POWER[a.t] - POWER[b.t] || a.id - b.id); ready.length = Math.min(ready.length, 4 + A.waveN * 2); } // Easy: attacks start small and grow slowly
+        if (S.L.raids && !sim.players[A.tgt].level) sim.emit('raid', { x: st.x, y: st.y, p, text: sim.players[p].name + ' is sending ' + (A.waveN < S.L.raids ? 'a raiding party' : 'an army') });
+        A.wave = { ids: ready.map(u => u.id), st: 'go', x: st.x, y: st.y, n: ready.length, p0: pow(ready), t: sim.tick, tgt: A.tgt }; A.waveN++;
         sim.cmd(p, { c: 'amove', ids: A.wave.ids, x: st.x, y: st.y });
       }
       return;
@@ -639,9 +642,10 @@
       if (here >= us.length * .75 || sim.tick - W.t > 110 * SEC || S.foes.some(u => u.t !== 'villager' && hyp(u.x, u.y, mx, my) < 6)) { W.st = 'hit'; W.t = sim.tick; }
       else { const lag = us.filter(isIdle).filter(u => hyp(u.x, u.y, W.x, W.y) > 6).map(u => u.id); if (lag.length) sim.cmd(p, { c: 'amove', ids: lag, x: W.x, y: W.y }); return; }
     }
+    if (gentle && sim.tick - W.t > 60 * SEC) { sim.cmd(p, { c: 'move', ids: W.ids, x: rp.x, y: rp.y }); A.wave = null; A.lastWave = sim.tick; return; } // a raid, not a siege
     // reinforcements in groups
     const fresh = home.filter(u => hyp(u.x, u.y, rp.x, rp.y) < 14 && u.t !== 'villager');
-    if (!S.hot && fresh.length >= Math.max(4, W.n * (beaten ? .3 : .5))) { for (const u of fresh) W.ids.push(u.id); W.p0 += pow(fresh); sim.cmd(p, { c: 'amove', ids: fresh.map(u => u.id), x: mx, y: my }); }
+    if (!S.hot && !gentle && fresh.length >= Math.max(4, W.n * (beaten ? .3 : .5))) { for (const u of fresh) W.ids.push(u.id); W.p0 += pow(fresh); sim.cmd(p, { c: 'amove', ids: fresh.map(u => u.id), x: mx, y: my }); }
     const mine = pow(us.filter(u => hyp(u.x, u.y, mx, my) < 13)), closeFoes = S.foes.filter(u => u.t !== 'villager' && hyp(u.x, u.y, mx, my) < 13); let theirs = pow(closeFoes);
     for (const b of S.foeB) if (b.done && BUILDINGS[b.t].atk && hyp(cx(b), cy(b), mx, my) < 10) theirs += b.t === 'castle' ? 6 : 1.5;
     if (!beaten && (mine < theirs * .5 && pow(us) < W.p0 * .6 || pow(us) < W.p0 * .22)) { // losing: go home

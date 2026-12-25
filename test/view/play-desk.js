@@ -38,6 +38,14 @@ module.exports = async h => {
   // minimap
   await pickIds('footman'); const mr = await ev('const r=document.getElementById("mini").getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,W:s.W}'), mp = (x, y) => ({ x: mr.x + mr.w * (.5 + (x - y) / (2 * mr.W)), y: mr.y + mr.h * (x + y) / (2 * mr.W) });
   await click(mp(mr.W / 2, mr.W / 2)); r = await ev('return[V.cam.x,V.cam.y]'); T('minimap click', Math.hypot(r[0] - mr.W / 2, r[1] - mr.W / 2) < 1.5, r); const tcp = await ev('return[tc.x-2,tc.y+6]'); await right(mp(tcp[0], tcp[1])); r = await ords('footman'); T('minimap right-click moves', r.every(o => o === 'move' || !o) && r.some(Boolean), r); T('selection kept', (await sel()).length === 3);
+  { // map controls: touchpad, pinch, right-button drag, buttons, keys
+    const cam = () => ev('return[V.cam.x,V.cam.y,V.cam.z]'), W = (dx, dy, m = 0) => M('mouseWheel', 600, 350, { deltaX: dx, deltaY: dy, button: 'none', modifiers: m }), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    await home(1); let c0 = await cam(); for (let i = 0; i < 6; i++) { await W(7, 23); await wait(16); } await wait(300); let c1 = await cam(); T('two fingers move the map', far(c0, c1) > 1 && Math.abs(c1[2] - c0[2]) < .01, [c0, c1]);
+    await home(1); c0 = await cam(); for (let i = 0; i < 6; i++) { await W(0, -9, 2); await wait(16); } await wait(500); c1 = await cam(); T('pinch zooms', c1[2] > 1.2, c1);
+    await wait(300); await home(1); await M('mouseWheel', 600, 350, { deltaX: 0, deltaY: 120, button: 'none' }); await wait(600); c1 = await cam(); T('mouse wheel zooms out', c1[2] < .95, c1);
+    await home(1); await pickIds('footman'); const o0 = JSON.stringify(await ev(`return own('footman').map(u=>u.ord)`)); c0 = await cam(); await drag({ x: 700, y: 400 }, { x: 560, y: 320 }, { button: 'right' }); c1 = await cam(); T('right drag moves the map', far(c0, c1) > 1, [c0, c1]); T('right drag gives no order', JSON.stringify(await ev(`return own('footman').map(u=>u.ord)`)) === o0);
+    await home(1); await press('document.querySelector("#z-in")', 'zoom in'); await wait(500); c1 = await cam(); T('zoom button', c1[2] > 1.2, c1); await key('-', 'Minus', 0, 189); await wait(500); T('minus key', (await cam())[2] < c1[2]); await ev('V.setMode(null);V.select([])'); await home(1);
+  }
   await home(1); a = await ev('return V.toWorld(500,300)'); await M('mouseWheel', 500, 300, { deltaX: 0, deltaY: -240, button: 'none' }); await wait(700); b = await ev('return Object.assign(V.toWorld(500,300),{z:V.cam.z})'); T('wheel zoom to cursor', b.z > 1.1 && Math.hypot(a.x - b.x, a.y - b.y) < .15, b);
   await ev('V.select(s.blds.filter(b=>b.p===0).map(b=>b.id));for(const b of s.blds)if(b.p===0){b.done=true;b.prog=1}V.cam.z=1'); await wait(400); await shot('bars'); await ev('V.select([])'); await esc(); T('Escape opens the pause menu', await ev('return !!GAME.paused')); await esc(); T('Escape resumes', !(await ev('return !!GAME.paused')));
 };

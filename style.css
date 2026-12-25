@@ -253,3 +253,10 @@ fieldset { min-width: 0; margin: 0 0 11px; padding: 0; border: 0; } legend { pad
 @media (max-width: 720px) { .camp { grid-template-columns: 1fr; gap: 14px; } .road { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .road li { margin: 0; } #dialog .road button { padding: 7px 0; justify-content: center; } .road span { display: none; } .perks > div { grid-template-columns: 1fr; } }
 @media (min-width: 821px) and (max-width: 1500px) { #adviser:not([hidden]) ~ #banner { left: 285px; } }
 @media (max-width: 820px) and (min-height: 521px) { #adviser.goals.small .ah { font-size: 18px; } #adviser.goals.small .cur { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } }
+
+/* map controls */
+#zoom { position: absolute; right: 9px; bottom: 100%; margin-bottom: 7px; display: flex; gap: 5px; }
+#zoom button { width: 36px; height: 32px; padding: 0 0 3px; border: 1px solid #14070f; border-radius: 4px; background: linear-gradient(#5d3047, #3b1a2c); box-shadow: inset 0 0 0 1px #d9a44177, 0 2px 6px #0007; color: var(--bone); font: 800 23px/1 var(--body); cursor: pointer; }
+#zoom button:hover { background: linear-gradient(#74405a, #4a2338); } #zoom button:focus-visible { outline: 2px solid #ffd76a; outline-offset: 1px; }
+@media (pointer: coarse), (max-width: 820px) { #zoom { display: none; } }
+.set { margin: 0 0 14px; } .set b { display: block; margin: 0 0 6px; } .dimp { color: var(--dim); font-size: 15px; margin: 0 0 16px; }

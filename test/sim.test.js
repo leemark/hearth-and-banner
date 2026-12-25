@@ -50,6 +50,12 @@ const T = {
     const o = JSON.parse(JSON.stringify(mk(1))); delete o.sites; o.units = o.units.filter(u => u.t !== 'hero' && u.p === 0); o.players.length = 1; delete o.players[0].heroId; delete o.players[0].heroLv; delete o.players[0].heroAt; run(SIM.load(JSON.stringify(o)), 5);
   },
   wildsStayOut() { const s = mk(2); s.blds.filter(b => b.p === 1).slice().forEach(b => s.killB(b, 0)); s.units.filter(u => u.p === 1).slice().forEach(u => s.killU(u, 0)); run(s, 3); assert(s.over && s.over.winner === 0, 'the wilds do not keep a game going'); },
+  easy() { // a peaceful village on Easy is left alone, and a rival Captain never outgrows yours
+    const s = new SIM.Sim({ map: 'green', size: 'small', seed: 7919, level: 'easy', players: [{ people: 'thornwick', level: null, name: 'You' }, { people: 'eshar', level: 'easy', name: 'R' }] }), H = s.starts[0]; let near = 0;
+    for (let i = 0; i < 20 * 60 * 16; i++) { s.step(); s.ev = []; if (i % 100 === 0) near = s.units.some(u => u.p === 1 && Math.hypot(u.x - H.x, u.y - H.y) < 10) ? near + 1 : near; }
+    assert.strictEqual(near, 0, 'nobody comes near'); assert.strictEqual(s.players[1].heroLv, 1); assert(!s.players[1].ai.waveN);
+    s.learnXp(0, 200); const h = s.heroOf(1); s.learnXp(1, 600, h.x, h.y); assert.strictEqual(h.lv, 3);
+  },
   corners() { // a unit pressed against the corner of a blocked tile still finds its way out
     const s = mk(1, { tame: true }); let n = 0; for (let y = 6; y < s.W - 6 && n < 12; y++) for (let x = 6; x < s.W - 6 && n < 12; x++) if (s.free(x, y, 0) && !s.free(x, y + 1, 0) && s.free(x + 1, y + 1, 0) && s.free(x + 1, y, 0)) {
       const u = s.addUnit('footman', 0, x + .9007, y + .99999), f = s.nearFree(x + 8.5, y + 7.5, 0); if (!f || s.findPath(u.x, u.y, f[0], f[1], f[0], f[1], .5, 0).part) { s.killU(u, -1); continue; }

@@ -843,18 +843,32 @@
   }
 
   /* ---------- pointer input ---------- */
-  const mouse = { x: 0, y: 0, in: false, onMap: false }; let drag = null, hov = null, mid = null, curNow = '', touches = new Map(), pinch = null, hold = 0;
+  const mouse = { x: 0, y: 0, in: false, onMap: false }; let drag = null, hov = null, mid = null, grab = null, curNow = '', touches = new Map(), pinch = null, hold = 0;
   const active = () => sim && V.inputOn && !(G() && G().demo);
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  // A wheel zooms and a touchpad's two fingers move the map; pinching (sent as Ctrl + wheel) always zooms.
+  const wheel = { pad: false, t: 0 }; V.prefs = { scroll: 'auto', speed: 1, edge: true };
+  function onWheel(e) {
+    if (!active() || !e.target.closest || !e.target.closest('#view, #hud')) return;
+    if (e.target !== cv && !e.ctrlKey) for (let n = e.target; n && n.id !== 'hud'; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX) || n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return; // a list that scrolls by itself
+    e.preventDefault(); const t = performance.now(), k = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1, dx = e.deltaX * k, dy = e.deltaY * k, notch = v => !v || Math.abs(v) >= 120 && v % 120 === 0;
+    const mouseLike = e.deltaMode === 1 || (!(e.deltaX && e.deltaY) && notch(e.wheelDeltaX || 0) && notch(e.wheelDeltaY || 0) && (e.wheelDelta != null || Math.abs(e.deltaY) >= 50));
+    if (!e.ctrlKey) { if (!mouseLike) wheel.pad = true; else if (t - wheel.t > 260) wheel.pad = false; wheel.t = t; } // one flick keeps its meaning to the end
+    const S = V.prefs, fine = Math.abs(e.deltaY) < 60 && !e.deltaMode;
+    if (!e.ctrlKey && (e.shiftKey || (S.scroll === 'auto' ? wheel.pad : S.scroll === 'pan'))) { const v = 1.15 * S.speed; zoomAt = null; if (e.shiftKey && !dx) panPx(dy * v, 0); else panPx(dx * v, dy * v); return; }
+    const p = e.target === cv ? pos(e) : { x: vw / 2, y: vh / 2 };
+    zoomTo = clamp(zoomTo * Math.exp(-clamp(dy, -240, 240) * (e.ctrlKey ? (fine ? .011 : .003) : fine ? .004 : .0014)), .5, 2.2); zoomAt = p;
+  }
+  V.zoom = f => { zoomTo = clamp((zoomAt ? zoomTo : cam.z) * f, .5, 2.2); zoomAt = { x: vw / 2, y: vh / 2 }; };
   function bindInput() {
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    root.addEventListener('blur', () => { mouse.in = false; keys.clear(); mid = null; if (drag && !drag.touch) drag = null; });
+    root.addEventListener('blur', () => { mouse.in = false; keys.clear(); mid = grab = null; if (drag && !drag.touch) drag = null; });
     document.addEventListener('mouseleave', () => { mouse.in = false; });
     root.addEventListener('resize', resize);
     root.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const p = pos(e); mouse.x = p.x; mouse.y = p.y; mouse.in = true; mouse.onMap = e.target === cv; if (e.pointerType !== 'touch') move(p, e); });
-    cv.addEventListener('pointerdown', down); root.addEventListener('pointerup', up); root.addEventListener('pointercancel', e => { touches.delete(e.pointerId); pinch = null; drag = null; clearTimeout(hold); });
+    cv.addEventListener('pointerdown', down); root.addEventListener('pointerup', up); root.addEventListener('pointercancel', e => { touches.delete(e.pointerId); pinch = null; drag = null; grab = null; clearTimeout(hold); });
     cv.addEventListener('pointermove', e => { if (e.pointerType === 'touch') touchMove(e); });
-    cv.addEventListener('wheel', e => { e.preventDefault(); if (!active()) return; const p = pos(e), k = e.deltaMode === 1 ? 32 : 1; zoomTo = clamp(zoomTo * Math.exp(-clamp(e.deltaY * k, -240, 240) * (e.ctrlKey ? .008 : .0014)), .5, 2.2); zoomAt = p; }, { passive: false });
+    root.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('keydown', key); root.addEventListener('keyup', e => keys.delete(e.key));
     if (mini) {
       mini.style.touchAction = 'none'; let on = false;
@@ -878,8 +892,7 @@
     if (e.button === 2) {
       if (drag) { drag = null; return; }
       if (V.mode) { setMode(null); return; }
-      const hit = pick(p.x, p.y); if (e.altKey && shelter(hit) && garrison(hit, e.shiftKey)) return;
-      smart(hit, toWorld(p.x, p.y), e.shiftKey); return;
+      grab = { x: p.x, y: p.y, on: false }; return; // a drag moves the map, a plain click gives the order when let go
     }
     if (e.button) return;
     if (V.mode && V.mode.m === 'place') { drag = { wall: placeTile(p.x, p.y, V.mode.t) }; return; }
@@ -888,10 +901,15 @@
   }
   function move(p) {
     if (mid) { panPx(mid.x - p.x, mid.y - p.y); mid = p; return; }
+    if (grab) { if (!grab.on && Math.hypot(p.x - grab.x, p.y - grab.y) > 12) { grab.on = true; setCur('grabbing'); } if (grab.on) { panPx(grab.x - p.x, grab.y - p.y); grab.x = p.x; grab.y = p.y; } return; }
     if (drag && drag.sel) { drag.x1 = p.x; drag.y1 = p.y; if (Math.hypot(p.x - drag.x0, p.y - drag.y0) > 5) drag.box = true; }
   }
   function up(e) {
     if (e.pointerType === 'touch') return touchUp(e);
+    if (e.button === 2 && grab) {
+      const g = grab; grab = null; if (g.on || !active()) return; const hit = pick(g.x, g.y); if (e.altKey && shelter(hit) && garrison(hit, e.shiftKey)) return;
+      smart(hit, toWorld(g.x, g.y), e.shiftKey); return;
+    }
     if (e.button === 1) { mid = null; return; } if (e.button !== 0 || !drag) return;
     if (!active()) { drag = null; return; } const p = pos(e), d = drag;
     if (d.wall) { if (V.mode && V.mode.m === 'place') placeAt(p.x, p.y, e.shiftKey); drag = null; return; }
@@ -943,8 +961,8 @@
   function moveCamera() {
     if (active()) {
       let dx = 0, dy = 0; if (keys.has('ArrowLeft')) dx--; if (keys.has('ArrowRight')) dx++; if (keys.has('ArrowUp')) dy--; if (keys.has('ArrowDown')) dy++;
-      if (mouse.in && mouse.onMap && !mid && document.hasFocus()) { const m = 7; if (mouse.x < m) dx--; else if (mouse.x > vw - m) dx++; if (mouse.y < m) dy--; else if (mouse.y > vh - m) dy++; }
-      if (dx || dy) { const l = Math.hypot(clamp(dx, -1, 1), clamp(dy, -1, 1)), v = 950 * dt / l; panPx(clamp(dx, -1, 1) * v, clamp(dy, -1, 1) * v); }
+      if (mouse.in && mouse.onMap && !mid && !grab && document.hasFocus()) { const m = V.prefs.edge ? 7 : -1; if (mouse.x < m) dx--; else if (mouse.x > vw - m) dx++; if (mouse.y < m) dy--; else if (mouse.y > vh - m) dy++; }
+      if (dx || dy) { const l = Math.hypot(clamp(dx, -1, 1), clamp(dy, -1, 1)), v = 950 * V.prefs.speed * dt / l; panPx(clamp(dx, -1, 1) * v, clamp(dy, -1, 1) * v); }
       if (zoomAt && Math.abs(zoomTo - cam.z) > .002) setZoom(lerp(cam.z, zoomTo, 1 - Math.exp(-dt * 16)), zoomAt.x, zoomAt.y); else if (zoomAt) { setZoom(zoomTo, zoomAt.x, zoomAt.y); zoomAt = null; } else zoomTo = cam.z;
     }
     cam.z = clamp(cam.z, .5, 2.2); clampCam();
@@ -966,7 +984,7 @@
   function hover() {
     if (hov && !sim.ents.has(hov.id)) hov = null;
     if (!active()) { hov = null; setCur('default'); return; }
-    if (!mouse.in || !mouse.onMap || mid || (drag && drag.box)) { hov = null; return; }
+    if (!mouse.in || !mouse.onMap || mid || (grab && grab.on) || (drag && drag.box)) { hov = null; return; }
     if (frame % 3 === 0) hov = pick(mouse.x, mouse.y);
     const m = V.mode; if (m) { setCur(m.m === 'amove' || m.m === 'patrol' ? cursor('attack') : m.m === 'place' ? cursor('build') : cursor('rally')); return; }
     if (!hov) { setCur(cursor('arrow')); return; }

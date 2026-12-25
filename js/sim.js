@@ -77,7 +77,8 @@
     heroOf(p) { const h = this.ents.get(this.players[p].heroId); return h && !h.dead ? h : null; }
     learnXp(p, n, x, y) { // deeds near the Captain teach
       const P = this.players[p]; if (!P || !P.heroId) return; const h = this.heroOf(p); if (!h || (x != null && Math.hypot(h.x - x, h.y - y) > 10)) return;
-      const cap = P.lvCap || 5; h.xp += n; if (h.lv >= cap && cap < 5) h.xp = Math.min(h.xp, HERO_XP[cap + 1] - 1); P.heroXp = h.xp;
+      const cap = P.level === 'easy' ? Math.min(P.lvCap || 5, Math.max(1, ...this.players.map(q => (q.level || q.wild || q.raid ? 0 : q.heroLv || 0)))) : P.lvCap || 5; h.xp += n; // on Easy a rival Captain never outgrows yours
+      if (h.lv >= cap && cap < 5) h.xp = Math.min(h.xp, HERO_XP[cap + 1] - 1); P.heroXp = h.xp;
       while (h.lv < cap && h.xp >= HERO_XP[h.lv + 1]) { const was = this.us(p, 'hero').hp; h.lv++; P.heroLv = h.lv; this.uc = {}; h.hp += this.us(p, 'hero').hp - was; this.emit('level', { x: h.x, y: h.y, p, lv: h.lv, id: h.id }); }
     }
     cast(p, h, a) {
@@ -102,11 +103,13 @@
         if (P.heroAt) { if (this.tick < P.heroAt) continue; const tc = this.blds.find(b => b.p === P.p && b.t === 'tc' && b.done && !b.dead); if (!tc) continue; const f = this.nearFree(tc.x + 2, tc.y + tc.sz + .7, P.p, 20); if (!f) continue; const n = this.addHero(P.p, f[0], f[1]); this.emit('heroback', { x: n.x, y: n.y, p: P.p, id: n.id }); continue; }
         if (!h) continue; const mx = this.us(P.p, 'hero').hp; if (h.hp < mx && (!h.ord || h.ord.t !== 'attack')) h.hp = Math.min(mx, h.hp + 2);
         if (!P.level) continue;
-        const foes = this.heroFight(P.p, h, mx);
+        const foes = this.heroFight(P.p, h, mx), town = (x, y, r) => this.starts.some((s, i) => i !== P.p && this.players[i] && !this.players[i].out && Math.hypot(x - s.x, y - s.y) < r);
+        const alone = !(P.ai && P.ai.wave && P.ai.wave.ids.includes(h.id)) && (this.tick < 13000 || P.rove);
+        if (alone && town(h.x, h.y, 17) && !(h.ord && h.ord.t === 'move')) { const H = this.starts[P.p], f = this.nearFree(H.x + 2, H.y + 5, P.p, 20); if (f) { this.give(h, { t: 'move', x: f[0], y: f[1] }); continue; } } // an explorer does not pick fights in somebody's town
         const home = this.starts[P.p]; if (h.hp < mx * .3 && home && Math.hypot(h.x - home.x, h.y - home.y) > 12 && (!h.ord || h.ord.t !== 'move')) { const f = this.nearFree(home.x + 2, home.y + 5, P.p, 20); if (f) this.give(h, { t: 'move', x: f[0], y: f[1] }); }
         else if (!h.ord && (this.tick < 13000 || P.rove) && h.hp > mx * .8) { // early on it goes looking for treasure
           if (this.sites.some(t => !t.done && t.owner !== P.p && (t.t === 'ruin' || t.t === 'shrine') && Math.hypot(t.x - h.x, t.y - h.y) < 1.5)) continue; // busy exploring
-          let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.owner === P.p || (t.t === 'camp' && h.lv < 2)) continue; const d = Math.hypot(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
+          let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.owner === P.p || (t.t === 'camp' && h.lv < 2) || (!P.rove && town(t.x, t.y, 20))) continue; const d = Math.hypot(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
         }
       }
       for (const u of this.units) if (this.players[u.p].wild && !u.ord) { const m = UNITS[u.t].hp; if (u.hp < m) u.hp = Math.min(m, u.hp + 2); }

@@ -626,13 +626,23 @@
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>Game paused</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
       <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="load" ${G().hasSave && G().hasSave() ? '' : 'disabled'}>Load</button></div>
-      <button type="button" data-a="help">How to play</button>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
+      <div class="two"><button type="button" data-a="help">How to play</button><button type="button" data-a="controls">Map controls</button></div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       <div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div></div><p class="note" role="status"></p>`);
     const d = $('#dialog');
     d.querySelectorAll('[data-v]').forEach(r => r.addEventListener('input', () => { const k = r.dataset.v; prefs[k] = r.value / 100; prefs[k + 'On'] = +r.value > 0; store.set('prefs', prefs); applySound(); soundButtons(); }));
     d.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { if (G().setSpeed) G().setSpeed(+b.dataset.s); d.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
+  }
+  const CAM = [
+    ['scroll', 'Two fingers or wheel', [['auto', 'Automatic'], ['pan', 'Move the map'], ['zoom', 'Zoom']]],
+    ['speed', 'Map speed', [[.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]],
+    ['edge', 'Move at the screen edge', [[true, 'On'], [false, 'Off']]],
+  ];
+  function controls() {
+    const P = V().prefs, row = ([k, n, o]) => `<div class="set"><b>${n}</b><div class="speeds" role="group" aria-label="${n}">${o.map(([v, t], i) => `<button type="button" data-k="${k}" data-i="${i}" aria-pressed="${P[k] === v}">${t}</button>`).join('')}</div></div>`;
+    openDialog('controls', `<h2>Map controls</h2>${CAM.map(row).join('')}<p class="dimp">Automatic lets a touchpad move the map with two fingers and a mouse wheel zoom. Pinching always zooms. You can also hold the right button and drag, use the arrow keys, or drag on the small map.</p><button type="button" class="big" data-first data-a="menu">Done</button>`);
+    const d = $('#dialog'); d.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { P[b.dataset.k] = CAM.find(c => c[0] === b.dataset.k)[2][+b.dataset.i][0]; store.set('cam', P); d.querySelectorAll(`[data-k=${b.dataset.k}]`).forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
   }
   const confirmBox = (h, p, yes, a) => openDialog('confirm', `<h2>${h}</h2><p>${p}</p><div class="two"><button type="button" data-first data-a="menu">Go back</button><button type="button" class="red" data-a="${a}">${yes}</button></div>`, 'narrow');
   function resume() { closeDialog(); if (G().pause) G().pause(false); refresh(); }
@@ -641,7 +651,7 @@
     if (a === 'resume') resume();
     else if (a === 'save') { const ok = G().save && G().save(); note(ok ? 'Game saved.' : 'This browser does not allow saving here.'); const l = $('[data-a=load]'); if (ok && l) l.disabled = false; }
     else if (a === 'load') { closeDialog(); if (G().load && G().load()) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
-    else if (a === 'help') help();
+    else if (a === 'help') help(); else if (a === 'controls') controls();
     else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
     else if (a === 'resign') confirmBox('Give up the fight?', sim.mission ? 'The mission ends here. You can start it again from the campaign.' : 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
     else if (a === 'quit') confirmBox('Leave this game?', sim.over ? 'The battle is already decided.' : 'It is saved first, so you can continue from the title screen.', 'Quit to title', 'doquit');
@@ -665,9 +675,10 @@
   function help() {
     const k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ');
     openDialog('help', `<h2>How to play</h2><div class="cols"><section><h3>With a mouse</h3><dl>
-      <dt>Left click, or drag</dt><dd>Select one, or everything in a box</dd><dt>Double click</dt><dd>Select all of that kind on screen</dd><dt>Right click</dt><dd>Move, gather, attack, build, or set a gather point. With Alt on a shelter: go inside</dd><dt>Shift</dt><dd>Queue orders, place several, train five</dd><dt>Wheel, arrows, screen edge</dt><dd>Zoom and scroll</dd></dl>
+      <dt>Left click, or drag</dt><dd>Select one, or everything in a box</dd><dt>Double click</dt><dd>Select all of that kind on screen</dd><dt>Right click</dt><dd>Move, gather, attack, build, or set a gather point. With Alt on a shelter: go inside</dd><dt>Shift</dt><dd>Queue orders, place several, train five</dd><dt>Wheel</dt><dd>Zoom</dd><dt>Right button, held and dragged</dt><dd>Move the map. Arrow keys and the screen edge do too</dd></dl>
+      <h3>With a touchpad</h3><dl><dt>Two fingers, pinch</dt><dd>Move the map, zoom</dd><dt>Tap with two fingers</dt><dd>Give an order, like a right click</dd></dl>
       <h3>By touch</h3><dl><dt>Tap</dt><dd>Select, then tap a target to give the order</dd><dt>Drag, pinch</dt><dd>Scroll and zoom</dd><dt>Hold a button</dt><dd>Read what it does</dd></dl></section>
-      <section><h3>Keys</h3><dl class="keys"><dt>${k('Q W E R T')}</dt><dd>Top row of buttons; A and Z start the next rows</dd><dt>${k('.')} ${k(',')}</dt><dd>Next idle villager, next idle soldier</dd><dt>${k('H')}</dt><dd>Town centre</dd><dt>${k('G')}</dt><dd>Town bell, unless a button on show uses G</dd><dt>${k('Y')} ${k('U I O')}</dt><dd>Your Captain, and the Captain’s three skills</dd><dt>${k('Space')}</dt><dd>Jump to the last alert</dd><dt>${k('Ctrl')} + ${k('1–9')}</dt><dd>Make a group; the number recalls it</dd><dt>${k('P')} ${k('M')} ${k('Esc')}</dt><dd>Pause, mute, back or menu</dd><dt>${k('Delete')}</dt><dd>Destroy your own, press twice</dd></dl></section>
+      <section><h3>Keys</h3><dl class="keys"><dt>${k('Q W E R T')}</dt><dd>Top row of buttons; A and Z start the next rows</dd><dt>${k('.')} ${k(',')}</dt><dd>Next idle villager, next idle soldier</dd><dt>${k('H')}</dt><dd>Town centre</dd><dt>${k('G')}</dt><dd>Town bell, unless a button on show uses G</dd><dt>${k('Y')} ${k('U I O')}</dt><dd>Your Captain, and the Captain’s three skills</dd><dt>${k('Space')}</dt><dd>Jump to the last alert</dd><dt>${k('Ctrl')} + ${k('1–9')}</dt><dd>Make a group; the number recalls it</dd><dt>${k('+')} ${k('−')}</dt><dd>Zoom in and out</dd><dt>${k('P')} ${k('M')} ${k('Esc')}</dt><dd>Pause, mute, back or menu</dd><dt>${k('Delete')}</dt><dd>Destroy your own, press twice</dd></dl></section>
       <section><h3>Winning</h3><p>Destroy every rival, or raise a Wonder in the Crown Age and hold it for four minutes. In Last stand, outlive 12 waves of raiders. In the story campaign, each mission lists its goals at the top left; click a goal to see where it is.</p><ol><li>Keep the town centre training villagers. Around twenty is a sound start.</li><li>Put camps and mills beside what you gather. Short walks win games.</li><li>Stay ahead on houses. To advance you need the food and two different buildings of your current age.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, skirmishers beat archers.</li><li>Explore with your Captain. Treasures, ruins and shrines pay well, and every fight teaches a new skill.</li><li>Bring rams against walls and castles. Swords barely scratch stone.</li><li>When raiders come, ring the town bell. Villagers shelter and shoot back.</li><li>Take healers along, and keep them behind the line.</li></ol></section></div><button type="button" class="big" data-first data-a="menu">Done</button>`, 'wide');
   }
 
@@ -700,6 +711,7 @@
     init() {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
       $('#talk').addEventListener('click', nextLine);
+      Object.assign(V().prefs || {}, store.get('cam', {})); press($('#z-in'), () => V().zoom(1.3)); press($('#z-out'), () => V().zoom(1 / 1.3));
       makeTop(); makeCaptain(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
       $('#hud').addEventListener('contextmenu', e => e.preventDefault());
       $('#dialog').addEventListener('keydown', e => {
@@ -769,7 +781,7 @@
         if (V().mode) { setMode(null); refresh(); } else if (page !== 'orders') { page = 'orders'; refresh(); } else if ((V().sel || []).length && V().select) { V().select([]); refresh(); } else pauseMenu();
         return true;
       }
-      if (e.repeat && k !== '.' && k !== ',') return false;
+      if (e.repeat && !'.,+=-_'.includes(k)) return false;
       const low = k.length === 1 ? k.toLowerCase() : k;
       switch (low) {
         case '.': case '>': cycle('v'); return true;
@@ -778,6 +790,8 @@
         case 'p': if (G().pause) G().pause(!G().paused); drawTop(); return true;
         case 'y': { const h = hero(); pickHero(h && (V().sel || []).length === 1 && V().sel[0] === h.id); return true; }
         case 'u': case 'i': case 'o': if (!D.SPELLS) return false; cast(Object.keys(D.SPELLS)['uio'.indexOf(low)]); return true;
+        case '+': case '=': V().zoom(1.25); return true;
+        case '-': case '_': V().zoom(.8); return true;
         case 'm': toggleSound('sfx'); if (prefs.sfxOn !== prefs.musicOn) toggleSound('music'); return true;
         case ' ': { const a = lastAlert || me().alert; if (a && V().centerOn) V().centerOn(a.x, a.y); return true; }
         case 'Delete': del(selEnts().filter(x => x.k !== 'r' && x.p === 0).map(x => x.id)); return true;

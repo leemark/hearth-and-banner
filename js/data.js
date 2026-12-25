@@ -89,8 +89,9 @@
     frost: { n: 'Frostfell', d: 'Snowfields and pine forest', water: .29, forest: .57, trees: ['snowpine', 'snowpine', 'pine'], pal: { a: [222, 230, 236], b: [200, 212, 220], c: [160, 160, 148], sand: [186, 190, 184], w1: [104, 152, 176], w2: [48, 92, 126] } },
   };
   const SIZES = { small: { n: 'Small', w: 72 }, medium: { n: 'Medium', w: 96 }, large: { n: 'Large', w: 120 } };
+  // calm: seconds a rival waits for you to reach the Village Age before it attacks; raids: how many first attacks are small and go home again
   const LEVELS = {
-    easy: { n: 'Easy', rate: .8, vils: 22, first: 840, wave: 6, think: 40, army: 24 },
+    easy: { n: 'Easy', rate: .75, vils: 22, first: 960, wave: 5, think: 40, army: 20, calm: 1500, raids: 3 },
     normal: { n: 'Normal', rate: 1, vils: 34, first: 540, wave: 9, think: 24, army: 40 },
     hard: { n: 'Hard', rate: 1.1, vils: 46, first: 400, wave: 12, think: 14, army: 60 },
     brutal: { n: 'Brutal', rate: 1.35, vils: 52, first: 330, wave: 14, think: 10, army: 70 },
