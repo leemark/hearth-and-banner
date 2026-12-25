@@ -1,0 +1,124 @@
+'use strict';
+/* All game balance lives here: units, buildings, technologies, peoples, maps.
+   Resources: f = food, w = wood, g = gold, s = stone. Times are seconds, distances are tiles. */
+(function (root) {
+  const RES = ['f', 'w', 'g', 's'];
+  const RES_NAME = { f: 'Food', w: 'Wood', g: 'Gold', s: 'Stone' };
+  const COLORS = ['#2f74d8', '#d23a2e', '#e2a91c', '#8a4fc4'];
+  const COLOR_NAME = ['Blue', 'Red', 'Gold', 'Violet'];
+  const AGES = [null, 'Camp Age', 'Village Age', 'Kingdom Age', 'Crown Age'];
+
+  // ty: m = melee, p = pierce. bonus: extra damage against a class.
+  const UNITS = {
+    villager: { n: 'Villager', hp: 30, atk: 3, cd: 1.5, ty: 'm', ma: 0, pa: 0, rng: 0, spd: 1.3, los: 6, rad: .24, cost: { f: 50 }, time: 12, age: 1, cls: ['vil'], d: 'Gathers, builds and repairs. The heart of your economy.' },
+    footman: { n: 'Footman', hp: 48, atk: 6, cd: 1.4, ty: 'm', ma: 0, pa: 1, rng: 0, spd: 1.2, los: 6, rad: .26, cost: { f: 50, g: 20 }, time: 13, age: 1, cls: ['inf'], bonus: { bld: 3 }, d: 'Reliable swordsman. Good against spearmen and buildings.' },
+    spearman: { n: 'Spearman', hp: 46, atk: 4, cd: 1.6, ty: 'm', ma: 0, pa: 0, rng: 0, spd: 1.25, los: 6, rad: .26, cost: { f: 35, w: 25 }, time: 13, age: 2, cls: ['inf', 'spear'], bonus: { cav: 16 }, d: 'Cheap, and deadly to anything on horseback.' },
+    archer: { n: 'Archer', hp: 32, atk: 5, cd: 1.7, ty: 'p', ma: 0, pa: 0, rng: 4.6, spd: 1.25, los: 7, rad: .25, cost: { w: 25, g: 45 }, time: 15, age: 2, cls: ['arc'], bonus: { spear: 3 }, d: 'Strikes from range. Beats infantry, fears skirmishers and cavalry.' },
+    skirmisher: { n: 'Skirmisher', hp: 34, atk: 3, cd: 1.8, ty: 'p', ma: 0, pa: 4, rng: 4.8, spd: 1.3, los: 7, rad: .25, cost: { f: 25, w: 35 }, time: 13, age: 2, cls: ['arc'], bonus: { arc: 5, spear: 2 }, d: 'Javelin thrower with a shield. Counters archers.' },
+    scout: { n: 'Scout rider', hp: 52, atk: 4, cd: 1.6, ty: 'm', ma: 0, pa: 2, rng: 0, spd: 2.3, los: 9, rad: .36, cost: { f: 80 }, time: 17, age: 2, cls: ['cav'], d: 'Fast horse with long sight. Explore and harass.' },
+    knight: { n: 'Knight', hp: 110, atk: 11, cd: 1.6, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 2, los: 7, rad: .38, cost: { f: 60, g: 75 }, time: 20, age: 3, cls: ['cav'], d: 'Heavy cavalry. Strong against nearly everything but spears.' },
+    guard: { n: 'Royal guard', hp: 85, atk: 13, cd: 1.4, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 1.35, los: 6, rad: .27, cost: { f: 70, g: 50 }, time: 14, age: 3, cls: ['inf'], bonus: { bld: 5, inf: 3 }, d: 'Elite greatsword of your castle.' },
+    healer: { n: 'Healer', hp: 36, atk: 0, cd: 1, ty: 'm', ma: 0, pa: 1, rng: 0, spd: 1.2, los: 7, rad: .25, cost: { g: 85 }, time: 18, age: 2, cls: ['healer'], heal: 3, hr: 4, d: 'Follows your soldiers and mends the wounded. Cannot fight.' },
+    hero: { n: 'Captain', hp: 150, atk: 10, cd: 1.3, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 1.6, los: 9, rad: .3, cost: {}, time: 1, age: 1, cls: ['inf', 'hero'], d: 'Your champion. Explores ruins, grows with every victory and returns to the town centre a minute after falling.' },
+    wolf: { n: 'Wolf', hp: 26, atk: 4, cd: 1.3, ty: 'm', ma: 0, pa: 0, rng: 0, spd: 1.9, los: 5, rad: .28, cost: {}, time: 1, age: 1, cls: ['beast'], d: 'Guards its hunting ground.' },
+    ram: { n: 'Battering ram', hp: 190, atk: 4, cd: 3, ty: 'm', ma: -2, pa: 150, rng: 0, spd: .8, los: 5, rad: .6, cost: { w: 160, g: 75 }, time: 26, age: 3, cls: ['siege'], bonus: { bld: 110 }, only: 'b', d: 'Wrecks buildings and shrugs off arrows. Hits nothing else.' },
+    catapult: { n: 'Catapult', hp: 65, atk: 34, cd: 4.5, ty: 'm', ma: 0, pa: 6, rng: 7, min: 2, spd: .85, los: 9, rad: .55, cost: { w: 160, g: 120 }, time: 32, age: 4, cls: ['siege'], bonus: { bld: 45 }, area: 1.1, d: 'Hurls rocks that hit everyone nearby, your own side included.' },
+  };
+
+  const BUILDINGS = {
+    tc: { n: 'Town centre', sz: 4, hp: 2000, ma: 2, pa: 8, cost: { w: 275, s: 100 }, time: 85, age: 3, pop: 10, los: 9, atk: 5, rng: 6.5, cd: 1, gar: 15, trains: ['villager'], drop: 'fwgs', d: 'Trains villagers, accepts every resource and advances the age.' },
+    house: { n: 'House', sz: 2, hp: 450, ma: 0, pa: 6, cost: { w: 30 }, time: 14, age: 1, pop: 5, los: 4, d: 'Room for five more people.' },
+    mill: { n: 'Mill', sz: 2, hp: 600, ma: 0, pa: 6, cost: { w: 80 }, time: 18, age: 1, los: 5, drop: 'f', d: 'Food drop-off. Researches farming.' },
+    lumber: { n: 'Lumber camp', sz: 2, hp: 600, ma: 0, pa: 6, cost: { w: 80 }, time: 18, age: 1, los: 5, drop: 'w', d: 'Wood drop-off. Build it against a forest.' },
+    mine: { n: 'Mining camp', sz: 2, hp: 600, ma: 0, pa: 6, cost: { w: 80 }, time: 18, age: 1, los: 5, drop: 'gs', d: 'Gold and stone drop-off.' },
+    farm: { n: 'Farm', sz: 3, hp: 200, ma: 0, pa: 4, cost: { w: 60 }, time: 8, age: 1, los: 2, food: 260, walk: 1, d: 'Endless food for one villager. Replants itself for 60 wood.' },
+    barracks: { n: 'Barracks', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 150 }, time: 30, age: 1, los: 6, trains: ['footman', 'spearman'], d: 'Trains infantry.' },
+    range: { n: 'Archery range', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 6, trains: ['archer', 'skirmisher'], d: 'Trains archers and skirmishers.' },
+    stable: { n: 'Stable', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 6, trains: ['scout', 'knight'], d: 'Trains cavalry.' },
+    smithy: { n: 'Smithy', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 140 }, time: 28, age: 2, los: 5, d: 'Improves weapons and armour.' },
+    market: { n: 'Market', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 5, d: 'Buy and sell resources for gold.' },
+    chapel: { n: 'Chapel', sz: 3, hp: 1100, ma: 1, pa: 7, cost: { w: 150 }, time: 28, age: 2, los: 6, trains: ['healer'], d: 'Trains healers, who mend wounded units.' },
+    tower: { n: 'Watchtower', sz: 1, hp: 850, ma: 1, pa: 8, cost: { w: 25, s: 110 }, time: 32, age: 2, los: 9, atk: 6, rng: 7, cd: 1.5, gar: 5, d: 'Shoots at enemies in range.' },
+    palisade: { n: 'Palisade', sz: 1, hp: 220, ma: 0, pa: 5, cost: { w: 3 }, time: 4, age: 1, los: 2, wall: 1, d: 'Cheap wooden wall. Drag to place a line.' },
+    wall: { n: 'Stone wall', sz: 1, hp: 950, ma: 3, pa: 9, cost: { s: 5 }, time: 7, age: 2, los: 2, wall: 1, d: 'Strong wall. Drag to place a line.' },
+    gate: { n: 'Gate', sz: 1, hp: 900, ma: 3, pa: 9, cost: { s: 25 }, time: 12, age: 2, los: 3, d: 'Opens for your people only. Can replace a wall section.' },
+    siege: { n: 'Siege workshop', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 200 }, time: 34, age: 3, los: 5, trains: ['ram', 'catapult'], d: 'Builds rams and catapults.' },
+    castle: { n: 'Castle', sz: 4, hp: 3800, ma: 4, pa: 11, cost: { s: 500 }, time: 110, age: 3, pop: 15, los: 11, atk: 11, rng: 8, cd: .7, gar: 20, trains: ['guard'], d: 'A fortress that trains the Royal guard.' },
+    wonder: { n: 'Wonder', sz: 5, hp: 4500, ma: 3, pa: 10, cost: { w: 900, g: 900, s: 700 }, time: 200, age: 4, los: 8, d: 'Defend it for four minutes to win the game.' },
+  };
+  const BUILD_MENU = ['house', 'mill', 'lumber', 'mine', 'farm', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'siege', 'tc', 'wonder'];
+  const WALL_MENU = ['palisade', 'wall', 'gate', 'tower', 'castle'];
+
+  // Effects. u: unit type or class, k: stat, a: add, x: multiply. g: gather multiplier. b: building stat.
+  const TECHS = {
+    age2: { n: 'Village Age', at: 'tc', age: 1, to: 2, cost: { f: 400 }, time: 45, d: 'Unlocks archers, cavalry, the smithy, market and stone defences.' },
+    age3: { n: 'Kingdom Age', at: 'tc', age: 2, to: 3, cost: { f: 700, g: 200 }, time: 60, d: 'Unlocks knights, siege, castles and extra town centres.' },
+    age4: { n: 'Crown Age', at: 'tc', age: 3, to: 4, cost: { f: 1000, g: 700 }, time: 75, d: 'Unlocks catapults, the last upgrades and the Wonder.' },
+    cloth: { n: 'Sturdy cloth', at: 'tc', age: 1, cost: { g: 40 }, time: 15, ic: 'armor', d: 'Villagers have 15 more health.', fx: [{ u: 'villager', k: 'hp', a: 15 }] },
+    carts: { n: 'Handcarts', at: 'tc', age: 2, cost: { f: 150, w: 75 }, time: 30, ic: 'cart', d: 'Villagers walk 12% faster and carry 5 more.', fx: [{ u: 'villager', k: 'spd', x: 1.12 }, { carry: 5 }] },
+    axes: { n: 'Broad axes', at: 'lumber', age: 2, cost: { f: 100, w: 50 }, time: 22, ic: 'axe', d: 'Wood is cut 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
+    saws: { n: 'Two-man saws', at: 'lumber', age: 3, req: 'axes', cost: { f: 150, w: 100 }, time: 30, ic: 'axe', d: 'Wood is cut another 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
+    plough: { n: 'Heavy plough', at: 'mill', age: 2, cost: { f: 75, w: 75 }, time: 22, ic: 'grain', d: 'Food is gathered 15% faster and farms last longer.', fx: [{ g: 'f', x: 1.15 }, { farm: 120 }] },
+    rotation: { n: 'Crop rotation', at: 'mill', age: 3, req: 'plough', cost: { f: 125, w: 125 }, time: 32, ic: 'grain', d: 'Food is gathered another 15% faster.', fx: [{ g: 'f', x: 1.15 }, { farm: 120 }] },
+    picks: { n: 'Iron picks', at: 'mine', age: 2, cost: { f: 100, w: 75 }, time: 22, ic: 'pick', d: 'Gold and stone are mined 20% faster.', fx: [{ g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
+    shafts: { n: 'Deep shafts', at: 'mine', age: 3, req: 'picks', cost: { f: 200, w: 150 }, time: 32, ic: 'pick', d: 'Gold and stone are mined another 20% faster.', fx: [{ g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
+    blades: { n: 'Forged blades', at: 'smithy', age: 2, cost: { f: 120 }, time: 26, ic: 'sword', d: 'Infantry and cavalry deal 1 more damage.', fx: [{ u: 'inf', k: 'atk', a: 1 }, { u: 'cav', k: 'atk', a: 1 }] },
+    steel: { n: 'Tempered steel', at: 'smithy', age: 3, req: 'blades', cost: { f: 220, g: 120 }, time: 38, ic: 'sword', d: 'Infantry and cavalry deal 2 more damage.', fx: [{ u: 'inf', k: 'atk', a: 2 }, { u: 'cav', k: 'atk', a: 2 }] },
+    fletching: { n: 'Fletching', at: 'smithy', age: 2, cost: { f: 100, g: 50 }, time: 26, ic: 'bow', d: 'Archers, towers and castles gain damage and range.', fx: [{ u: 'arc', k: 'atk', a: 1 }, { u: 'arc', k: 'rng', a: .5 }, { shot: 1 }] },
+    bodkin: { n: 'Bodkin points', at: 'smithy', age: 3, req: 'fletching', cost: { f: 200, g: 100 }, time: 34, ic: 'bow', d: 'More damage and range for everything that shoots.', fx: [{ u: 'arc', k: 'atk', a: 1 }, { u: 'arc', k: 'rng', a: .5 }, { shot: 1 }] },
+    mail: { n: 'Chain mail', at: 'smithy', age: 2, cost: { f: 130 }, time: 28, ic: 'armor', d: 'Soldiers gain 1 armour.', fx: ['inf', 'cav', 'arc'].flatMap(u => [{ u, k: 'ma', a: 1 }, { u, k: 'pa', a: 1 }]) },
+    plate: { n: 'Plate armour', at: 'smithy', age: 4, req: 'mail', cost: { f: 280, g: 200 }, time: 42, ic: 'armor', d: 'Soldiers gain 2 more armour.', fx: ['inf', 'cav', 'arc'].flatMap(u => [{ u, k: 'ma', a: 2 }, { u, k: 'pa', a: 1 }]) },
+    veterans: { n: 'Veteran infantry', at: 'barracks', age: 3, cost: { f: 200, g: 80 }, time: 34, ic: 'shield', d: 'Footmen and spearmen gain 20 health and 2 attack.', fx: ['footman', 'spearman'].flatMap(u => [{ u, k: 'hp', a: 20 }, { u, k: 'atk', a: 2 }]) },
+    longbows: { n: 'Longbows', at: 'range', age: 3, cost: { w: 150, g: 120 }, time: 34, ic: 'bow', d: 'Archers gain 10 health, 1 attack and range.', fx: [{ u: 'archer', k: 'hp', a: 10 }, { u: 'archer', k: 'atk', a: 1 }, { u: 'archer', k: 'rng', a: 1 }] },
+    destriers: { n: 'Destriers', at: 'stable', age: 4, cost: { f: 300, g: 200 }, time: 42, ic: 'horse', d: 'Knights gain 35 health and 3 attack.', fx: [{ u: 'knight', k: 'hp', a: 35 }, { u: 'knight', k: 'atk', a: 3 }] },
+    masonry: { n: 'Masonry', at: 'castle', age: 3, cost: { f: 150, s: 150 }, time: 34, ic: 'tower', d: 'All buildings have 25% more health.', fx: [{ b: 'hp', x: 1.25 }] },
+  };
+
+  const PEOPLES = {
+    thornwick: { n: 'Thornwick', d: 'Forest folk. Wood comes in 15% faster and archers shoot further.', fx: [{ g: 'w', x: 1.15 }, { u: 'archer', k: 'rng', a: .5 }] },
+    sunmere: { n: 'Sunmere', d: 'River farmers. Food comes in 15% faster and farms last longer.', fx: [{ g: 'f', x: 1.15 }, { farm: 100 }] },
+    karhold: { n: 'Karhold', d: 'Mountain masons. Buildings are 20% tougher and mining is 15% faster.', fx: [{ b: 'hp', x: 1.2 }, { g: 'g', x: 1.15 }, { g: 's', x: 1.15 }] },
+    eshar: { n: 'Eshar', d: 'Riders of the plain. Cavalry has 15% more health and trains faster.', fx: [{ u: 'cav', k: 'hp', x: 1.15 }, { u: 'cav', k: 'time', x: .8 }] },
+  };
+
+  // Palettes: base ground, second ground, shore, water deep/shallow.
+  const MAPS = {
+    green: { n: 'Greenmarch', d: 'Meadows, lakes and scattered woods', water: .30, forest: .60, trees: ['oak', 'oak', 'pine'], pal: { a: [104, 138, 62], b: [139, 152, 78], c: [150, 128, 84], sand: [205, 183, 128], w1: [63, 132, 150], w2: [30, 82, 112] } },
+    amber: { n: 'Amberwood', d: 'Dense autumn forest, tight passes', water: .25, forest: .53, trees: ['autumn', 'autumn2', 'oak'], pal: { a: [141, 128, 62], b: [168, 134, 70], c: [128, 100, 66], sand: [196, 170, 120], w1: [74, 122, 132], w2: [38, 74, 92] } },
+    dune: { n: 'Dunesea', d: 'Open desert, wood is scarce', water: .27, forest: .68, trees: ['palm', 'palm', 'scrub'], pal: { a: [214, 180, 118], b: [201, 160, 98], c: [178, 134, 84], sand: [226, 200, 144], w1: [58, 156, 160], w2: [24, 104, 124] } },
+    frost: { n: 'Frostfell', d: 'Snowfields and pine forest', water: .29, forest: .57, trees: ['snowpine', 'snowpine', 'pine'], pal: { a: [222, 230, 236], b: [200, 212, 220], c: [160, 160, 148], sand: [186, 190, 184], w1: [104, 152, 176], w2: [48, 92, 126] } },
+  };
+  const SIZES = { small: { n: 'Small', w: 72 }, medium: { n: 'Medium', w: 96 }, large: { n: 'Large', w: 120 } };
+  const LEVELS = {
+    easy: { n: 'Easy', rate: .8, vils: 22, first: 840, wave: 6, think: 40, army: 24 },
+    normal: { n: 'Normal', rate: 1, vils: 34, first: 540, wave: 9, think: 24, army: 40 },
+    hard: { n: 'Hard', rate: 1.1, vils: 46, first: 400, wave: 12, think: 14, army: 60 },
+    brutal: { n: 'Brutal', rate: 1.35, vils: 52, first: 330, wave: 14, think: 10, army: 70 },
+  };
+  const NODES = {
+    tree: { n: 'Tree', r: 'w', amt: 100, rate: .52 },
+    gold: { n: 'Gold vein', r: 'g', amt: 700, rate: .46 },
+    stone: { n: 'Stone outcrop', r: 's', amt: 400, rate: .43 },
+    berries: { n: 'Berry bush', r: 'f', amt: 130, rate: .6 },
+    sheep: { n: 'Sheep', r: 'f', amt: 100, rate: .72, animal: 1 },
+    deer: { n: 'Deer', r: 'f', amt: 140, rate: .72, animal: 1 },
+  };
+  // Captain's abilities. cd in seconds, lv = level that unlocks it.
+  const SPELLS = {
+    cry: { n: 'War cry', lv: 1, cd: 45, r: 5.5, d: 'Your soldiers nearby hit 40% harder and move 25% faster for 12 seconds.' },
+    strike: { n: 'Earthbreaker', lv: 2, cd: 30, r: 2.8, d: 'Slams the ground: heavy damage to enemies around the Captain, who are stunned for 2 seconds.' },
+    light: { n: 'Hearthlight', lv: 3, cd: 50, r: 5.5, d: 'Heals the Captain and everyone friendly nearby.' },
+  };
+  const HERO_XP = [0, 0, 60, 160, 320, 560], HERO_BACK = 60; // xp needed for each level (max 5), seconds until a fallen Captain returns
+  // Places worth leaving town for.
+  const SITES = {
+    chest: { n: 'Lost treasure', d: 'Walk a soldier or the Captain up to it to claim the riches.' },
+    camp: { n: 'Bandit camp', d: 'Defeat the bandits to take their hoard.' },
+    ruin: { n: 'Ancient ruin', d: 'Only your Captain can explore it. Nobody knows what waits inside.' },
+    shrine: { n: 'Hearth shrine', d: 'Hold it with soldiers to claim it. Its keeper earns a steady flow of gold.' },
+  };
+  const FARM_RATE = .5, POP_MAX = 120, WONDER_TIME = 240;
+
+  const DATA = { RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, SITES, FARM_RATE, POP_MAX, WONDER_TIME };
+  if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
+})(typeof window !== 'undefined' ? window : globalThis);

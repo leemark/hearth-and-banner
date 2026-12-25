@@ -1,0 +1,24 @@
+<!doctype html><body style="margin:0;background:#718c48"><canvas id=c></canvas><pre id=e style="font:14px monospace"></pre>
+<script>window.onerror=(m,s,l,c,e)=>{document.getElementById('e').textContent+=m+' @'+l+'\n'+(e&&e.stack)}</script>
+<script src="../../js/data.js"></script><script src="../../js/art-units.js"></script><script>
+// ?m=dirs&t=footman,archer&a=2&z=3 | m=anim&t=..&d=0 | m=all | m=corpse | m=perf
+const q=new URLSearchParams(location.search),m=q.get('m')||'all',z=+(q.get('z')||3),age=+(q.get('a')||3),T=(q.get('t')||Object.keys(DATA.UNITS).join()).split(','),W=+(q.get('w')||1600),H=+(q.get('h')||1000);
+const c=document.getElementById('c');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#718c48';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';
+const F=d=>(d-1)*Math.PI/4,dr=(s,x,y,k=z)=>g.drawImage(s.c,x-s.ax*k,y-s.ay*k,s.w*k,s.h*k),big=t=>t=='ram'||t=='catapult';
+const col=i=>DATA.COLORS[i%4];
+if(m=='dirs'){const cw=W/8;let y=0;T.forEach((t,i)=>{const h=(big(t)?56:t=='knight'||t=='scout'?52:40)*z;y+=h;for(let d=0;d<8;d++)dr(ART_UNITS.get(t,col(i),age,F(d),q.get('st')||'idle',+(q.get('f')||0),{v:i}),cw*(d+.5),y-10*z)})}
+if(m=='anim'){let y=0;const ds=(q.get('d')||'0').split(',').map(Number);T.forEach((t,i)=>ds.forEach(d=>{const h=(big(t)?56:t=='knight'||t=='scout'?52:42)*z;y+=h;let x=0;const cw=W/14;for(let f=0;f<14;f++)dr(ART_UNITS.get(t,col(i),age,F(d),f<8?'walk':'attack',f<8?f:f-8,{v:i}),cw*(f+.5),y-10*z)}))}
+if(m=='work'){let y=0;['w','g','f','farm','build'].forEach((k,i)=>{y+=42*z;for(let f=0;f<6;f++)for(let s=0;s<2;s++)dr(ART_UNITS.get('villager',col(i),age,F([0,3][s]),'work',f,{wk:k,v:i}),W/16*(f+.5+s*6),y-10*z);['w','g','f','s'].forEach((r,n)=>dr(ART_UNITS.get('villager',col(i),age,F([1,3,5,7,0][i]),'walk',n*2,{carry:r,v:i}),W/16*(12.5+n),y-10*z))})}
+if(m=='ages'){T.forEach((t,i)=>{for(let a=1;a<5;a++)for(let d=0;d<2;d++)dr(ART_UNITS.get(t,col(i),a,F([1,5][d]),'idle',0,{v:i}),W/8*(a-.5+d*4),(i+1)*44*z-10*z)})}
+if(m=='corpse')T.forEach((t,i)=>{for(let d=0;d<8;d++)dr(ART_UNITS.corpse(t,col(i),F(d)),W/8*(d+.5),(i+.6)*H/T.length)});
+if(m=='all'){T.forEach((t,i)=>{const y=(i+.75)*H/T.length;for(let d=0;d<8;d++)['idle','walk','attack'].forEach((s,k)=>dr(ART_UNITS.get(t,col(i),age,F(d),s,k+1,{v:d,wk:'w'}),W/24*(d*3+k+.5),y,1))})}
+if(m=='heal'){[2,3,4].forEach((a,i)=>{for(let d=0;d<8;d++)dr(ART_UNITS.get('healer',col(i),a,F(d),'idle',0),W/8*(d+.5),(i+.8)*44*z)});for(let f=0;f<6;f++){dr(ART_UNITS.get('healer',col(0),2,F(3),'work',f,{wk:'heal'}),W/12*(f+.5),3.95*44*z);dr(ART_UNITS.get('healer',col(1),4,F(0),'work',f,{wk:'heal'}),W/12*(f+6.5),3.95*44*z)}for(let d=0;d<8;d++)dr(ART_UNITS.get('healer',col(3),3,F(d),'walk',d),W/16*(d+.5),4.85*44*z),dr(ART_UNITS.corpse('healer',col(3),F(d)),W/16*(d+8.5),4.7*44*z)}
+if(m=='hero'){const y=n=>n*150,G=(t,d,st,f,lv,x,n,c=0)=>dr(ART_UNITS.get(t,col(c),3,F(d),st,f,{lv,wk:'cast'}),x,y(n)-24);
+for(let d=0;d<8;d++){G('hero',d,'idle',0,1,W/8*(d+.3),1);G('hero',d,'idle',0,5,W/8*(d+.75),1,1);G('hero',d,'walk',d,3,W/16*(d+.5),2);G('wolf',d,'idle',0,1,W/8*(d+.5),4);G('wolf',0,'walk',d,1,W/14*(d+.5),5);dr(ART_UNITS.corpse('hero',col(0),F(d)),W/8*(d+.3),y(6)-10);dr(ART_UNITS.corpse('wolf',col(0),F(d)),W/8*(d+.8),y(6)-10)}
+G('footman',2,'idle',0,1,W*.55,2);for(let l=1;l<6;l++)G('hero',2,'idle',0,l,W*(.55+l*.075),2);
+for(let f=0;f<6;f++){G('hero',1,'work',f,2,W/18*(f+.5),3);G('hero',3,'work',f,5,W/18*(f+6.5),3,3);G('hero',0,'attack',f,4,W/18*(f+12.5),3);G('wolf',f%2?1:0,'attack',f,1,W/14*(f+8.5),5)}}
+if(m=='perf'){c.height=10;let o='type: get() only | get()+raster+readback | blank canvas+readback (ms avg)\n';
+const run=(t,rb,co)=>{const a=performance.now();let n=0;for(let d=0;d<8;d++)for(const s of['idle','walk','attack'])for(let f=0;f<ART_UNITS.frames(s);f++){const r=ART_UNITS.get(t,co,4,F(d),s,f,{v:f});if(rb)r.c.getContext('2d').getImageData(0,0,1,1);n++}return((performance.now()-a)/n).toFixed(2)};
+const blank=()=>{const a=performance.now();for(let i=0;i<128;i++){const k=document.createElement('canvas');k.width=k.height=90;const x=k.getContext('2d');x.fillRect(0,0,9,9);x.getImageData(0,0,1,1)}return((performance.now()-a)/128).toFixed(2)};
+run('villager',1,'#808080');T.forEach(t=>{o+=t+': '+run(t,0,'#2f74d8')+' | '+run(t,1,'#d23a2e')+' | '+blank()+'\n'});let k=1;while(!ART_UNITS.warm('footman','#8a4fc4',2,3)&&k<999)k++;o+='warm(footman) calls: '+k;document.getElementById('e').textContent+=o}
+</script>

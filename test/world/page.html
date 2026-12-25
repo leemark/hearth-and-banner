@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#181014"><canvas id=c></canvas><pre id=p style="position:fixed;left:4px;top:0;color:#fff;font:12px monospace;background:#000a;margin:0"></pre>
+<script>onerror=(m,f,l)=>{p.textContent+=m+' '+l}</script>
+<script src="../../js/data.js"></script><script src="../../js/mapgen.js"></script><script src="../../js/art-terrain.js"></script><script>
+const Q=new URLSearchParams(location.search),map=Q.get('map')||'green',W=+(Q.get('w')||72),z=+(Q.get('z')||1),cv=document.getElementById('c'),g=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+const m=MAPGEN.generate({map,W,seed:+(Q.get('s')||5),players:3}),sim={W,map,terr:m.terr,tick:4,nodes:m.nodes.map((n,i)=>({...n,id:i+1,n:10,max:10,f:i*.9}))};
+const c=m.starts[0];let X=+(Q.get('x')||c.x+2),Y=+(Q.get('y')||c.y+2);
+{const t=performance.now();ART_TERRAIN.warm(sim);p.textContent+='warm '+(performance.now()-t|0)+' '+ART_TERRAIN.color(sim,0)+' '}
+if(Q.get('sheet')){g.fillStyle='#8a9a5a';g.fillRect(0,0,4e3,4e3);g.scale(z,z);let x=50,y=110;const put=(s)=>{g.drawImage(s.c,x-s.ax,y-s.ay,s.w,s.h);x+=s.w*.85;if(x>innerWidth/z-40){x=50;y+=100}};
+ for(const mm of ['green','amber','dune','frost']){sim.map=mm;const seen=new Set;for(let i=0;i<60&&seen.size<(+Q.get('sheet'));i++){const s=ART_TERRAIN.node(sim,{t:'tree',x:i*3,y:i*5});if(!seen.has(s.c)){seen.add(s.c);put(s)}}}
+ x=50;y+=80;for(const mm of ['green','dune','frost'])for(const t of ['gold','stone','berries'])for(const n of [10,3]){sim.map=mm;put(ART_TERRAIN.node(sim,{t,x:n,y:3,n,max:10}))}
+ x=50;y+=70;for(const t of ['sheep','deer'])for(let k=0;k<8;k++)put(ART_TERRAIN.node(sim,{t,x:1.5,y:1.5,px:k&1?1:1.5,py:1.5,f:k*Math.PI/4,id:k,n:k==7?5:10,max:10}));put(ART_TERRAIN.stump('green'));
+}else{
+ const ox=cv.width/2/z-(X-Y)*32,oy=cv.height/2/z-(X+Y)*16;g.scale(z,z);g.translate(ox,oy);const T=[];
+ for(let cy=Math.floor(-oy/512);cy*512<-oy+cv.height/z;cy++)for(let cx=Math.floor(-ox/512);cx*512<-ox+cv.width/z;cx++){const t=performance.now(),k=ART_TERRAIN.chunk(sim,cx,cy);if(k){k.getContext('2d').getImageData(0,0,1,1);T.push(performance.now()-t|0);g.drawImage(k,cx*512,cy*512,512,512)}}
+ ART_TERRAIN.water(g,sim,3,{x0:-ox,y0:-oy,x1:-ox+cv.width/z,y1:-oy+cv.height/z});const t=performance.now();
+ if(!Q.get('bare'))for(const n of sim.nodes.sort((a,b)=>a.x+a.y-b.x-b.y)){const s=ART_TERRAIN.node(sim,n),o=n.t=='sheep'||n.t=='deer'?0:.5,u=n.x+o,v=n.y+o;g.drawImage(s.c,(u-v)*32-s.ax,(u+v)*16-s.ay,s.w,s.h)}
+ if(Q.get('perf')){const V=[];for(let r=0;r<3;r++)for(let a=-2;a<3;a++)for(let b=0;b<4;b++){const t=performance.now(),k=ART_TERRAIN.chunk(sim,a,b);if(k)V.push(performance.now()-t|0)}p.textContent+='PERF '+V.join(' ')+'\n'}
+ p.textContent+='chunks '+T.join(' ')+' nodes '+(performance.now()-t|0)}
+</script>

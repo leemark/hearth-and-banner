@@ -1,0 +1,5 @@
+<canvas id=c width=1100 height=700></canvas><script src="../../js/data.js"></script><script src="../../js/art-buildings.js"></script><script>
+const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,2000,900);x.fillStyle='#000';let y=14,X=4;ART_BUILDINGS.get('house','#112233',2);
+for(const p of [1,.1]){for(const t in DATA.BUILDINGS){const a=performance.now();const s=ART_BUILDINGS.get(t,'#aa3322',4,{prog:p,nb:3});const b=performance.now();s.c.getContext('2d').getImageData(0,0,1,1);x.fillText(t+' js '+(b-a).toFixed(1)+' raster '+(performance.now()-b).toFixed(1),X,y);y+=16}y=14;X=300}
+</script>
+<script>{let n=0,mx=0,d=0;const t=performance.now();while(!d&&n<300){const a=performance.now();d=ART_BUILDINGS.warm('#2f74d8',3,8);mx=Math.max(mx,performance.now()-a);n++}x.fillText('warm calls '+n+' done '+d+' total '+(performance.now()-t|0)+' max '+(mx|0),600,30);const a=performance.now();for(let i=0;i<200;i++)ART_BUILDINGS.sails(x,700,200,i/10,'#2f74d8',3);x.getImageData(0,0,1,1);x.fillText('200 sails '+(performance.now()-a).toFixed(1),600,50)}</script>

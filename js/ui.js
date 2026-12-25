@@ -1,0 +1,730 @@
+'use strict';
+/* HUD, menus, tooltips, adviser. Talks to the game only through GAME.cmd and VIEW's selection state. */
+(function () {
+  const D = window.DATA, $ = s => document.querySelector(s);
+  const has = n => typeof window[n] !== 'undefined' && window[n];
+  const V = () => has('VIEW') || {}, G = () => has('GAME') || {};
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('hb.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('hb.' + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+  const touch = () => matchMedia('(pointer:coarse)').matches;
+  const KEYS = 'QWERTASDFGZXCVB';
+  const snd = n => { try { has('AUDIO') && AUDIO.ui(n); } catch (e) { /* sound is optional */ } };
+
+  /* ---------- icons: 32x32, inked outline, hand-cut shapes ---------- */
+  const I = {
+    f: '<path d="M16 30V11" stroke="#8a5a1c" stroke-width="2.4"/><g fill="#eebc4a"><path d="M16 2c3 3 3 6 0 9-3-3-3-6 0-9z"/><path d="M15 15c-5 0-7-2-7-6 4 0 7 2 7 6zM17 15c5 0 7-2 7-6-4 0-7 2-7 6z"/><path d="M15 21c-5 0-7-2-7-6 4 0 7 2 7 6zM17 21c5 0 7-2 7-6-4 0-7 2-7 6z"/><path d="M15 27c-5 0-7-2-7-6 4 0 7 2 7 6zM17 27c5 0 7-2 7-6-4 0-7 2-7 6z"/></g>',
+    w: '<path fill="#8c5630" d="M8 18 23 9l5 8-15 9z"/><path d="m13 18 9-5M15 22l9-5" stroke-width="1.2"/><ellipse cx="9.5" cy="22" rx="5" ry="5.6" fill="#e0b57c" transform="rotate(-30 9.5 22)"/><ellipse cx="9.5" cy="22" rx="2" ry="2.4" fill="none" stroke-width="1.2"/>',
+    g: '<ellipse cx="13" cy="24" rx="9" ry="4.5" fill="#b9791d"/><ellipse cx="13" cy="21" rx="9" ry="4.5" fill="#efb93a"/><circle cx="20" cy="12" r="8.5" fill="#f3c44a"/><circle cx="20" cy="12" r="5.4" fill="#dc9d28" stroke-width="1"/><path d="M17.5 12.5 20 9l2.5 3.500L20 15z" fill="#fbe28d" stroke-width=".8"/>',
+    s: '<path fill="#9d9a97" d="M3 25 7 13l8-6 9 3 5 10-3 6H6z"/><path fill="#cbc7c0" d="m7 13 8-6 9 3-7 6z" stroke-width="1"/><path fill="none" d="m17 16-2 10M17 16l12 4" stroke-width="1"/>',
+    pop: '<path fill="#c9553a" d="M2 17 16 5l14 12-3 2-11-9-11 9z"/><path fill="#ead5a8" d="M6 18 16 10l10 8v10H6z"/><path fill="#6b4024" d="M13 28v-7a3 3 0 0 1 6 0v7z"/>',
+    idle: '<circle cx="12" cy="12" r="5" fill="#e8bd92"/><path fill="#c98a3a" d="M5 11c1-7 13-7 14 0-4-2-10-2-14 0z"/><path fill="#7a9a58" d="M3 29c0-8 4-11 9-11s9 3 9 11z"/><path d="M21 5h6l-6 7h6" fill="none" stroke="#f1e6cf" stroke-width="2.4"/>',
+    menu: '<g fill="#e7bd68"><path d="M4 6h24v4H4zM4 14h24v4H4zM4 22h24v4H4z"/></g>',
+    sfx: '<path fill="#e7bd68" d="M4 12h6l8-7v22l-8-7H4z"/><path d="M22 11c3 3 3 7 0 10M25 7c6 5 6 13 0 18" fill="none" stroke="#f1e6cf" stroke-width="2.2"/>',
+    music: '<path fill="#e7bd68" d="M11 6 26 3v18a4 3.5 0 1 1-3-3.300V10l-9 2v12a4 3.5 0 1 1-3-3.300z"/>',
+    off: '<path d="M4 28 28 4" stroke="#ff6a4a" stroke-width="3.5"/>',
+    x: '<path d="m8 8 16 16M24 8 8 24" stroke="#f1e6cf" stroke-width="4"/>',
+    back: '<path fill="#e7bd68" d="M14 5 3 16l11 11v-7h14v-8H14z"/>',
+    build: '<path fill="#8c5630" d="m5 24 12-12 4 4L9 28z"/><path fill="#c9cdd2" d="m12 8 5-5c6 1 9 4 12 9l-5 5-3-3-3 1-4-4z"/>',
+    walls: '<path fill="#b9b2a6" d="M3 28V9h5v4h5V9h6v4h5V9h5v19z"/><path d="M3 19h26M10 13v6M21 13v6M15 19v9M7 19v9M25 19v9" fill="none" stroke-width="1.2"/>',
+    repair: '<path fill="#c9cdd2" d="M19 4a8 8 0 0 0-7 11L4 23a3.5 3.5 0 0 0 5 5l8-8a8 8 0 0 0 11-9l-5 5-5-2-1-5z"/>',
+    stop: '<path fill="#d8432b" d="M10 3h12l7 7v12l-7 7H10l-7-7V10z"/><path fill="#f1e6cf" d="M9 13.500h14v5H9z"/>',
+    drop: '<path fill="none" stroke="#b27a3c" stroke-width="2.6" d="M8 17C8 3 24 3 24 17"/><path fill="#c98f4d" d="M4 16h24l-4 13H8z"/><path d="M5 20h22M7 24h18M12 16l1 13M20 16l-1 13" fill="none" stroke-width="1.1"/>',
+    amove: '<path fill="#d9dde0" d="M27 3 12 15l5 5L29 5z"/><path fill="#d9a441" d="m9 13 10 10-2.5 2.500L6.5 15.500z"/><path fill="#8c5630" d="m10 18 4 4-7 7-4-4z"/><path fill="#d8432b" d="m22 20 7 4.5-7 4.500z"/>',
+    del: '<path fill="#e8dcc2" d="M16 3C8 3 4 8 4 14c0 4 2 6 4 7v6h16v-6c2-1 4-3 4-7 0-6-4-11-12-11z"/><path fill="#34182a" d="M8 14a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0zM17 14a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0zM16 18l2 4h-4z"/><path d="M13 27v-3M19 27v-3" />',
+    rally: '<path fill="#8c5630" d="M7 3h3v27H7z"/><path fill="#d8432b" d="M10 5c6-3 10 4 18 0v12c-8 4-12-3-18 0z"/>',
+    armor: '<path fill="#aeb6bd" d="m10 4-7 5 3 7 3-1v13h14V15l3 1 3-7-7-5c-2 4-10 4-12 0z"/><path d="M16 8v20M9 19h14" fill="none" stroke-width="1.2"/>',
+    cart: '<path fill="#b27a3c" d="M3 9h21l-3 11H7z"/><path d="M24 9h6" stroke="#8c5630" stroke-width="3"/><circle cx="13" cy="22" r="6" fill="#d9a441"/><circle cx="13" cy="22" r="1.8" fill="#34182a"/><path d="M13 16v12M7 22h12" stroke-width="1.3"/>',
+    axe: '<path fill="#8c5630" d="m6 29-3-3L20 7l4 4z"/><path fill="#ccd2d6" d="M15 6c4-4 9-4 13-2 1 6 1 11-3 15-1-5-5-9-10-13z"/>',
+    grain: '<path fill="#8c5630" d="M4 20h15l8-14 3 2-9 17H4z"/><path fill="#c3c9ce" d="M3 20h11l-3 10c-5-1-8-5-8-10z"/><path d="M2 30h28" stroke="#d9a441" stroke-width="2.2"/>',
+    pick: '<path fill="#8c5630" d="m14 11 4-1 3 20h-4z"/><path fill="#c3c9ce" d="M2 14C8 3 23 1 30 9c-8-2-18-1-28 5z"/>',
+    sword: '<path fill="#d9dde0" d="M28 3 12 15l5 5L29 4z"/><path fill="#d9a441" d="m8 13 11 11-3 3L5 16z"/><path fill="#8c5630" d="m9 19 4 4-6 6-4-4z"/>',
+    bow: '<path d="M8 3c17 2 21 14 21 21" fill="none" stroke-width="5"/><path d="M8 3c17 2 21 14 21 21" fill="none" stroke="#b27a3c" stroke-width="2.8"/><path d="M8 3 29 24" stroke="#f1e6cf" stroke-width="1.2"/><path fill="#d9dde0" d="M27 5l-8 2 2 1.500L6 24l-3 1 1 3 3 1 1-3L23.5 10.5 25 13z"/>',
+    shield: '<path fill="#d8432b" d="M16 3 28 7c0 11-4 18-12 23C8 25 4 18 4 7z"/><path fill="#d9a441" d="M14 4h4v25l-2 1-2-1zM5 12h22v4H5z" stroke-width="1"/>',
+    horse: '<path fill="#a8683a" d="M8 29c0-8 3-10 2-14L4 18l-2-4 9-9 1-3 3 3c9 0 14 9 13 24z"/><path fill="#4a2a1a" d="M15 5c9 0 14 9 13 24h-5c1-10-1-19-8-24z"/><circle cx="11" cy="10" r="1.2" fill="#22100f"/>',
+    tower: '<path fill="#b9b2a6" d="M7 3h4v3h3V3h4v3h3V3h4v8l-3 3v15H10V14l-3-3z"/><path fill="#34182a" d="M14 29v-6a2 2 0 0 1 4 0v6z"/>',
+    crown: '<path fill="#efb93a" d="M3 9l7 6 6-10 6 10 7-6-3 17H6z"/><path fill="#d8432b" d="M6 23h20v4H6z"/>',
+    lock: '<path d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke-width="5"/><path d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#c9cdd2" stroke-width="2.6"/><path fill="#d9a441" d="M6 14h20v14H6z"/><path fill="#34182a" d="M14.5 19h3v5h-3z"/>',
+    hourglass: '<path fill="#e9dfc6" d="M8 5h16c0 7-5 8-5 11s5 4 5 11H8c0-7 5-8 5-11S8 12 8 5z"/><path fill="#d9a441" d="M10 26c1-4 4-5 6-5s5 1 6 5z"/><path fill="#8c5630" d="M6 3h20v3H6zM6 26h20v3H6z"/>',
+    patrol: '<path d="M6 11h17M26 21H9" fill="none" stroke-width="6"/><path d="M6 11h17M26 21H9" fill="none" stroke="#e7bd68" stroke-width="3.4"/><path fill="#d8432b" d="m21 5 8 6-8 6z"/><path fill="#f1e6cf" d="m11 15-8 6 8 6z"/>',
+    hold: '<path fill="#4f7fb4" d="M16 3 27 7c0 10-4 16-11 21C9 23 5 17 5 7z"/><path fill="#f1e6cf" d="M14 8h4v5h5v4h-5v6h-4v-6H9v-4h5z" stroke-width="1"/><path d="M3 30h26" stroke="#d9a441" stroke-width="3"/>',
+    shelter: '<path fill="#b9b2a6" d="M4 5h5v3h4V5h6v3h4V5h5v24H4z"/><path fill="#34182a" d="M10 29V19a6 6 0 0 1 12 0v10z"/><path fill="#e7bd68" d="M14 15h4v6h4l-6 7-6-7h4z"/>',
+    out: '<path fill="#b9b2a6" d="M4 5h5v3h4V5h6v3h4V5h5v24H4z"/><path fill="#34182a" d="M10 29V19a6 6 0 0 1 12 0v10z"/><path fill="#e7bd68" d="M14 29h4v-6h4l-6-7-6 7h4z"/>',
+    bell: '<path d="M12 5a4 4 0 0 1 8 0" fill="none" stroke="#8c5630" stroke-width="3"/><path fill="#efb93a" d="M16 4c7 0 8 6 8 12 0 4 2 6 4 8H4c2-2 4-4 4-8 0-6 1-12 8-12z"/><path fill="#b9791d" d="M4 24h24v3H4z"/><circle cx="16" cy="28.5" r="2.5" fill="#8c5630"/>',
+    heal: '<path fill="#f1e6cf" d="M12 3h8v9h9v8h-9v9h-8v-9H3v-8h9z"/><path fill="#d8432b" d="M14 6h4v8h8v4h-8v8h-4v-8H6v-4h8z" stroke-width="1"/>',
+    cry: '<path fill="#e9dfc6" d="M3 12c6 5 11 3 19-7l7 10c-9 8-20 10-26-3z"/><path fill="#d9a441" d="m20 6 3-3 8 12-3 2z"/><path d="M7 21c0 5 8 6 12 1" fill="none" stroke="#d8432b" stroke-width="2.6"/>',
+    strike: '<path fill="#8c5630" d="m14 3 4 0v17h-4z"/><path fill="#c9cdd2" d="M6 12h20v10H6z"/><path fill="none" stroke="#f3c44a" stroke-width="2.4" d="m16 24-3 3 4 2-2 2M7 25l-4 4M25 25l4 4"/>',
+    light: '<path fill="#f3a53a" d="M16 2c2 7 10 10 10 18 0 6-4 10-10 10S6 26 6 20c0-4 2-6 4-9 1 2 2 3 3 3 1-4 0-8 3-12z"/><path fill="#fbe9a8" d="M16 15c1 4 5 5 5 9 0 3-2 5-5 5s-5-2-5-5c0-4 4-5 5-9z" stroke-width="1"/>',
+    check: '<path d="m6 17 7 7L27 8" fill="none" stroke="#a9c66a" stroke-width="4.5"/>',
+  };
+  const ic = (n, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#22100f" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none">${I[n] || I.shield}</g></svg>`;
+  const CREST = {
+    thornwick: ['#3f6b3a', '<path fill="#e9dfc6" d="M16 6l7 9h-4l5 7h-6v5h-4v-5H8l5-7H9z"/>'],
+    sunmere: ['#2f6f8f', '<circle cx="16" cy="13" r="5" fill="#f3c44a"/><path d="M6 21c3-3 5 3 10 0s7 3 10 0" stroke="#e9dfc6" stroke-width="2.6"/>'],
+    karhold: ['#6a5a78', '<path fill="#e9dfc6" d="m6 23 7-14 4 7 3-4 6 11z"/>'],
+    eshar: ['#b4552a', '<path fill="#e9dfc6" d="M11 25c0-6 2-7 1-10l-4 2-1-3 6-6 1-2 2 2c6 0 9 7 8 17z"/>'],
+  };
+  const crest = id => `<svg class="crest" viewBox="0 0 32 34" aria-hidden="true"><g stroke="#22100f" stroke-width="1.4" stroke-linejoin="round" fill="none"><path fill="${CREST[id][0]}" stroke="#d9a441" stroke-width="2" d="M3 3h26v13c0 8-6 13-13 16C9 29 3 24 3 16z"/>${CREST[id][1]}</g></svg>`;
+  function mapArt(id) {
+    const p = D.MAPS[id].pal, c = a => `rgb(${a})`;
+    const leaf = { green: '#3f6a34', amber: '#c0662a', dune: '#5f8a3c', frost: '#47705f' }[id];
+    const tree = (x, y, s) => `<path d="M${x} ${y - 13 * s}l${5 * s} ${11 * s}h-${10 * s}z" fill="${leaf}" stroke="#22100f" stroke-width="1"/><path d="M${x} ${y - 2 * s}v${3 * s}" stroke="#4a2a1a" stroke-width="2"/>`;
+    const n = { green: [[20, 21], [27, 18], [58, 19]], amber: [[17, 23], [24, 19], [31, 16], [38, 13], [58, 22], [65, 25]], dune: [[61, 23]], frost: [[21, 22], [28, 17], [36, 14], [63, 24]] }[id];
+    return `<svg viewBox="0 0 84 50" aria-hidden="true"><path d="M42 5 81 25 42 45 3 25z" fill="${c(p.c)}" transform="translate(0 4)"/><path d="M42 5 81 25 42 45 3 25z" fill="${c(p.a)}"/><path d="M42 5 61 15 38 28 18 18z" fill="${c(p.b)}" opacity=".7"/><path d="M30 31c4-6 16-9 24-5s2 9-6 12-22-1-18-7z" fill="${c(p.sand)}"/><path d="M33 31c4-4 13-6 18-3s1 6-5 8-16-1-13-5z" fill="${c(p.w1)}"/>${n.map(t => tree(t[0], t[1], .85)).join('')}</svg>`;
+  }
+
+  /* ---------- sprites cut from ART, trimmed and cached ---------- */
+  const cuts = new Map();
+  function sprite(k, t, color, age, extra) {
+    const key = [k, t, color, age, (extra && extra.lv) || ''].join();
+    if (cuts.has(key)) return cuts.get(key);
+    let sp = null;
+    try {
+      if (k === 'u' && has('ART_UNITS')) sp = ART_UNITS.get(t, color, age, Math.PI * .42, 'idle', 0, extra || {});
+      else if (k === 's' && has('ART_BUILDINGS') && ART_BUILDINGS.site) sp = ART_BUILDINGS.site(t, color, age);
+      else if (k === 'b' && has('ART_BUILDINGS')) sp = ART_BUILDINGS.get(t, color, age, { prog: 1, seed: 1, food: 1, nb: t === 'palisade' || t === 'wall' || t === 'gate' ? 3 : 0, icon: true });
+      else if (k === 'r' && has('ART_TERRAIN')) sp = ART_TERRAIN.node(sim, extra.n);
+    } catch (e) { sp = null; }
+    if (!sp || !sp.c) return null;
+    const c = sp.c, r = { c, x: 0, y: 0, w: c.width, h: c.height };
+    try {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 70) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 > x0) { r.x = x0; r.y = y0; r.w = x1 - x0 + 1; r.h = y1 - y0 + 1; }
+    } catch (e) { /* keep the full canvas */ }
+    if (k !== 'r') cuts.set(key, r);
+    return r;
+  }
+  function paint(cv, k, t, color, age, extra) {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+    const s = sprite(k, t, color, age, extra);
+    if (!s) { // art not available: a lettered shield
+      g.fillStyle = color || '#777'; g.strokeStyle = '#22100f'; g.lineWidth = W / 26;
+      g.beginPath(); g.moveTo(W * .2, H * .16); g.lineTo(W * .8, H * .16); g.lineTo(W * .8, H * .55); g.quadraticCurveTo(W * .75, H * .8, W * .5, H * .92); g.quadraticCurveTo(W * .25, H * .8, W * .2, H * .55); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#f1e6cf'; g.font = `700 ${H * .36}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.slice(0, 2), W / 2, H * .5); return;
+    }
+    const pad = W * .05, f = Math.min((W - pad * 2) / s.w, (H - pad * 2) / s.h, k === 'u' ? 2.6 : 9);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(s.c, s.x, s.y, s.w, s.h, (W - s.w * f) / 2, k === 'u' ? H - pad - s.h * f : (H - s.h * f) / 2, s.w * f, s.h * f);
+  }
+
+  /* ---------- state ---------- */
+  let sim = null, page = 'orders', cmds = [], armed = 0, lastSel = '', lastAlert = null, ended = false, steps = [], advSig = '', cyc = {}, said = {}, dialogKind = '', focusBack = null;
+  const prefs = Object.assign({ sfx: .8, music: .5, sfxOn: true, musicOn: true }, store.get('prefs', {}));
+  const form = Object.assign({ map: 'green', size: 'medium', opponents: 1, level: 'easy', people: 'thornwick', rich: false, mode: 'conquest' }, store.get('form', {}));
+  if (form.mode !== 'stand') form.mode = 'conquest';
+  if (!D.MAPS[form.map]) form.map = 'green'; if (!D.SIZES[form.size]) form.size = 'medium'; if (!D.LEVELS[form.level]) form.level = 'easy'; if (!D.PEOPLES[form.people]) form.people = 'thornwick';
+  const me = () => sim.players[0];
+  const set = (el, k, v) => { if (el['_' + k] !== v) { el['_' + k] = v; if (k === 'html') el.innerHTML = v; else if (k === 'text') el.textContent = v; else if (k === 'w') el.style.width = v; else if (k === 'hidden') el.hidden = v; else if (k === 'cls') el.className = v; else el.setAttribute(k, v); } };
+  const time = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+  const dt = () => (has('SIM') && SIM.DT) || .05;
+  const num = v => Math.round(v * 10) / 10;
+  const selEnts = () => { const es = (V().sel || []).map(id => sim.ents.get(id)).filter(e => e && !(e.k !== 'r' && e.hp <= 0)); return es.length > 1 ? es.filter(e => e.k === 'u' || e.k === 'b') : es; };
+  const lvOf = e => (e.t === 'hero' ? { lv: e.lv || 1 } : null);
+  const people = () => sim.players.filter(p => !p.wild);
+
+  function applySound() {
+    if (!has('AUDIO')) return;
+    try { AUDIO.setSfx(prefs.sfxOn ? prefs.sfx : 0); AUDIO.setMusic(prefs.musicOn ? prefs.music : 0); } catch (e) { /* optional */ }
+  }
+  function soundButtons() {
+    for (const [id, k, n] of [['#b-sfx', 'sfx', 'Sound'], ['#b-music', 'music', 'Music']]) {
+      const on = prefs[k + 'On'], b = $(id);
+      set(b, 'html', `<svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#22100f" stroke-width="1.7" stroke-linejoin="round">${I[k]}${on ? '' : I.off}</g></svg>`);
+      set(b, 'aria-label', n + (on ? ' on' : ' off')); set(b, 'aria-pressed', String(on));
+    }
+  }
+  function toggleSound(k) { prefs[k + 'On'] = !prefs[k + 'On']; store.set('prefs', prefs); applySound(); soundButtons(); }
+
+  /* ---------- tooltip ---------- */
+  const tip = $('#tip'); let tipEl = null, tipSig = '';
+  function costHtml(cost) {
+    const p = sim && me();
+    return D.RES.filter(r => cost && cost[r]).map(r => `<span class="c${p && p.res[r] < cost[r] ? ' bad' : ''}">${ic(r)}${cost[r]}</span>`).join('');
+  }
+  function showTip(el) { tipEl = el; tipSig = ''; drawTip(); }
+  function hideTip(el) { if (!el || el === tipEl) { tipEl = null; tip.hidden = true; } }
+  function drawTip() {
+    if (!tipEl) return;
+    const h = tipEl.isConnected && !tipEl.hidden && tipEl._tip ? tipEl._tip() : '';
+    if (!h) { tip.hidden = true; return; }
+    if (h === tipSig && !tip.hidden) return;
+    tipSig = h; tip.innerHTML = h; tip.hidden = false;
+    const r = tipEl.getBoundingClientRect(), W = innerWidth, w = tip.offsetWidth, ht = tip.offsetHeight;
+    const box = tipEl.closest('#cmd'), top = box ? $('#dock').getBoundingClientRect().top : r.top;
+    let y = top - ht - 8; if (y < 4) y = r.bottom + 8; if (y + ht > innerHeight - 4) y = Math.max(4, innerHeight - ht - 4);
+    tip.style.left = Math.max(6, Math.min(W - w - 6, box ? r.left - 8 : r.left + r.width / 2 - w / 2)) + 'px'; tip.style.top = y + 'px';
+  }
+  function tipOn(el, fn) {
+    el._tip = fn; let timer = 0;
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(el); });
+    el.addEventListener('pointerleave', () => { clearTimeout(timer); hideTip(el); });
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) showTip(el); });
+    el.addEventListener('blur', () => hideTip(el));
+    el.addEventListener('pointerdown', e => { el._lp = false; if (e.pointerType !== 'mouse') { clearTimeout(timer); timer = setTimeout(() => { el._lp = true; showTip(el); }, 420); } });
+    const end = () => { clearTimeout(timer); if (el._lp) setTimeout(() => { hideTip(el); el._lp = false; }, 1600); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', () => { clearTimeout(timer); hideTip(el); });
+  }
+  // Click that ignores the end of a long press and gives the keyboard back to the map after a mouse click.
+  function press(el, fn) {
+    el.addEventListener('click', e => { if (el._lp) { el._lp = false; return; } fn(e); if (e.detail && el.blur) el.blur(); });
+  }
+
+  /* ---------- commands ---------- */
+  const cmd = o => (G().cmd ? G().cmd(o) : sim.cmd(0, o));
+  const err = t => { UI.toast(t, 'bad'); snd('error'); };
+  const setMode = m => { if (V().setMode) V().setMode(m); else V().mode = m; };
+  const mine = es => es.length && es.every(e => e.k !== 'r' && e.p === 0);
+  function unitStats(t, own) {
+    const s = sim && own !== false && sim.us ? sim.us(own || 0, t) : D.UNITS[t], u = D.UNITS[t];
+    const bon = u.bonus ? Object.entries(u.bonus).map(([k, v]) => `+${v} vs ${({ bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers', inf: 'infantry', vil: 'villagers', siege: 'siege' })[k]}`).join(', ') : '';
+    return `Health ${num(s.hp)} · ${u.heal ? `Heals ${num(s.heal || u.heal)} a second` : 'Attack ' + num(s.atk)}${s.rng ? ' · Range ' + num(s.rng) : ''} · Armour ${num(s.ma)}/${num(s.pa)} · Speed ${num(s.spd)}${bon ? '<br>' + bon : ''}`;
+  }
+  function place(t) {
+    const c = sim.costOf('b', t), m = sim.missing(0, c);
+    if (m) return err('Not enough ' + D.RES_NAME[m].toLowerCase());
+    snd('click'); setMode({ m: 'place', t });
+  }
+  function shortest(bs) { return bs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a)); }
+  function train(bs, id, n) {
+    for (let i = 0; i < n; i++) {
+      if (i && sim.missing(0, sim.costOf('u', id))) break;
+      if (cmd({ c: 'train', b: shortest(bs).id, id }) !== true) break;
+      if (!i) snd('click');
+    }
+  }
+  function nearest(ids, res) {
+    const u = sim.ents.get(ids[0]); let n = null;
+    try { n = sim.nearestNode(res, u.x, u.y, 40, 0, 0); } catch (e) { n = null; }
+    if (n && typeof n === 'number') n = sim.ents.get(n);
+    if (!n && res === 'f') {
+      const busy = new Set(sim.units.filter(o => o.p === 0 && o.ord).map(o => o.ord.id));
+      n = sim.blds.filter(b => b.p === 0 && b.t === 'farm' && b.done && !busy.has(b.id)).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+    }
+    if (!n) return err(`No ${D.RES_NAME[res].toLowerCase()} within reach. ${res === 'f' ? 'Build a farm.' : ''}`);
+    if (cmd({ c: 'gather', ids, id: n.id }) === true) snd('order');
+  }
+  /* The Captain: found on the map, or inside a shelter. */
+  function hero() {
+    const h = sim.ents.get(me().heroId); if (h && h.hp > 0) return h;
+    for (const b of sim.blds) if (b.p === 0 && b.gar) for (const u of b.gar) if (u.t === 'hero') return u;
+    return null;
+  }
+  const coolOf = (h, a) => Math.max(0, Math.ceil((((h.cds || {})[a] || 0) - sim.tick) * dt()));
+  const spellStats = S => `Ready again after ${S.cd} seconds · Reach ${S.r} tiles`;
+  function cast(a) {
+    const h = hero(), S = D.SPELLS[a]; if (!h) return err(me().heroAt ? 'Your Captain has fallen' : 'You have no Captain');
+    if ((h.lv || 1) < S.lv) return err(`${S.n} needs level ${S.lv}`);
+    if (cmd({ c: 'cast', id: h.id, a }) === true) snd('order'); drawCaptain(); refresh();
+  }
+  function pickHero(centre) {
+    const h = hero(); if (!h) return err(me().heroAt ? 'Your Captain has fallen' : 'You have no Captain');
+    const at = sim.ents.has(h.id) ? h : sim.blds.find(b => (b.gar || []).includes(h));
+    if (V().select) V().select([at.id]); snd('select'); if (centre && V().centerOn) V().centerOn(at.x + (at.sz || 0) / 2, at.y + (at.sz || 0) / 2); refresh();
+  }
+  const cap = {};
+  function makeCaptain() {
+    const el = $('#captain'); if (!el || !D.SPELLS) return;
+    el.innerHTML = '<button type="button" class="cp"><canvas width="112" height="112"></canvas><b></b></button><div class="cr"><div class="cs"></div><div class="bar"><i></i><span></span></div><div class="xp"><i></i></div></div>';
+    cap.el = el; cap.p = el.querySelector('.cp'); cap.cv = el.querySelector('canvas'); cap.lv = el.querySelector('.cp b'); cap.bar = el.querySelector('.bar'); cap.xp = el.querySelector('.xp i'); let at = 0;
+    press(cap.p, () => { const n = performance.now(); pickHero(n - at < 450); at = n; });
+    tipOn(cap.p, () => { const h = sim && hero(); return `<h3>Captain${touch() ? '' : '<kbd>Y</kbd>'}</h3>${h ? `<p>Level ${h.lv || 1}. ${xpText(h)}</p>` : ''}<p>${esc(D.UNITS.hero.d)}</p>`; });
+    cap.b = Object.entries(D.SPELLS).map(([a, S], i) => {
+      const b = document.createElement('button'), key = 'UIO'[i]; b.type = 'button'; b.className = 'sp'; b.innerHTML = ic(a) + '<i></i><em></em>' + `<kbd>${key}</kbd>`; el.querySelector('.cs').append(b);
+      press(b, () => cast(a)); tipOn(b, () => { const h = sim && hero(), low = h && (h.lv || 1) < S.lv; return `<h3>${esc(S.n)}${touch() ? '' : `<kbd>${key}</kbd>`}</h3>${low ? `<p class="why">Needs level ${S.lv}</p>` : ''}<p>${esc(S.d)}</p><p class="st">${spellStats(S)}</p>`; });
+      return { a, S, b };
+    });
+  }
+  const xpNext = h => D.HERO_XP[(h.lv || 1) + 1];
+  const xpText = h => (xpNext(h) ? `${Math.floor(h.xp || 0)} / ${xpNext(h)} experience` : 'Highest level');
+  function drawCaptain() {
+    if (!cap.el) return; const h = hero(), down = !h && me().heroAt > 0; set(cap.el, 'hidden', !h && !down); if (!h && !down) return;
+    if (h) cap.last = h.lv || 1; const lv = cap.last || 1; set(cap.el, 'cls', down ? 'down' : '');
+    const k = lv + me().color; if (cap.k !== k) { cap.k = k; paint(cap.cv, 'u', 'hero', me().color, me().age, { lv }); }
+    set(cap.lv, 'text', String(lv));
+    const mx = h ? maxHp(h) : 1, f = h ? Math.max(0, Math.min(1, h.hp / mx)) : 0;
+    set(cap.bar.firstChild, 'w', Math.round(f * 100) + '%'); set(cap.bar.firstChild, 'cls', hpCls(f)); set(cap.bar.lastChild, 'text', h ? Math.ceil(h.hp) + ' / ' + Math.round(mx) : me().heroAt > sim.tick ? 'Back in ' + time(Math.ceil((me().heroAt - sim.tick) * dt())) : 'No town centre');
+    const a = D.HERO_XP[lv] || 0, z = h && xpNext(h); set(cap.xp, 'w', h ? (z ? Math.max(0, Math.min(100, Math.round(((h.xp || 0) - a) / (z - a) * 100))) : 100) + '%' : '0%');
+    set(cap.p, 'aria-label', h ? `Captain, level ${lv}, ${Math.round(f * 100)}% health` : 'Captain, fallen');
+    for (const { a, S, b } of cap.b) {
+      const low = lv < S.lv, left = h ? Math.max(0, (((h.cds || {})[a] || 0) - sim.tick) * dt()) : 0;
+      set(b, 'cls', 'sp' + (low || down ? ' off' : left > 0 ? ' cool' : '')); set(b, 'style', `--p:${Math.round(Math.min(1, left / S.cd) * 100)}%`); set(b.children[2], 'text', low ? 'Lv ' + S.lv : left > 0 ? String(Math.ceil(left)) : '');
+      set(b, 'aria-label', S.n + (low ? ', needs level ' + S.lv : left > 0 ? ', ready in ' + Math.ceil(left) + ' seconds' : ''));
+    }
+  }
+  function bell() { if (cmd({ c: 'bell' }) === true) snd('order'); refresh(); }
+  function repair(ids) {
+    const u = sim.ents.get(ids[0]);
+    const b = sim.blds.filter(b => b.p === 0 && (!b.done || b.hp < sim.bs(0, b.t).hp - 1)).map(b => [Math.hypot(b.x + b.sz / 2 - u.x, b.y + b.sz / 2 - u.y), b]).sort((a, b) => a[0] - b[0])[0];
+    if (!b) return err('Nothing needs building or repair');
+    if (cmd({ c: 'help', ids, id: b[1].id }) === true) snd('order');
+  }
+  function del(ids) {
+    if (!ids.length) return;
+    if (performance.now() < armed) { armed = 0; cmd({ c: 'delete', ids }); snd('click'); } else { armed = performance.now() + 2500; snd('error'); }
+    refresh();
+  }
+  // Same rounding as the trade order in sim.js
+  const buyPrice = r => Math.round(me().price[r] * 1.15), sellPrice = r => Math.round(me().price[r] * .8);
+  const plural = (n, w) => (n === 1 ? w : /man$/.test(w) ? w.slice(0, -2) + 'en' : /(ch|s)$/.test(w) ? w + 'es' : /y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's');
+
+  function build(es) {
+    const out = [], put = (i, o) => { o.key = KEYS[i]; out[i] = o; };
+    if (!mine(es)) return out;
+    const ids = es.map(e => e.id), color = me().color, age = me().age;
+    const order = (i, icon, name, desc, act, x) => put(i, Object.assign({ kind: 'order', icon, name, desc, act }, x));
+    const delCmd = () => order(14, 'del', es.length > 1 ? 'Delete selected' : 'Delete', 'Destroys your own ' + (es[0].k === 'u' ? 'unit' : 'building') + '. Press twice.', () => del(ids), { danger: performance.now() < armed, badge: performance.now() < armed ? 'Again?' : '' });
+    if (es[0].k === 'u') {
+      const vil = es.every(e => e.t === 'villager'), anyVil = es.some(e => e.t === 'villager');
+      if (vil && page !== 'orders') {
+        (page === 'build' ? D.BUILD_MENU : D.WALL_MENU).forEach((t, i) => {
+          const b = D.BUILDINGS[t], s = sim.bs ? sim.bs(0, t) : b;
+          put(i, { kind: 'make', art: ['b', t, color, Math.max(age, b.age)], name: b.n, cost: sim.costOf('b', t), lock: sim.lock(0, 'b', t), desc: b.d, stats: `Health ${num(s.hp)}${b.pop ? ' · Room for ' + b.pop : ''}${b.atk ? ' · Attack ' + num(s.atk || b.atk) + ' · Range ' + num(s.rng || b.rng) : ''} · ${b.sz}×${b.sz} tiles`, act: () => place(t) });
+        });
+        return out;
+      }
+      if (vil) {
+        order(0, 'build', 'Build', 'Houses, camps, farms and military buildings.', () => { page = 'build'; snd('click'); refresh(); });
+        order(1, 'walls', 'Defence', 'Walls, gates, watchtowers and castles.', () => { page = 'walls'; snd('click'); refresh(); });
+        order(2, 'repair', 'Help build or repair', 'Goes to the nearest unfinished or damaged building.', () => repair(ids));
+        [['f', 'Gather food'], ['w', 'Chop wood'], ['g', 'Mine gold'], ['s', 'Quarry stone']].forEach(([r, n], i) => order(5 + i, r, n, 'Sends them to the nearest source.', () => nearest(ids, r)));
+      } else {
+        const held = es.every(e => e.hold);
+        order(2, 'patrol', 'Patrol', 'Walk back and forth between here and a place you choose, and fight on the way.', () => { snd('click'); setMode({ m: 'patrol' }); });
+        order(5, 'hold', held ? 'Hold ground: on' : 'Hold ground: off', held ? 'They fight what is in reach and never chase. Press to let them chase again.' : 'Stand here and fight only what is in reach.', () => { if (cmd({ c: 'hold', ids, on: !es.every(e => e.hold) }) === true) snd('order'); }, { on: held });
+        order(0, 'amove', 'Attack-move', 'March to a place and fight everything on the way.', () => { snd('click'); setMode({ m: 'amove' }); });
+      }
+      order(10, 'shelter', 'Shelter', 'Go inside a town centre, watchtower or castle. They heal there, and archers and villagers add arrows.', () => { snd('click'); setMode({ m: 'garrison' }); }, { lock: sim.blds.some(b => b.p === 0 && b.done && D.BUILDINGS[b.t].gar) ? null : 'Needs a town centre, tower or castle' });
+      if (anyVil) order(3, 'drop', 'Return cargo', 'Carries the load to the nearest drop-off.', () => { if (cmd({ c: 'drop', ids }) === true) snd('order'); }, { lock: es.some(e => e.carry && e.carry.n > 0) ? null : 'Not carrying anything' });
+      if (es.some(e => e.t === 'hero')) Object.entries(D.SPELLS || {}).forEach(([a, S], i) => {
+        const h = es.find(e => e.t === 'hero'), left = coolOf(h, a);
+        order(7 + i, a, S.n, S.d, () => cast(a), { lock: (h.lv || 1) < S.lv ? 'Needs level ' + S.lv : null, cool: left > 0, badge: left > 0 ? String(left) : '', stats: spellStats(S) });
+      });
+      order(vil ? 4 : 1, 'stop', 'Stop', 'Drops all orders and stands still.', () => { if (cmd({ c: 'stop', ids }) === true) snd('order'); });
+      delCmd(); return out;
+    }
+    const same = es.every(e => e.t === es[0].t), done = es.filter(e => e.done), t = es[0].t, B = D.BUILDINGS[t];
+    delCmd();
+    if (!done.length) return out;
+    if (same) {
+      (B.trains || []).forEach((id, i) => {
+        const u = D.UNITS[id], n = done.reduce((a, b) => a + b.queue.filter(q => q.id === id).length, 0);
+        put(i, { kind: 'make', art: ['u', id, color, age], name: 'Train ' + u.n.toLowerCase(), cost: sim.costOf('u', id), lock: sim.lock(0, 'u', id), desc: u.d + (touch() ? '' : ' Shift for five.'), stats: unitStats(id), badge: n ? String(n) : '', act: sh => train(done, id, sh ? 5 : 1) });
+      });
+      let slot = B.trains || t === 'market' ? 5 : 0;
+      if (t === 'market') {
+        slot = 10;
+        ['f', 'w', 's'].forEach((r, i) => {
+          const n = D.RES_NAME[r].toLowerCase(), cost = { g: buyPrice(r) }, get = sellPrice(r);
+          put(i, { kind: 'trade', icon: r, sign: '+', name: `Buy 100 ${n}`, cost, badge: String(cost.g), desc: 'Each purchase raises the price.', act: sh => { for (let k = 0; k < (sh ? 5 : 1); k++) if ((k && sim.missing(0, { g: buyPrice(r) })) || cmd({ c: 'trade', buy: r }) !== true) break; snd('click'); } });
+          put(5 + i, { kind: 'trade', icon: r, sign: '−', name: `Sell 100 ${n}`, cost: { [r]: 100 }, badge: '+' + get, desc: `Brings ${get} gold. ` + 'Each sale lowers the price.', act: sh => { for (let k = 0; k < (sh ? 5 : 1); k++) if ((k && me().res[r] < 100) || cmd({ c: 'trade', sell: r }) !== true) break; snd('click'); } });
+        });
+      }
+      for (const id of sim.techsAt(0, t)) {
+        const T = D.TECHS[id]; let i = slot;
+        const inq = done.some(b => b.queue.some(q => q.id === id));
+        if (T.to) i = 4; else slot++;
+        while (!T.to && out[i]) i = slot++;
+        if (i > 13) break;
+        put(i, { kind: 'tech', icon: T.to ? 'crown' : T.ic, name: T.to ? 'Advance to the ' + T.n : T.n, cost: sim.costOf('t', id), lock: inq ? 'Under way' : sim.lock(0, 't', id), desc: T.d, stats: `Takes ${T.time} seconds`, big: !!T.to, act: () => { if (cmd({ c: 'research', b: shortest(done).id, id }) === true) snd('click'); } });
+      }
+    }
+    if (es.some(e => D.BUILDINGS[e.t].gar)) order(12, 'out', 'Everyone out', 'Sends everyone inside back to what they were doing.', () => { for (const b of es) if ((b.gar || []).length && cmd({ c: 'ungarrison', b: b.id }) !== true) break; snd('order'); }, { lock: es.some(e => (e.gar || []).length) ? null : 'Nobody is inside' });
+    if (same && t === 'tc') order(9, 'bell', me().bell ? 'Town bell: ringing' : 'Town bell', me().bell ? 'Sounds the all clear. Villagers go back to work.' : 'Calls every villager into the nearest shelter.', bell, { on: !!me().bell });
+    if (es.every(e => D.BUILDINGS[e.t].trains)) order(13, 'rally', 'Gather point', 'Choose where new units go. Pick a resource and new villagers start work there.', () => { snd('click'); setMode({ m: 'rally' }); });
+    return out;
+  }
+
+  const btns = [];
+  function makeGrid() {
+    const g = $('#grid'), back = document.createElement('button');
+    back.type = 'button'; back.id = 'b-back'; back.innerHTML = ic('back'); back.setAttribute('aria-label', 'Back to orders'); press(back, () => { page = 'orders'; refresh(); }); g.append(back);
+    for (let i = 0; i < 15; i++) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cb empty';
+      b.innerHTML = '<canvas width="104" height="104"></canvas><span class="svg"></span><kbd></kbd><em></em><span class="lk">' + ic('lock') + '</span>';
+      const [cv, sv, kb, em] = b.children; btns.push({ b, cv, sv, kb, em, sig: '' });
+      press(b, e => run(i, e.shiftKey)); tipOn(b, () => cmdTip(cmds[i])); g.append(b);
+    }
+  }
+  function run(i, shift) {
+    const c = cmds[i]; if (!c) return false;
+    if (c.lock) err(c.lock); else c.act(shift);
+    setTimeout(() => { if (sim) refresh(); }, 0); return true;
+  }
+  function cmdTip(c) {
+    if (!c) return '';
+    return `<h3>${esc(c.name)}${touch() ? '' : `<kbd>${c.key}</kbd>`}</h3>${c.cost ? `<div class="cost">${costHtml(c.cost)}</div>` : ''}${c.lock ? `<p class="why">${esc(c.lock)}</p>` : ''}<p>${esc(c.desc || '')}</p>${c.stats ? `<p class="st">${c.stats}</p>` : ''}`;
+  }
+  function drawCmds(es) {
+    cmds = build(es);
+    for (let i = 0; i < 15; i++) {
+      const c = cmds[i], o = btns[i], poor = c && c.cost && !c.lock && sim.missing(0, c.cost);
+      const sig = c ? [c.name, c.kind, c.icon, c.art, c.lock, poor, c.badge, c.danger, c.on, c.cool].join('|') : '';
+      if (sig === o.sig) continue; o.sig = sig;
+      if (!c) { o.b.className = 'cb empty'; o.b.tabIndex = -1; o.b.removeAttribute('aria-label'); continue; }
+      o.b.tabIndex = 0;
+      o.b.className = `cb ${c.kind}${c.lock ? ' locked' : ''}${poor ? ' poor' : ''}${c.danger ? ' danger' : ''}${c.on ? ' on' : ''}${c.cool ? ' cool' : ''}${c.big ? ' big' : ''}`;
+      const ak = c.art ? c.art.join() : ''; if (o.ak !== ak) { o.ak = ak; if (c.art) paint(o.cv, ...c.art); }
+      if (c.on == null) o.b.removeAttribute('aria-pressed'); else o.b.setAttribute('aria-pressed', String(c.on));
+      o.cv.hidden = !c.art; set(o.sv, 'html', c.icon ? ic(c.icon) + (c.sign ? `<b>${c.sign}</b>` : '') : '');
+      set(o.kb, 'text', c.key); set(o.em, 'text', c.badge || '');
+      o.b.setAttribute('aria-label', c.name + (c.lock ? ', ' + c.lock : poor ? ', not enough ' + D.RES_NAME[poor].toLowerCase() : '')); o.b.setAttribute('aria-disabled', String(!!c.lock));
+    }
+    const vil = mine(es) && es.every(e => e.t === 'villager');
+    $('#grid').classList.toggle('paged', vil && page !== 'orders');
+    const tabs = $('#tabs');
+    if (vil) {
+      if (tabs._mode !== 'v') { tabs._mode = 'v'; tabs.innerHTML = ''; for (const [k, n] of [['orders', 'Orders'], ['build', 'Build'], ['walls', 'Defence']]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = k; b.textContent = n; press(b, () => { page = k; snd('click'); refresh(); }); tabs.append(b); } }
+      for (const b of tabs.children) set(b, 'aria-pressed', String(b.dataset.p === page));
+    } else { const n = 'Orders'; if (tabs._mode !== n) { tabs._mode = n; tabs.innerHTML = `<span>${n}</span>`; } }
+    $('#cmd').hidden = !cmds.some(Boolean);
+  }
+
+  /* ---------- selection panel ---------- */
+  const DOING = { w: 'Chopping wood', g: 'Mining gold', s: 'Quarrying stone', f: 'Gathering food', farm: 'Tending the farm', heal: 'Healing the wounded', build: 'Building' };
+  const one = {}, qb = [], many = [];
+  function makeSel() {
+    const o = $('#one'); one.cv = o.querySelector('canvas'); one.h = o.querySelector('h2'); one.sub = o.querySelector('.sub'); one.bar = o.querySelector('.bar'); one.stats = o.querySelector('.stats'); one.work = o.querySelector('.work'); one.prog = o.querySelector('.prog'); one.hint = o.querySelector('.hint');
+    press(o.querySelector('.portrait'), () => { const e = selEnts()[0]; if (e && V().centerOn) V().centerOn(e.x + (e.sz || 0) / 2, e.y + (e.sz || 0) / 2); });
+    $('#b-desel').innerHTML = ic('x'); press($('#b-desel'), () => { if (V().select) V().select([]); refresh(); });
+    for (let i = 0; i < 15; i++) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.hidden = true; b.innerHTML = '<canvas width="72" height="72"></canvas><span class="svg"></span><i></i>';
+      press(b, () => { const e = selEnts()[0]; if (e && e.queue && e.queue[i]) { cmd({ c: 'cancel', b: e.id, i }); snd('click'); refresh(); } });
+      tipOn(b, () => { const e = sim && selEnts()[0], q = e && e.queue && e.queue[i]; return q ? `<h3>${esc((D.UNITS[q.id] || D.TECHS[q.id]).n)}</h3><p>${touch() ? 'Tap' : 'Click'} to cancel and get the cost back.</p>` : ''; });
+      $('#queue').append(b); qb.push(b);
+    }
+  }
+  const occ = [];
+  function drawOcc(e) {
+    const cap = D.BUILDINGS[e.t].gar, box = $('#occ'), list = e.gar || []; set(box, 'hidden', !cap || !e.done); if (!cap || !e.done) return;
+    set(box, 'cls', list.length ? '' : 'none'); set(box.firstElementChild, 'html', ic('shelter') + list.length + ' / ' + cap);
+    list.forEach((u, i) => {
+      let b = occ[i];
+      if (!b) {
+        b = occ[i] = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.innerHTML = '<canvas width="60" height="60"></canvas>';
+        press(b, () => { const h = selEnts()[0]; if (h && (h.gar || [])[i] && cmd({ c: 'ungarrison', b: h.id, i }) === true) snd('order'); refresh(); });
+        tipOn(b, () => { const h = sim && selEnts()[0], o = h && h.gar && h.gar[i]; return o ? `<h3>${D.UNITS[o.t].n}</h3><p>${touch() ? 'Tap' : 'Click'} to send this one out.</p>` : ''; });
+        box.lastElementChild.append(b);
+      }
+      set(b, 'hidden', false); const k = u.t + me().age; if (b._k !== k) { b._k = k; paint(b.firstChild, 'u', u.t, me().color, me().age); b.setAttribute('aria-label', 'Send out ' + D.UNITS[u.t].n.toLowerCase()); }
+    });
+    for (let i = list.length; i < occ.length; i++) set(occ[i], 'hidden', true);
+  }
+  function manyBtn(i) {
+    if (many[i]) return many[i];
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mini-p'; b.innerHTML = '<canvas width="80" height="80"></canvas><i><u></u></i>';
+    press(b, e => { const v = V(); if (!v.select) return; snd('select'); v.select(e.shiftKey ? v.sel.filter(id => id !== b._id) : [b._id]); refresh(); });
+    $('#many').lastElementChild.append(b); return (many[i] = b);
+  }
+  const maxHp = e => (sim.maxHp ? sim.maxHp(e) : e.k === 'u' ? sim.us(e.p, e.t).hp : sim.bs(e.p, e.t).hp);
+  const hpCls = f => (f > .6 ? '' : f > .3 ? 'mid' : 'low');
+  function drawSite(e) {
+    const S = D.SITES[e.t], own = e.owner >= 0 ? sim.players[e.owner] : null, c = e.cap, pk = [e.id, e.owner, e.done].join(), who = p => (p === 0 ? 'you' : esc(names(p)));
+    if (one.pk !== pk) { one.pk = pk; paint(one.cv, 's', e.t, own ? own.color : null, !!e.done); }
+    set(one.h, 'text', S.n);
+    set(one.sub, 'html', e.t === 'shrine' ? (own ? `<i class="dot" style="background:${own.color}"></i>Held by ${who(e.owner)}` : 'Nobody holds it') : e.done ? { chest: 'Already claimed', camp: 'Cleared', ruin: 'Explored' }[e.t] : { chest: 'Unclaimed', camp: 'Guarded', ruin: 'Unexplored' }[e.t]);
+    set(one.bar, 'hidden', !c); if (c) { set(one.bar.firstChild, 'w', Math.round(c.v * 100) + '%'); set(one.bar.firstChild, 'cls', 'node'); set(one.bar.lastChild, 'text', `${e.t === 'shrine' ? 'Claimed' : 'Searched'} by ${c.p === 0 ? 'you' : names(c.p)}: ${Math.round(c.v * 100)}%`); }
+    set(one.stats, 'html', e.done ? '' : `<p class="desc">${esc(S.d)}</p>`); set(one.work, 'hidden', true);
+  }
+  function drawSel(es) {
+    const isMany = es.length > 1; $('#one').hidden = isMany; $('#many').hidden = !isMany;
+    if (isMany) {
+      const kinds = {}; es.forEach(e => (kinds[e.t] = (kinds[e.t] || 0) + 1));
+      const nm = t => (D.UNITS[t] || D.BUILDINGS[t] || D.NODES[t]).n, ord = Object.keys(kinds).sort((a, b) => kinds[b] - kinds[a]);
+      set($('#many p'), 'text', es.length + ' selected: ' + ord.slice(0, 4).map(t => kinds[t] + ' ' + plural(kinds[t], nm(t).toLowerCase())).join(', '));
+      const list = es.slice().sort((a, b) => ord.indexOf(a.t) - ord.indexOf(b.t) || a.id - b.id).slice(0, 60);
+      list.forEach((e, i) => {
+        const b = manyBtn(i), f = Math.max(0, e.hp / maxHp(e)), k = [e.k, e.t, e.p, me().age].join(); b._id = e.id; set(b, 'hidden', false);
+        if (b._k !== k + (e.lv || '')) { b._k = k + (e.lv || ''); paint(b.firstChild, e.k, e.t, sim.players[e.p].color, sim.players[e.p].age, lvOf(e)); }
+        const u = b.lastChild.firstChild; set(u, 'w', Math.round(f * 100) + '%'); set(u, 'cls', hpCls(f)); set(b, 'aria-label', `${nm(e.t)}, ${Math.round(f * 100)}% health`);
+      });
+      for (let i = list.length; i < many.length; i++) set(many[i], 'hidden', true);
+      return;
+    }
+    const e = es[0], bar = one.bar.firstChild, btx = one.bar.lastChild;
+    set(one.bar, 'hidden', false);
+    if (e.k === 's') return drawSite(e);
+    const pk = [e.id, e.t, e.p, e.lv, e.k === 'r' ? 0 : sim.players[e.p].age].join();
+    if (one.pk !== pk) { one.pk = pk; if (e.k === 'r') paint(one.cv, 'r', e.t, '#8a7', 1, { n: e }); else paint(one.cv, e.k, e.t, sim.players[e.p].color, sim.players[e.p].age, lvOf(e)); }
+    if (e.k === 'r') {
+      const N = D.NODES[e.t], f = e.n / (e.max || N.amt); set(one.h, 'text', N.n); set(one.sub, 'html', 'Gives ' + D.RES_NAME[N.r].toLowerCase());
+      set(bar, 'w', f * 100 + '%'); set(bar, 'cls', 'node'); set(btx, 'text', `${Math.ceil(e.n)} left`); set(one.stats, 'html', ''); set(one.work, 'hidden', true); return;
+    }
+    const pl = sim.players[e.p], own = e.p === 0, mx = maxHp(e), f = Math.max(0, Math.min(1, e.hp / mx)), stat = (i, v, l) => `<span title="${l}">${ic(i)}<b>${v}</b><small>${l}</small></span>`;
+    set(bar, 'w', Math.round(f * 1000) / 10 + '%'); set(bar, 'cls', hpCls(f)); set(btx, 'text', `${Math.ceil(e.hp)} / ${Math.round(mx)}`);
+    const who = own ? '' : `<i class="dot" style="background:${pl.color}"></i>${esc(pl.name || D.PEOPLES[pl.people].n)}`;
+    if (e.k === 'u') {
+      const s = (sim.stat && e.t === 'hero' && sim.stat(e)) || sim.us(e.p, e.t); set(one.h, 'text', D.UNITS[e.t].n);
+      set(one.sub, 'html', e.t === 'hero' ? (who ? who + ', level ' + (e.lv || 1) : `Level ${e.lv || 1} · ${xpText(e)}`) : who || (e.st === 'work' ? DOING[e.wk] || 'Working' : e.st === 'attack' ? 'Fighting' : e.ord && e.ord.t === 'patrol' ? 'On patrol' : e.st === 'walk' ? 'On the move' : e.hold ? 'Holding ground' : 'Idle'));
+      set(one.stats, 'html', (D.UNITS[e.t].heal ? stat('heal', num(s.heal || D.UNITS[e.t].heal) + ' a second', 'Healing') : stat('sword', num(s.atk), 'Attack')) + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour') + (s.rng ? stat('bow', num(s.rng), 'Range') : '') + (own && e.carry && e.carry.n >= 1 ? stat(e.carry.r, Math.floor(e.carry.n), 'Carried') : ''));
+      set(one.work, 'hidden', true); return;
+    }
+    const s = sim.bs(e.p, e.t), B = D.BUILDINGS[e.t];
+    set(one.h, 'text', B.n); set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : '') : 'Under construction'));
+    set(one.stats, 'html', (B.atk ? stat('bow', num(s.atk || B.atk), 'Attack') + stat('tower', num(s.rng || B.rng), 'Range') : '') + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour'));
+    set(one.work, 'hidden', !own); if (!own) return;
+    const Q = (e.done && e.queue) || [], q = Q[0];
+    set(one.prog, 'hidden', e.done && !q);
+    const pr = !e.done ? e.prog : q ? 1 - q.left / q.total : 0;
+    set(one.prog.firstChild, 'w', Math.round(pr * 1000) / 10 + '%'); set(one.prog.lastChild, 'text', !e.done ? `Building ${Math.floor(pr * 100)}%` : q ? `${(D.UNITS[q.id] || D.TECHS[q.id]).n} ${Math.floor(pr * 100)}%` : '');
+    qb.forEach((b, i) => {
+      const it = Q[i]; set(b, 'hidden', !it); if (!it) return;
+      const k = it.k + it.id + me().age; if (b._k !== k) { b._k = k; const u = it.k === 'u'; b.children[0].hidden = !u; if (u) paint(b.children[0], 'u', it.id, me().color, me().age); b.children[1].innerHTML = u ? '' : ic(D.TECHS[it.id].to ? 'crown' : D.TECHS[it.id].ic); b.setAttribute('aria-label', 'Cancel ' + (D.UNITS[it.id] || D.TECHS[it.id]).n); }
+      set(b.children[2], 'w', i ? '0%' : Math.round(pr * 100) + '%');
+    });
+    drawOcc(e);
+    set(one.hint, 'text', !e.done ? 'Send more villagers to finish it faster.' : B.trains && !Q.length ? (e.rally ? 'Gather point is set.' : touch() ? 'Use Gather point to choose where new units go.' : 'Right-click the map to set where new units go.') : '');
+  }
+  function refresh() {
+    if (!sim || G().demo) return;
+    const es = selEnts(), sig = es.map(e => e.id).join();
+    if (sig !== lastSel) { const keep = es.length && es.every(e => e.k === 'u' && e.t === 'villager') && V().mode; lastSel = sig; if (!keep) page = 'orders'; armed = 0; if (tipEl && tipEl.closest('#dock')) hideTip(); $('#grid').scrollLeft = 0; }
+    set($('#dock'), 'hidden', !es.length); document.body.classList.toggle('has-sel', !!es.length);
+    if (es.length) { drawSel(es); drawCmds(es); }
+    drawTip();
+    const m = V().mode, el = $('#mode'); set(el, 'hidden', !m);
+    if (m) {
+      const T = touch(), w = m.m === 'place' ? D.BUILDINGS[m.t].wall : 0;
+      set(el.firstChild, 'text', m.m === 'place' ? `${D.BUILDINGS[m.t].n}: ${w ? 'drag to draw a line' : T ? 'tap the map to place it' : 'click to place, Shift to place several'}` : m.m === 'amove' ? (T ? 'Tap' : 'Click') + ' where they should attack' : (T ? 'Tap' : 'Click') + ({ patrol: ' the far end of the patrol', garrison: ' a town centre, watchtower or castle to shelter in' }[m.m] || ' where new units should gather'));
+    }
+  }
+
+  /* ---------- top bar ---------- */
+  function makeTop() {
+    for (const r of D.RES) { const el = $('#r-' + r); el.innerHTML = ic(r) + '<b>0</b><small></small>'; tipOn(el, () => { if (!sim) return ''; const n = sim.workers(0)[r]; return `<h3>${D.RES_NAME[r]}</h3><p>${n || 'No'} villager${n === 1 ? '' : 's'} gathering.</p>`; }); }
+    $('#r-pop').innerHTML = ic('pop') + '<b>0/0</b>';
+    tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${me().pop >= me().cap ? (me().cap >= D.POP_MAX ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
+    $('#b-idle').innerHTML = ic('idle') + '<b>0</b>'; press($('#b-idle'), () => cycle('v')); tipOn($('#b-idle'), () => '<h3>Idle villagers<kbd>.</kbd></h3><p>Jumps to the next villager with nothing to do.</p>');
+    press($('#b-speed'), () => { const S = [1, 1.5, 2, 3], n = S[(S.indexOf(G().speed) + 1) % 4]; if (G().setSpeed) G().setSpeed(n); snd('click'); drawTop(); }); tipOn($('#b-speed'), () => '<h3>Game speed</h3>');
+    press($('#b-sfx'), () => toggleSound('sfx')); press($('#b-music'), () => toggleSound('music')); tipOn($('#b-sfx'), () => '<h3>Sound<kbd>M</kbd></h3>'); tipOn($('#b-music'), () => '<h3>Music</h3>');
+    $('#b-menu').innerHTML = ic('menu'); $('#b-menu').setAttribute('aria-label', 'Game menu'); press($('#b-menu'), () => pauseMenu()); tipOn($('#b-menu'), () => '<h3>Game menu<kbd>Esc</kbd></h3>');
+    press($('#mode button'), () => { setMode(null); refresh(); });
+  }
+  function drawTop() {
+    const p = me(), w = sim.workers(0);
+    for (const r of D.RES) { const el = $('#r-' + r); set(el.children[1], 'text', String(Math.floor(p.res[r]))); set(el.children[2], 'text', w[r] ? String(w[r]) : ''); }
+    set($('#r-pop').children[1], 'text', p.pop + '/' + p.cap); set($('#r-pop'), 'cls', 'res pop' + (p.pop >= p.cap ? ' full' : p.cap - p.pop <= 2 ? ' near' : ''));
+    let adv = null; for (const b of sim.blds) if (b.p === 0 && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
+    const a = $('#age'), f = adv ? 1 - adv.left / adv.total : 0; set(a.children[0], 'text', D.AGES[p.age]); set(a.children[1], 'text', adv ? `${D.TECHS[adv.id].n} ${Math.floor(f * 100)}%` : ''); set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : '');
+    set($('#clock'), 'text', time(sim.tick * dt()));
+    const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
+    set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
+    set($('#pausedflag'), 'hidden', !G().paused || !$('#shade').hidden || ended);
+    drawCaptain();
+    let won = null; for (const b of sim.blds) if (b.t === 'wonder' && b.done && b.hp > 0) won = b;
+    const we = $('#wonder'), wv = sim.wave; set(we, 'hidden', !won && (!wv || !!sim.over));
+    if (!won && wv) set(we, 'html', wv.n >= wv.total ? `${ic('sword')}<span>Last wave: finish them</span>` : `${ic('hourglass')}<span>Wave ${wv.n + 1} of ${wv.total} in</span><b>${time(Math.ceil((wv.at - sim.tick) * dt()))}</b>`);
+    if (won) { const left = wonderLeft(won), pl = sim.players[won.p]; set(we, 'html', `${ic('hourglass')}<span>${won.p ? `${esc(pl.name)}’s Wonder wins in` : 'Hold your Wonder for'}</span><b>${time(left)}</b>`); }
+  }
+  function wonderLeft(b) { const v = b.wonderT; return v == null ? D.WONDER_TIME : v; }
+
+  function cycle(kind) {
+    const list = kind === 'h' ? sim.blds.filter(b => b.p === 0 && b.t === 'tc') : sim.units.filter(u => u.p === 0 && (u.t === 'villager') === (kind === 'v') && u.st === 'idle' && !u.ord);
+    if (!list.length) return UI.toast(kind === 'v' ? 'No idle villagers' : kind === 'h' ? 'You have no town centre' : 'No idle soldiers');
+    let i = list.findIndex(u => u.id > (cyc[kind] || 0)); if (i < 0) i = 0;
+    const u = list[i]; cyc[kind] = u.id; snd('select');
+    if (V().select) V().select([u.id]); if (V().centerOn) V().centerOn(u.x + (u.sz || 0) / 2, u.y + (u.sz || 0) / 2); refresh();
+  }
+
+  /* ---------- adviser ---------- */
+  const own = (t, done) => sim.blds.filter(b => b.p === 0 && (!t || t.includes(b.t)) && (!done || b.done)).length;
+  const STEPS = [
+    ['Gather food', 'Select your villagers, then % the berries or sheep near your town centre.', () => me().stats.gathered.f > 0],
+    ['Train villagers until you have 8', 'Select the town centre and train more. Never let it stand idle.', () => sim.units.filter(u => u.p === 0 && u.t === 'villager').length >= 8],
+    ['Build a house', 'Select a villager, choose Build, then House. Each one makes room for five.', () => own(['house'], 1) > 0],
+    ['Explore with your Captain', 'Send your Captain (Y) to a treasure, bandit camp or ruin beyond the fields.', () => !sim.sites || !sim.sites.length || sim.sites.some(s => (s.done && s.by === 0) || s.owner === 0)],
+    ['Chop wood', 'Send three or four villagers to the trees.', () => me().stats.gathered.w > 0],
+    ['Build a mill or lumber camp', 'Place it right beside the food or trees so nobody walks far.', () => own(['mill', 'lumber'], 1) > 0],
+    ['Build a barracks', 'It costs 150 wood and trains your first soldiers.', () => own(['barracks'], 1) > 0],
+    ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
+    ['Train an army of 8', 'Mix spearmen and archers. Attack-move sends them out to fight.', () => sim.units.filter(u => u.p === 0 && u.t !== 'villager').length >= 8],
+  ];
+  function drawAdviser() {
+    const el = $('#adviser');
+    if (store.get('adviser', 'on') === 'off' || UI._advOff) { set(el, 'hidden', true); return; }
+    STEPS.forEach((s, i) => { try { if (!steps[i] && s[2]()) steps[i] = true; } catch (e) { /* stat not there yet */ } });
+    const cur = STEPS.findIndex((s, i) => !steps[i]), small = UI._advSmall, sig = [cur, small, STEPS.map((s, i) => +!!steps[i]).join('')].join('|');
+    set(el, 'hidden', false);
+    if (sig === advSig) return; advSig = sig;
+    const n = steps.filter(Boolean).length;
+    el.className = small ? 'small' : '';
+    el.innerHTML = `<button type="button" class="ah" aria-expanded="${!small}"><span>Adviser</span><b>${n}/${STEPS.length}</b></button>` + (cur < 0
+      ? '<p class="cur">Your town stands on its own feet. Now take the field.</p>'
+      : `<ol>${STEPS.map((s, i) => `<li class="${steps[i] ? 'ok' : i === cur ? 'now' : ''}"><i>${steps[i] ? ic('check') : ''}</i>${s[0]}</li>`).join('')}</ol><p class="cur"><b>${STEPS[cur][0]}. </b>${STEPS[cur][1].replace('%', touch() ? 'tap' : 'right-click')}</p>`) + '<button type="button" class="link">Dismiss the adviser</button>';
+    press(el.querySelector('.ah'), () => { UI._advSmall = !UI._advSmall; drawAdviser(); });
+    press(el.querySelector('.link'), () => { store.set('adviser', 'off'); UI._advOff = true; drawAdviser(); UI.toast('You can bring the adviser back from the menu'); });
+  }
+
+  /* ---------- dialogs ---------- */
+  function openDialog(kind, html, cls) {
+    if ($('#shade').hidden) focusBack = document.activeElement;
+    dialogKind = kind; const d = $('#dialog'); d.className = cls || ''; d.innerHTML = html; $('#shade').hidden = false; $('#hud').inert = true; $('#title').inert = true; hideTip(); d.scrollTop = 0;
+    const h = d.querySelector('h1,h2'); if (h) { h.id = 'dlg-h'; d.setAttribute('aria-labelledby', 'dlg-h'); }
+    (d.querySelector('[data-first]') || d).focus({ preventScroll: true });
+    d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { snd('click'); act(b.dataset.a); }));
+  }
+  function closeDialog() { $('#shade').hidden = true; $('#hud').inert = false; $('#title').inert = false; dialogKind = ''; if (focusBack && focusBack.focus && focusBack !== document.body && document.body.classList.contains('title')) focusBack.focus(); focusBack = null; }
+  function pauseMenu() {
+    if (!sim || G().demo) return;
+    if (G().pause) G().pause(true);
+    const adv = store.get('adviser', 'on') === 'off';
+    openDialog('pause', `<h2>Game paused</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
+      <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="load" ${G().hasSave && G().hasSave() ? '' : 'disabled'}>Load</button></div>
+      <button type="button" data-a="help">How to play</button>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
+      <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
+      <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
+      <div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div></div><p class="note" role="status"></p>`);
+    const d = $('#dialog');
+    d.querySelectorAll('[data-v]').forEach(r => r.addEventListener('input', () => { const k = r.dataset.v; prefs[k] = r.value / 100; prefs[k + 'On'] = +r.value > 0; store.set('prefs', prefs); applySound(); soundButtons(); }));
+    d.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { if (G().setSpeed) G().setSpeed(+b.dataset.s); d.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
+  }
+  const confirmBox = (h, p, yes, a) => openDialog('confirm', `<h2>${h}</h2><p>${p}</p><div class="two"><button type="button" data-first data-a="menu">Go back</button><button type="button" class="red" data-a="${a}">${yes}</button></div>`, 'narrow');
+  function resume() { closeDialog(); if (G().pause) G().pause(false); refresh(); }
+  function act(a) {
+    const note = t => { const n = $('#dialog .note'); if (n) n.textContent = t; };
+    if (a === 'resume') resume();
+    else if (a === 'save') { const ok = G().save && G().save(); note(ok ? 'Game saved.' : 'This browser does not allow saving here.'); const l = $('[data-a=load]'); if (ok && l) l.disabled = false; }
+    else if (a === 'load') { closeDialog(); if (G().load && G().load()) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
+    else if (a === 'help') help();
+    else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
+    else if (a === 'resign') confirmBox('Give up the fight?', 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
+    else if (a === 'quit') confirmBox('Leave this game?', sim.over ? 'The battle is already decided.' : 'It is saved first, so you can continue from the title screen.', 'Quit to title', 'doquit');
+    else if (a === 'menu') { if (dialogKind === 'help' && document.body.classList.contains('title')) closeDialog(); else pauseMenu(); }
+    else if (a === 'doresign') {
+      closeDialog(); if (G().pause) G().pause(false);
+      if (G().resign) G().resign(); else for (let n = 0; n < 2; n++) { for (const b of sim.blds.slice()) if (b.p === 0 && (b.gar || []).length) sim.cmd(0, { c: 'ungarrison', b: b.id }); sim.cmd(0, { c: 'delete', ids: sim.units.concat(sim.blds).filter(e => e.p === 0).map(e => e.id) }); }
+    }
+    else if (a === 'doquit') { closeDialog(); if (G().pause) G().pause(false); if (G().quit) G().quit(); if (!document.body.classList.contains('title')) UI.showMenu(); }
+    else if (a === 'again') { closeDialog(); start(); }
+    else if (a === 'look') closeDialog();
+  }
+  // Score of every player, minute by minute. The SVG stretches, so its labels are HTML.
+  function timeline() {
+    const ps = people().filter(p => Array.isArray(p.hist) && p.hist.length > 1); if (!ps.length) return '';
+    const T = Math.max(...ps.map(p => p.hist[p.hist.length - 1].t)), T0 = Math.min(...ps.map(p => p.hist[0].t)), M = Math.max(1, ...ps.flatMap(p => p.hist.map(h => h.s))), X = t => ((t - T0) / Math.max(1e-6, T - T0) * 600).toFixed(1), Y = v => (116 - v / M * 108).toFixed(1);
+    const line = p => { const d = p.hist.map((h, i) => (i ? 'L' : 'M') + X(h.t) + ' ' + Y(h.s)).join(''); return `<path d="${d}" stroke="#0d0409" stroke-width="6"/><path d="${d}" stroke="${p.color}" stroke-width="3"/>`; };
+    return `<figure class="hist"><figcaption><b>Score over time</b><span>highest ${Math.round(M)}</span></figcaption><svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Score of each player over time"><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M0 8H600M0 62H600M0 116H600" stroke="#f1e6cf" stroke-opacity=".14"/>${ps.slice().reverse().map(line).join('')}</g></svg><div><span>${Math.round(T0)} min</span><span>${Math.round(T)} min</span></div></figure>`;
+  }
+  function help() {
+    const k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ');
+    openDialog('help', `<h2>How to play</h2><div class="cols"><section><h3>With a mouse</h3><dl>
+      <dt>Left click, or drag</dt><dd>Select one, or everything in a box</dd><dt>Double click</dt><dd>Select all of that kind on screen</dd><dt>Right click</dt><dd>Move, gather, attack, build, or set a gather point. With Alt on a shelter: go inside</dd><dt>Shift</dt><dd>Queue orders, place several, train five</dd><dt>Wheel, arrows, screen edge</dt><dd>Zoom and scroll</dd></dl>
+      <h3>By touch</h3><dl><dt>Tap</dt><dd>Select, then tap a target to give the order</dd><dt>Drag, pinch</dt><dd>Scroll and zoom</dd><dt>Hold a button</dt><dd>Read what it does</dd></dl></section>
+      <section><h3>Keys</h3><dl class="keys"><dt>${k('Q W E R T')}</dt><dd>Top row of buttons; A and Z start the next rows</dd><dt>${k('.')} ${k(',')}</dt><dd>Next idle villager, next idle soldier</dd><dt>${k('H')}</dt><dd>Town centre</dd><dt>${k('G')}</dt><dd>Town bell, unless a button on show uses G</dd><dt>${k('Y')} ${k('U I O')}</dt><dd>Your Captain, and the Captain’s three skills</dd><dt>${k('Space')}</dt><dd>Jump to the last alert</dd><dt>${k('Ctrl')} + ${k('1–9')}</dt><dd>Make a group; the number recalls it</dd><dt>${k('P')} ${k('M')} ${k('Esc')}</dt><dd>Pause, mute, back or menu</dd><dt>${k('Delete')}</dt><dd>Destroy your own, press twice</dd></dl></section>
+      <section><h3>Winning</h3><p>Destroy every rival, or raise a Wonder in the Crown Age and hold it for four minutes. In Last stand, outlive 12 waves of raiders.</p><ol><li>Keep the town centre training villagers. Around twenty is a sound start.</li><li>Put camps and mills beside what you gather. Short walks win games.</li><li>Stay ahead on houses. To advance you need the food and two different buildings of your current age.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, skirmishers beat archers.</li><li>Explore with your Captain. Treasures, ruins and shrines pay well, and every fight teaches a new skill.</li><li>Bring rams against walls and castles. Swords barely scratch stone.</li><li>When raiders come, ring the town bell. Villagers shelter and shoot back.</li><li>Take healers along, and keep them behind the line.</li></ol></section></div><button type="button" class="big" data-first data-a="menu">Done</button>`, 'wide');
+  }
+
+  /* ---------- title ---------- */
+  function start() {
+    store.set('form', form); snd('click'); closeDialog(); UI.hideMenu();
+    try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound();
+    if (G().start) G().start({ map: form.map, size: form.size, opponents: +form.opponents, level: form.level, people: form.people, rich: !!form.rich, mode: form.mode });
+  }
+  function makeTitle() {
+    const seg = (name, label, opts) => `<fieldset class="seg"><legend>${label}</legend><div>${opts.map(([v, n]) => `<label><input type="radio" name="${name}" value="${v}" ${String(form[name]) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
+    $('#title').innerHTML = `<form id="board"><h1>Hearth <i>&amp;</i> Banner</h1><div class="scroll">
+      <button type="button" class="cont" id="t-cont" hidden>Continue saved game</button>
+      <fieldset class="maps"><legend>Land</legend><div>${Object.entries(D.MAPS).map(([id, m]) => `<label><input type="radio" name="map" value="${id}" ${form.map === id ? 'checked' : ''}><span>${mapArt(id)}<b>${m.n}</b></span></label>`).join('')}</div><p id="mapd"></p></fieldset>
+      <fieldset class="people"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="people" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<span><b>${p.n}</b><small>${p.d}</small></span></span></label>`).join('')}</div></fieldset>
+      <div class="segs">${seg('mode', 'Battle', [['conquest', 'Conquest'], ['stand', 'Last stand']]).replace('</fieldset>', '<p id="battled"></p></fieldset>')}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
+      <div class="go"><button type="submit" class="start">Start game</button><button type="button" id="t-help" class="plain">How to play</button></div></form>`;
+    const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; $('#battled').textContent = st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
+    f.addEventListener('change', e => { const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click'); });
+    f.addEventListener('submit', e => { e.preventDefault(); start(); });
+    $('#t-help').addEventListener('click', help); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
+  }
+
+  /* ---------- public ---------- */
+  const names = p => (sim.players[p] ? sim.players[p].name || D.PEOPLES[sim.players[p].people].n : 'A rival');
+  const once = (k, s) => { const n = performance.now(); if (said[k] && n - said[k] < s * 1000) return false; said[k] = n; return true; };
+  let bannerT = 0;
+  const UI = {
+    init() {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
+      makeTop(); makeCaptain(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
+      $('#hud').addEventListener('contextmenu', e => e.preventDefault());
+      $('#dialog').addEventListener('keydown', e => {
+        if (e.key !== 'Tab') return; const f = [...$('#dialog').querySelectorAll('button:not(:disabled),input')]; if (!f.length) return;
+        if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === $('#dialog'))) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      });
+      addEventListener('resize', () => { tipSig = ''; drawTip(); });
+      // The map clears the selection on Escape; an open build page closes first.
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && sim && !dialogKind && !V().mode && page !== 'orders' && !document.body.classList.contains('title')) { page = 'orders'; refresh(); e.preventDefault(); e.stopPropagation(); } }, true);
+    },
+    setSim(s) {
+      sim = s; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
+      $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
+      cap.k = ''; cap.last = 1; if (sim && !G().demo) UI.update(sim);
+    },
+    update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); },
+    toast(text, kind) {
+      if (kind === 'error') kind = 'bad';
+      const box = $('#toasts'), last = box.lastElementChild; if (last && last.textContent === text) { clearTimeout(last._t); last._t = setTimeout(() => last.remove(), 3200); return; }
+      const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text; box.append(t); while (box.children.length > 3) box.firstChild.remove(); t._t = setTimeout(() => t.remove(), kind === 'bad' ? 3200 : 4200);
+    },
+    banner(head, sub, kind) { const b = $('#banner'); b.hidden = true; void b.offsetWidth; b.className = kind || ''; b.innerHTML = `<b>${esc(head)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; b.hidden = false; clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 4200); },
+    event(ev) {
+      if (!sim || G().demo) return; const mineEv = ev.p === 0;
+      switch (ev.e) {
+        case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
+        case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;
+        case 'alert': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; if (once('al', 14)) UI.banner(ev.k === 'bld' ? 'Your town is under attack' : 'Your people are under attack', touch() ? '' : 'Press Space to go there', 'bad'); } break;
+        case 'built': if (mineEv && !D.BUILDINGS[ev.t].wall && !['house', 'farm', 'gate', 'wonder'].includes(ev.t)) UI.toast(D.BUILDINGS[ev.t].n + ' finished', 'good'); break;
+        case 'wonder': UI.banner(mineEv ? 'Your Wonder stands' : names(ev.p) + ' has built a Wonder', mineEv ? 'Defend it for four minutes to win.' : 'Tear it down within four minutes or lose.', mineEv ? 'good' : 'bad'); if (!mineEv) lastAlert = { x: ev.x, y: ev.y }; break;
+        case 'wave': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.n >= ev.total ? 'The last wave is coming' : `Wave ${ev.n} is coming`, touch() ? '' : 'Press Space to see where', 'bad'); break;
+        case 'wonderlost': UI.banner(mineEv ? 'Your Wonder has fallen' : names(ev.p) + '’s Wonder has fallen', '', mineEv ? 'bad' : 'good'); break;
+        case 'defeat': if (!mineEv) UI.banner(names(ev.p) + ' is defeated', '', 'good'); break;
+        case 'noroom': if (mineEv && once('room', 12)) UI.toast(me().cap >= D.POP_MAX ? 'Your population is at its limit' : 'No room for more people. Build a house.', 'bad'); break;
+        case 'loot': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); } break;
+        case 'capture': if (mineEv || ev.from === 0) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(mineEv ? 'The hearth shrine is yours. Gold will follow.' : ev.p >= 0 ? names(ev.p) + ' has taken your shrine' : 'You have lost a shrine', mineEv ? 'gold' : 'bad'); } break;
+        case 'level': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; const S = Object.values(D.SPELLS).find(q => q.lv === ev.lv); UI.toast(`Your Captain is now level ${ev.lv}${S ? '. ' + S.n + ' learned.' : ''}`, 'gold'); } break;
+        case 'herodown': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(`Your Captain has fallen. Back in ${D.HERO_BACK} seconds.`, 'bad'); } break;
+        case 'heroback': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast('Your Captain has returned', 'good'); } break;
+        case 'bell': if (mineEv) UI.toast(ev.on ? 'The bell rings. Villagers run for shelter.' : 'All clear. Everyone back to work.', ev.on ? 'bad' : 'good'); break;
+        case 'farmdry': if (mineEv && once('farm', 12)) UI.toast('A farm lies bare. Replanting takes 60 wood.', 'bad'); break;
+      }
+    },
+    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); $('#t-cont').hidden = !(G().hasSave && G().hasSave()); $('#hud').inert = true; },
+    hideMenu() { document.body.classList.remove('title'); $('#hud').inert = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
+    over(s) {
+      if (ended || G().demo) return; ended = true; if (s) sim = s; const win = sim.over && sim.over.winner === 0, wd = sim.over && sim.over.why === 'wonder';
+      const row = p => { const t = p.stats, g = D.RES.reduce((a, r) => a + (t.gathered[r] || 0), 0); return `<tr class="${sim.over && sim.over.winner === p.i ? 'win' : ''}"><th scope="row"><i class="dot" style="background:${p.color}"></i>${esc(p.i ? names(p.i) : 'You')}</th><td>${p.raid ? '' : D.AGES[p.age].replace(' Age', '')}</td><td>${p.raid ? '' : Math.round(g)}</td><td>${t.trained}</td><td>${t.kills}</td><td>${t.lost}</td><td>${t.razed}</td></tr>`; };
+      openDialog('over', `<h1 class="${win ? 'won' : 'lost'}">${win ? 'Victory' : 'Defeat'}</h1><p class="lead">${win ? (wd ? 'Your Wonder stood its ground.' : sim.over.why === 'stand' ? `You held the line through ${sim.wave ? sim.wave.total : 12} waves.` : 'No rival banner is left on the field.') : sim.wave ? (sim.wave.n ? `The raiders broke through on wave ${sim.wave.n}.` : 'Your town fell before the first wave.') : (wd ? 'A rival held their Wonder to the end.' : 'Your hearth has gone cold.')} ${time(sim.tick * dt())} played.</p>
+        <div class="tbl"><table><thead><tr><th scope="col">Player</th><th scope="col">Age</th><th scope="col">Gathered</th><th scope="col">Trained</th><th scope="col">Kills</th><th scope="col">Lost</th><th scope="col">Razed</th></tr></thead><tbody>${people().map(row).join('')}</tbody></table></div>${timeline()}
+        <div class="col"><button type="button" class="big" data-first data-a="again">Play again</button><div class="two"><button type="button" data-a="look">Look at the map</button><button type="button" data-a="doquit">Back to title</button></div></div>`, 'wide end');
+    },
+    key(e) {
+      const t = e.target, tag = t && t.tagName, k = e.key;
+      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'pause') resume(); else act(dialogKind === 'over' ? 'look' : 'menu'); return true; } return false; }
+      if (document.body.classList.contains('title') || !sim || G().demo) return false;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
+      if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;
+      if (e.altKey || e.metaKey || e.ctrlKey) return false;
+      if (k === 'Escape') {
+        if (V().mode) { setMode(null); refresh(); } else if (page !== 'orders') { page = 'orders'; refresh(); } else if ((V().sel || []).length && V().select) { V().select([]); refresh(); } else pauseMenu();
+        return true;
+      }
+      if (e.repeat && k !== '.' && k !== ',') return false;
+      const low = k.length === 1 ? k.toLowerCase() : k;
+      switch (low) {
+        case '.': case '>': cycle('v'); return true;
+        case ',': case '<': cycle('s'); return true;
+        case 'h': cycle('h'); return true;
+        case 'p': if (G().pause) G().pause(!G().paused); drawTop(); return true;
+        case 'y': { const h = hero(); pickHero(h && (V().sel || []).length === 1 && V().sel[0] === h.id); return true; }
+        case 'u': case 'i': case 'o': if (!D.SPELLS) return false; cast(Object.keys(D.SPELLS)['uio'.indexOf(low)]); return true;
+        case 'm': toggleSound('sfx'); if (prefs.sfxOn !== prefs.musicOn) toggleSound('music'); return true;
+        case ' ': { const a = lastAlert || me().alert; if (a && V().centerOn) V().centerOn(a.x, a.y); return true; }
+        case 'Delete': del(selEnts().filter(x => x.k !== 'r' && x.p === 0).map(x => x.id)); return true;
+      }
+      const pos = /^Key[A-Z]$/.test(e.code || '') ? e.code[3] : k.toUpperCase(), i = pos.length === 1 ? KEYS.indexOf(pos) : -1;
+      if (i >= 0 && selEnts().length && cmds[i]) return run(i, e.shiftKey);
+      if (pos === 'G') { bell(); return true; }
+      return false;
+    },
+  };
+  window.UI = UI;
+})();

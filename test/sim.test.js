@@ -1,0 +1,54 @@
+'use strict';
+// Run: node test/sim.test.js   Headless checks of the core rules.
+const assert = require('assert'), SIM = require('../js/sim.js'), D = require('../js/data.js');
+const mk = (n = 1, o = {}) => { const s = new SIM.Sim(Object.assign({ map: 'green', size: 'small', seed: 7, players: Array.from({ length: n }, () => ({ people: 'thornwick' })) }, o)); return s; };
+const run = (s, sec) => { for (let i = 0; i < sec * 20; i++) s.step(); };
+const vils = s => s.units.filter(u => u.p === 0 && u.t === 'villager');
+const T = {
+  gathering() { const s = mk(), v = vils(s), tc = s.blds[0]; const w = s.players[0].res.w; for (const [k, i] of [['w', 0], ['f', 1], ['g', 2], ['s', 3]]) { const n = s.nearestNode(k, tc.x + 2, tc.y + 2, 30, 0, -1); assert(n, 'node ' + k); assert.strictEqual(s.cmd(0, { c: 'gather', ids: [v[i].id], id: n.id }), true); } run(s, 120); const g = s.players[0].stats.gathered; for (const k in g) assert(g[k] > 8, `gathered ${k}: ${g[k]}`); assert(s.players[0].res.w > w); },
+  buildAndTrain() {
+    const s = mk(1, { rich: true }), tc = s.blds[0], v = vils(s).map(u => u.id); let spot; for (let r = 5; r < 14 && !spot; r++) for (let i = -r; i < r && !spot; i++) if (s.canPlace(0, 'barracks', tc.x + i, tc.y + r)) spot = [tc.x + i, tc.y + r];
+    assert.strictEqual(s.cmd(0, { c: 'build', ids: v, t: 'barracks', x: spot[0], y: spot[1] }), true); run(s, 45); const b = s.blds.find(b => b.t === 'barracks'); assert(b.done, 'barracks built');
+    assert.strictEqual(s.cmd(0, { c: 'train', b: b.id, id: 'footman' }), true); run(s, 16); assert(s.units.some(u => u.t === 'footman'));
+    assert.match(s.cmd(0, { c: 'train', b: b.id, id: 'spearman' }), /Village/); assert.match(s.cmd(0, { c: 'research', b: tc.id, id: 'age2' }), /Needs 2/);
+  },
+  farm() { const s = mk(1, { rich: true }), tc = s.blds[0], v = vils(s); let spot; for (let r = 4; r < 14 && !spot; r++) for (let i = -r; i < r && !spot; i++) if (s.canPlace(0, 'farm', tc.x + i, tc.y + r)) spot = [tc.x + i, tc.y + r]; s.cmd(0, { c: 'build', ids: [v[0].id], t: 'farm', x: spot[0], y: spot[1] }); run(s, 90); assert(s.players[0].stats.gathered.f >= 10, 'farm food ' + s.players[0].stats.gathered.f); },
+  combat() { const s = mk(2), c = s.starts[0]; const a = [], b = []; for (let i = 0; i < 6; i++) { a.push(s.addUnit('spearman', 0, c.x + 6 + i * .5, c.y + 6)); b.push(s.addUnit('knight', 1, c.x + 6 + i * .5, c.y + 9)); } s.cmd(0, { c: 'amove', ids: a.map(u => u.id), x: c.x + 8, y: c.y + 9 }); run(s, 40); assert(s.players[0].stats.kills >= 2, 'spears kill knights ' + s.players[0].stats.kills); },
+  siegeAndConquest() { const s = mk(2), t = s.blds[1], ids = []; for (let i = 0; i < 6; i++) ids.push(s.addUnit('ram', 0, t.x - 4 + i * .3, t.y + 6).id); for (let i = 0; i < 16; i++) ids.push(s.addUnit('knight', 0, t.x - 4 + i * .3, t.y + 7).id); s.cmd(0, { c: 'attack', ids, id: t.id }); run(s, 60); assert(t.dead, 'town centre razed'); const k = ids.filter(i => s.ents.has(i)); s.cmd(0, { c: 'amove', ids: k, x: t.x + 2, y: t.y + 2 }); for (let i = 0; i < 40 && !s.over; i++) { const e = s.units.find(u => u.p === 1); if (e) s.cmd(0, { c: 'attack', ids: k, id: e.id }); run(s, 4); } assert(s.over && s.over.winner === 0, 'conquest'); },
+  walls() { // a sealed ring keeps enemies out until they break it; gates open only for the owner
+    const s = mk(2, { rich: true }); s.players[0].age = 2; const i = s.starts[0]; const g = s.addBld('gate', 0, i.x + 6, i.y + 1, true); assert(s.free(g.x, g.y, 0)); assert(!s.free(g.x, g.y, 1)); },
+  saving() { const s = mk(2); vils(s).forEach((v, i) => { const n = s.nearestNode('w', v.x, v.y, 30, 0, -1); s.cmd(0, { c: 'gather', ids: [v.id], id: n.id }); }); run(s, 20); s.units.forEach(u => u.path = null); const t = SIM.load(JSON.stringify(s)); run(t, 60); assert(t.players[0].stats.gathered.w > 20); assert.strictEqual(t.nodes.length <= s.nodes.length, true); },
+  techs() { const s = mk(1, { rich: true }); const u = vils(s)[0], hp = u.hp; s.cmd(0, { c: 'research', b: s.blds[0].id, id: 'cloth' }); run(s, 16); assert.strictEqual(u.hp, hp + 15); },
+  shelter() {
+    const s = mk(1), v = vils(s), n = s.nearestNode('w', v[0].x, v[0].y, 30, 0, -1), tc = s.blds[0]; s.cmd(0, { c: 'gather', ids: v.map(u => u.id), id: n.id }); run(s, 5); const pop = s.players[0].pop;
+    assert.strictEqual(s.cmd(0, { c: 'bell' }), true); run(s, 25); assert.strictEqual(tc.gar.length, 4); assert.strictEqual(s.players[0].pop, pop); assert(!s.over);
+    const t = SIM.load(JSON.stringify(s)); assert.strictEqual(t.cmd(0, { c: 'bell' }), true); run(t, 30); assert.strictEqual(vils(t).length, 4); assert(vils(t).every(u => u.ord && u.ord.t === 'gather'), 'back to work');
+    s.killB(tc, -1); assert.strictEqual(vils(s).length, 4, 'everyone gets out of a falling building');
+  },
+  healing() { const s = mk(1), c = s.starts[0], h = s.addUnit('healer', 0, c.x + 6, c.y + 6), f = s.addUnit('footman', 0, c.x + 8, c.y + 6); f.hp = 5; run(s, 20); assert.strictEqual(f.hp, s.us(0, 'footman').hp); assert(h); },
+  patrolAndHold() {
+    const s = mk(2), c = s.starts[0], f = s.addUnit('footman', 0, c.x + 6, c.y + 6); s.cmd(0, { c: 'patrol', ids: [f.id], x: c.x + 10, y: c.y + 6 }); run(s, 14); assert.strictEqual(f.ord.t, 'patrol');
+    s.cmd(0, { c: 'hold', ids: [f.id], on: true }); const x = f.x, y = f.y; const e = s.addUnit('ram', 1, f.x + 3, f.y); e.hold = true; run(s, 3); assert(Math.hypot(f.x - x, f.y - y) < .6, 'holds its ground');
+  },
+  lastStand() {
+    const s = mk(1, { mode: 'stand', level: 'easy' }); run(s, 305); assert.strictEqual(s.wave.n, 1); assert(s.units.some(u => u.p === 1), 'raiders arrive');
+    const t = SIM.load(JSON.stringify(s)); assert.strictEqual(t.wave.n, 1); t.wave.n = 12; t.units.filter(u => u.p === 1).forEach(u => t.killU(u, 0)); run(t, 2); assert(t.over && t.over.winner === 0 && t.over.why === 'stand');
+    const l = mk(1, { mode: 'stand', level: 'brutal' }); for (let i = 0; i < 20 * 60 * 20 && !l.over; i++) { l.step(); l.ev = []; } assert(l.over && l.over.winner === 1, 'an undefended town falls');
+  },
+  captain() {
+    const s = mk(2), h = s.heroOf(0), c = s.starts[0]; assert(h && s.heroOf(1) && h.lv === 1); assert.match(s.cmd(0, { c: 'cast', id: h.id, a: 'strike' }), /level 2/);
+    const f = s.addUnit('footman', 0, h.x + 1, h.y); s.step(); assert.strictEqual(s.cmd(0, { c: 'cast', id: h.id, a: 'cry' }), true); assert(f.buff > s.tick); assert.match(s.cmd(0, { c: 'cast', id: h.id, a: 'cry' }), /Not ready/);
+    s.learnXp(0, 200, h.x, h.y); assert.strictEqual(h.lv, 3); const e = s.addUnit('knight', 1, h.x + 1.5, h.y); s.step(); const hp = e.hp; s.cmd(0, { c: 'cast', id: h.id, a: 'strike' }); assert(e.hp < hp && e.stun > s.tick); f.hp = 3; s.cmd(0, { c: 'cast', id: h.id, a: 'light' }); assert(f.hp > 30 || f.hp === s.us(0, 'footman').hp);
+    s.killU(h, 1); assert.strictEqual(s.players[0].heroId, 0); s.killU(e, 0); run(s, 58); assert(!s.heroOf(0)); run(s, 5); const n = s.heroOf(0); assert(n && n.lv === 3, 'the Captain returns at the same level');
+  },
+  sites() {
+    const s = mk(2), w = s.players.findIndex(P => P.wild); assert.strictEqual(w, 2); const got = t => s.sites.filter(c => c.t === t); for (const t of ['chest', 'camp', 'ruin', 'shrine']) assert(got(t).length, t);
+    const h = s.heroOf(0), go = c => { for (const g of c.guard) { const u = s.ents.get(g); if (u) s.killU(u, 0); } h.x = c.x; h.y = c.y; h.ord = null; h.path = null; h.hx = c.x; h.hy = c.y; h.hp = 150; };
+    const all = () => ['f', 'w', 'g', 's'].reduce((a, k) => a + s.players[0].res[k], 0); let a = all(); const ch = got('chest')[0]; go(ch); run(s, 1); assert(ch.done && ch.by === 0 && all() > a); a = all(); const ca = got('camp')[0]; go(ca); run(s, 1); assert(ca.done && all() >= a + 270);
+    const ru = got('ruin')[0]; go(ru); run(s, 1); assert(!ru.done && ru.cap); run(s, 6); assert(ru.done); const sh = got('shrine')[0]; go(sh); run(s, 7); assert.strictEqual(sh.owner, 0); const g = s.players[0].res.g; run(s, 10); assert(s.players[0].res.g > g + 5);
+    const t = SIM.load(JSON.stringify(s)); assert.strictEqual(t.sites.length, s.sites.length); assert(t.ents.get(sh.id) === t.sites.find(c => c.id === sh.id)); run(t, 5);
+    const o = JSON.parse(JSON.stringify(mk(1))); delete o.sites; o.units = o.units.filter(u => u.t !== 'hero' && u.p === 0); o.players.length = 1; delete o.players[0].heroId; delete o.players[0].heroLv; delete o.players[0].heroAt; run(SIM.load(JSON.stringify(o)), 5);
+  },
+  wildsStayOut() { const s = mk(2); s.blds.filter(b => b.p === 1).slice().forEach(b => s.killB(b, 0)); s.units.filter(u => u.p === 1).slice().forEach(u => s.killU(u, 0)); run(s, 3); assert(s.over && s.over.winner === 0, 'the wilds do not keep a game going'); },
+};
+let bad = 0; for (const k in T) { try { T[k](); console.log('ok   ' + k); } catch (e) { bad++; console.log('FAIL ' + k + ': ' + e.message + '\n' + (e.code === 'ERR_ASSERTION' ? '' : e.stack)); } } process.exit(bad ? 1 : 0);

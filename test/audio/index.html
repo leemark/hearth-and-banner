@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>Audio test</title><pre id="o">running</pre>
+<script>const errs=[];onerror=(m,s,l)=>errs.push(m+':'+l);onunhandledrejection=e=>errs.push(''+e.reason);</script>
+<script src="../../js/data.js"></script><script src="../../js/audio.js"></script>
+<script>
+const T=AUDIO._test,L=[],push0=L.push.bind(L);L.push=x=>{o.textContent+='\n'+x;if(location.protocol==='http:')fetch('/log',{method:'POST',body:x});return push0(x)};
+const db=x=>(20*Math.log10(x+1e-9)).toFixed(1).padStart(6);
+function stat(b,a=0,z=1e9){let p=0,e=0,m=0,w=0,n=0;const W=2205,l=b.getChannelData(0),r=b.getChannelData(1);
+ for(let i=(a*44100)|0;i<Math.min(l.length,z*44100);i++){const x=(l[i]*l[i]+r[i]*r[i])/2;p=Math.max(p,Math.abs(l[i]),Math.abs(r[i]));e+=x;w+=x;n++;if(n%W===0){m=Math.max(m,w/W);w=0}}
+ return {p,rms:Math.sqrt(e/n),st:Math.sqrt(m),nan:!isFinite(e)}}
+const line=(n,s,x='')=>L.push(n.padEnd(12)+'peak '+db(s.p)+'  rms '+db(s.rms)+'  loudest50ms '+db(s.st)+(s.p>.98?' CLIP':'')+(s.p<.004?' SILENT':'')+(s.nan?' NAN':'')+' '+x);
+function eng(d){const c=new OfflineAudioContext(2,d*44100,44100),e=new T.Engine(c,false),[s,m]=T.vol();e.sfx.gain.value=s*T.SFX_K;e.music.gain.value=m*T.MUS_K;return e}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{try{
+ for(const f of [()=>AUDIO.event({e:'chop'},1,0),()=>AUDIO.ui('click'),()=>AUDIO.setSfx(.7),()=>AUDIO.setMusic(.4),()=>AUDIO.event(null)])f();L.push('before start: ok');
+ if(!location.search.includes('quick'))for(const n in T.FX){const t0=performance.now();const e=eng(T.FX[n].dur+1);for(let i=0;i<T.FX[n].n;i++)e.render(n,i);const ms=(performance.now()-t0)/T.FX[n].n;e.play(n,1,0,.01);line(n,stat(await e.ctx.startRendering()),ms.toFixed(1)+'ms/variant')}
+ const mix=async(n,d,f)=>{const e=eng(d);let c=0;f(e,(...a)=>{if(e.play(...a))c++});line(n,stat(await e.ctx.startRendering()),'voices played '+c)};
+ if(!location.search.includes('quick'))await mix('60choppers',10,(e,p)=>{for(let i=0;i<600;i++)p('chop',.8,Math.random()*2-1,i/60)});
+ if(!location.search.includes('quick'))await mix('battle',15,(e,p)=>{const k=['clash','clash','thud','shot','body','ram','bash','impact','collapse','launch','horsefall'];for(let i=0;i<1500;i++)p(k[Math.random()*k.length|0],1,Math.random()*2-1,i/100);p('age',1,0,12)});
+ for(let k=0;k<2;k++){const e=eng(40);e.advance(0,40);const b=await e.ctx.startRendering();line('calm'+k,stat(b));let s='';for(let i=0;i<4;i++)s+=db(stat(b,i*10,i*10+10).rms);L.push('  per 10s '+s)}
+ {const e=eng(40);e.advance(0,12);e.setTense(true,12);e.advance(12,26);e.setTense(false,26);e.advance(26,40);const b=await e.ctx.startRendering();line('tense',stat(b,15,26));let s='';for(let i=0;i<8;i++)s+=db(stat(b,i*5,i*5+5).rms);L.push('  crossfade per 5s '+s)}
+ {const e=eng(5);let r='';for(const m of [40,52,64,76,84]){e.lute(m,.0,0);const d=e.notes['l'+m].getChannelData(0),f=440*2**((m-69)/12);let best=0,bf=0;
+   for(let c=-40;c<=40;c+=2){const g=f*2**(c/1200);let re=0,im=0;for(let i=2000;i<34000;i++){const a=2*Math.PI*g*i/T.SR;re+=d[i]*Math.cos(a);im+=d[i]*Math.sin(a)}const q=re*re+im*im;if(q>best){best=q;bf=c}}r+=' '+m+':'+bf+'c'}L.push('lute tuning'+r)}
+ // live
+ const t9=performance.now();AUDIO.start();L.push('start() ms '+(performance.now()-t9).toFixed(0));AUDIO.start();AUDIO.ui('click');await wait(1500);const E=T.engine();L.push('live state '+E.ctx.state);
+ const ev=['hit','shot','chop','mine','dig','hammer','death','collapse','treefall','placed','built','trained','tech','age','alert','wonder','wonderlost','defeat','over','noroom','farmdry','impact'];
+ for(let i=0;i<60&&!(E.bufs.wonder&&E.bufs.victory&&E.bufs.defeat);i++)await wait(250);L.push('worker prewarm done after ms '+(performance.now()-t9).toFixed(0)+' notes '+Object.keys(E.notes).length);const P=E.play;let names=[];E.play=function(n,...a){const r=P.call(this,n,...a);names.push(n);return r};
+ let miss=[];for(const x of ev){const n=names.length;AUDIO.event({e:x,p:x==='defeat'?1:0,t:'knight',k:'m',winner:0,id:'mail'},.8,.2);if(names.length===n)miss.push(x)}
+ L.push('events with no sound: '+(miss.join()||'none'));L.push('played '+names.join());
+ names.length=0;for(const x of ['built','trained','tech','noroom','alert'])AUDIO.event({e:x,p:1,t:'knight'},1,0);L.push('enemy news sounds: '+names.length);
+ for(let i=0;i<30;i++)AUDIO.event({e:'hit',p:0,k:'m'},NaN,undefined);L.push('tense '+E.isTense+' voices '+E.voices.length);
+ await E.ctx.suspend();names.length=0;AUDIO.event({e:'chop'},1,0);L.push('while suspended plays '+names.length);AUDIO.start();await wait(500);L.push('after resume '+E.ctx.state);AUDIO.event({e:'chop'},1,0);
+ AUDIO.setMusic(0);AUDIO.setSfx(0);await wait(500);
+ const f=document.createElement('iframe');document.body.append(f);const w=f.contentWindow;w.AudioContext=w.webkitAudioContext=undefined;const src=window.__src||await(await fetch('../../js/audio.js')).text();w.eval(src);w.AUDIO.start();w.AUDIO.ui('click');w.AUDIO.event({e:'chop'},1,0);L.push('no AudioContext: ok');
+}catch(x){errs.push(x.stack)}
+L.push('errors: '+(errs.join('\n')||'none'));o.textContent=L.join('\n');if(location.protocol==='http:')fetch('/done',{method:'POST',body:o.textContent})})();
+</script>

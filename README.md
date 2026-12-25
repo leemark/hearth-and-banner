@@ -1,0 +1,40 @@
+# Hearth & Banner
+
+A single-player medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town, advance through four ages and defeat up to three computer rivals.
+
+**Play it online:** https://leemark.github.io/hearth-and-banner/
+
+**To play from a copy:** double-click `index.html`. Nothing to install. (Fonts load from the web when online; the game also runs offline.)
+
+## Controls
+| Action | How |
+|---|---|
+| Select | Left click, drag a box, double-click for all of a kind |
+| Order (move, gather, attack, build, set rally) | Right click. Hold Shift to queue |
+| Move the map | Arrow keys, screen edges, middle-drag, or click the minimap |
+| Zoom | Mouse wheel or pinch |
+| Commands | Keys by position: Q W E R T / A S D F G / Z X C V B |
+| Control groups | Ctrl+1 to 9 to set, 1 to 9 to recall |
+| Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
+| Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
+| Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` |
+
+## Your Captain and the wilds
+Every player starts with a Captain, who gains levels from nearby fights and discoveries. War cry (level 1) makes nearby soldiers hit harder and run faster, Earthbreaker (level 2) hurts and stuns enemies around the Captain, and Hearthlight (level 3) heals nearby friends. A fallen Captain returns to your town centre after 60 seconds at the same level.
+
+| Place | Guards | What you get |
+|---|---|---|
+| Treasure chest | None, or wolves | Food, wood or gold. Any soldier or scout can take it |
+| Bandit camp | Five bandits | 150 gold and 120 food or wood |
+| Ruin | Two or three bandits | Only the Captain can explore it, for about five seconds: a free technology, three soldiers, stone and gold, or a map |
+| Shrine | Three bandits | Hold it for five seconds to own it. Pays about 36 gold a minute until someone takes it |
+
+## Winning
+You win by destroying every rival, or by building a Wonder in the Crown Age and holding it for four minutes.
+
+## Code
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
+
+Tests: `node test/sim.test.js` (rules), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
+
+Games save themselves every minute and when you leave the page; use Continue on the title screen.

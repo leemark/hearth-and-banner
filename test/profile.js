@@ -1,0 +1,6 @@
+// node test/profile.js [minutes]: where simulation time goes in a computer-versus-computer game
+const { Session } = require('inspector'), SIM = require('../js/sim.js'); const ses = new Session(); ses.connect();
+const s = new SIM.Sim({ map: 'green', size: 'medium', seed: 42, players: [{ people: 'thornwick', level: 'normal' }, { people: 'eshar', level: 'normal' }] });
+const M = +process.argv[2] || 14, slow = []; ses.post('Profiler.enable'); ses.post('Profiler.start');
+for (let i = 0; i < M * 1200 && !s.over; i++) { const a = performance.now(); s.step(); const d = performance.now() - a; if (d > 25) slow.push([s.tick, d | 0, s.pathWork]); s.ev = []; }
+ses.post('Profiler.stop', (e, { profile: p }) => { const self = {}, dt = p.timeDeltas, by = {}; p.nodes.forEach(n => by[n.id] = n); p.samples.forEach((id, i) => { const n = by[id], k = n.callFrame.functionName + ':' + n.callFrame.lineNumber; self[k] = (self[k] || 0) + dt[i]; }); const tot = Object.values(self).reduce((a, b) => a + b); console.log(Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 18).map(([k, v]) => (v / tot * 100).toFixed(1) + '% ' + k).join('\n')); console.log('total s', tot / 1e6, 'slow ticks', slow.length, JSON.stringify(slow.slice(0, 25))); });

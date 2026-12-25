@@ -1,0 +1,85 @@
+# Hearth & Banner: module contract
+
+Single-player isometric RTS for the browser, inspired by the classic genre. All art, names and sound are original and made in code.
+No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
+Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
+Script order: data, mapgen, sim, ai, art-terrain, art-buildings, art-units, audio, view, ui, main.
+
+| file | global | owner |
+|---|---|---|
+| js/data.js | DATA | lead (read only) |
+| js/mapgen.js, js/art-terrain.js | MAPGEN, ART_TERRAIN | world |
+| js/sim.js, js/main.js | SIM, GAME | lead |
+| js/ai.js | AI | ai |
+| js/art-buildings.js | ART_BUILDINGS | buildings |
+| js/art-units.js | ART_UNITS | units |
+| js/view.js | VIEW | view |
+| js/ui.js, index.html, style.css | UI | ui |
+| js/audio.js | AUDIO | audio |
+
+Test pages and scripts live in test/, one folder per module.
+
+## Coordinates
+World = tile floats (x,y), map is W x W. Screen iso at zoom 1: sx=(x-y)*32, sy=(x+y)*16 (tile 64x32). Height z in tiles raises by z*26 px.
+Screen right = world (+x,-y). Light comes from the screen LEFT: faces toward lower-left (+y side) are light, faces toward lower-right (+x side) are darker. Shadows fall to screen right.
+Depth sort key: x+y of an entity's CENTRE. Human player is always p=0.
+
+## Look
+Rich, painterly, warm storybook miniatures with crisp dark-brown soft outlines (rgba(40,22,14,.6)), like a hand-painted 1990s isometric RTS seen at retina resolution. Never flat clip-art. Player colour is on cloth, banners, trims, shields, roof edges.
+HUD: dark wine wood (#34182a / #4a2438), brass (#d9a441), bone text (#f1e6cf). Title font "Grenze Gotisch", body "Alegreya Sans" (Google Fonts link, with local fallbacks, must work offline).
+
+## MAPGEN.generate({map:'green', W, seed, players:n}) -> {terr:Uint8Array(W*W), nodes:[{t,x,y}], starts:[{x,y}]}
+terr: 0 ground a, 1 ground b, 2 earth c, 3 sand, 4 water (blocks). Index y*W+x. starts = integer top-left tile of each 4x4 town centre.
+Nodes with integer tile x,y for tree/gold/stone/berries (block their tile); sheep/deer have float centre positions. Deterministic from seed. Fair starts, all land-connected.
+
+## SIM (js/sim.js)  20 ticks per second, SIM.DT=0.05
+`sim = new SIM.Sim({map,size,seed,players:[{people,level|null,name}],rich:bool})` (level null = human). `sim.step()`; `sim.toJSON()`; `SIM.load(json)`.
+Fields: W, tick, map (theme key), terr, block (0 free,1 blocked,2 gate), nodeAt (Int32Array tile -> node id or 0), blds arrays below, fog (Uint8Array for player 0: 0 unexplored,1 explored,2 visible), over (null or {winner:p, why:'conquest'|'wonder'}), revealed (bool: no fog).
+sim.units, sim.blds, sim.nodes: arrays. sim.ents: Map id->entity. sim.proj: projectiles. sim.players: array.
+- unit {id,k:'u',t,p,x,y,px,py (previous-tick position, interpolate),hp,f (facing, radians, world atan2(dy,dx)),st:'idle'|'walk'|'attack'|'work', at (tick the last swing started), wk ('w','g','s','f','farm','build': kind of work when st='work'), carry:{r,n}|null, ord:{t,...}|null, q:[]}
+- building {id,k:'b',t,p,x,y (integer top-left tile),sz,hp,done:bool,prog 0..1,queue:[{k:'u'|'t',id,left,total}],rally:{x,y,id}|null,food (farm),seen (human has seen it), wonderT, hurt (tick last hit)}
+- node {id,k:'r',t,x,y,n (left),max}  (animals: float centre x,y, plus px,py,f; others integer tile)
+- projectile {x,y,tx,ty,sx,sy (start),k:'arrow'|'javelin'|'rock',t (0..1 progress),dist}
+- player {i,p:index,people,level,name,color (hex),res:{f,w,g,s},age 1..4,techs:{id:true},pop,cap,out:bool,stats:{kills,lost,razed,trained,gathered:{f,w,g,s}},ai:{} (free for AI, plain JSON),price:{f,w,s} (gold per 100),alert:{x,y,tick}|null (last time hit)}
+Queries: sim.us(p,type) final unit stats {hp,atk,ma,pa,rng,spd,time,...}; sim.bs(p,type) building stats {hp,...}; sim.costOf('u'|'b'|'t',id) -> cost; sim.afford(p,cost); sim.missing(p,cost)->res key or null; sim.canPlace(p,type,x,y)->bool (human: explored only); sim.free(x,y,p) tile walkable; sim.lock(p,'u'|'b'|'t',id) -> null if available, else short reason string (e.g. "Needs Kingdom Age"); sim.techsAt(p,btype) -> tech ids not yet done and not superseded; sim.enemyNear(p,x,y,r) -> nearest visible enemy unit; sim.workers(p) -> {f,w,g,s,idle,build}; sim.dist(entity,x,y); sim.nearestNode(kindRes or type,x,y,maxR) reachable node; sim.dropFor(p,res,x,y) nearest drop building.
+Commands: `sim.cmd(p, o)` returns true or an error string. ids = unit ids, q = append to the order queue:
+{c:'move',ids,x,y,q} {c:'amove',ids,x,y,q} {c:'attack',ids,id,q} {c:'gather',ids,id,q} (node or own farm) {c:'build',ids,t,x,y,q} places a foundation, pays, sends builders {c:'help',ids,id,q} build or repair {c:'drop',ids} return cargo {c:'stop',ids} {c:'delete',ids:[any own]} {c:'train',b,id} {c:'research',b,id} {c:'cancel',b,i} {c:'rally',ids:[buildings],x,y,id} {c:'trade',buy:'f'|'w'|'s'} (100 for price gold) {c:'trade',sell:..}
+Events: sim.ev array of {e,x,y,p,...}, drained by GAME each frame and given to VIEW.event, AUDIO.event, UI.event:
+hit{x,y,p(victim),k:'m'|'p'|'siege',b:bool building} shot{k} chop|mine|dig|hammer (work strokes, x,y) death{t,x,y,p,f} collapse{t,x,y,sz,p} treefall{x,y} placed{t,x,y,sz} built{t,x,y,sz,p,id} trained{t,x,y,p,id} tech{id,p} age{age,p} alert{x,y,p,k:'unit'|'bld'} wonder{p,x,y} (completed) wonderlost{p} defeat{p} over{winner,why} noroom{p} farmdry{p} impact{x,y} (rock lands)
+
+## AI: `AI.think(sim, p)` called by SIM once every 10 ticks per computer player (it staggers itself more by level). Uses only sim queries and sim.cmd. State in sim.players[p].ai (plain JSON).
+
+## ART (all return cached canvases, drawn at 2x: `ss`=2)
+sprite = {c:canvas, ax, ay, w, h}: logical px sizes; draw with ctx.drawImage(c, sx-ax, sy-ay, w, h).
+- ART_TERRAIN.chunk(sim, cx, cy) -> canvas for screen rect [cx*512, cy*512] size 512x512 logical iso px at zoom 1 (plus 1px bleed is caller's job), organic ground with soft blends, grass tufts, flowers, shoreline foam; transparent outside the map. null if no land there.
+- ART_TERRAIN.node(sim, node) -> sprite, anchor = ground point at tile CENTRE (animals: feet centre). Trees have several variants by position hash; gold/stone/berries shrink with n/max. ART_TERRAIN.stump(theme) -> sprite. ART_TERRAIN.water(ctx, sim, t, view{x0,y0,x1,y1 in iso px}) draws cheap animated glints. ART_TERRAIN.color(sim,i) -> css colour for the minimap tile.
+- ART_BUILDINGS.get(type, color, age, opts{prog 0..1 (1=done), seed, food 0..1 (farm), nb (walls: bitmask of joined neighbours 1=-x 2=+x 4=-y 8=+y), icon}) -> sprite, anchor = the footprint's TOP corner tile point (x,y). prog<1 shows staged scaffolding. ART_BUILDINGS.rubble(sz)->sprite. ART_BUILDINGS.fx(type) -> {smoke:[[dx,dy]] , flag:[[dx,dy]]} logical px offsets from the anchor for chimney smoke and waving flags (VIEW animates them), ART_BUILDINGS.shadow(type) -> height in tiles for ground shadow.
+- ART_UNITS.get(type, color, age, f (world facing), st, frame, extra{carry:'f'|'w'|'g'|'s'|null, wk}) -> sprite, anchor = feet centre. ART_UNITS.frames(st) -> number of frames (idle 1+, walk 8, attack 6, work 6). ART_UNITS.corpse(type,color,f) -> sprite. Humans are about 27px tall at zoom 1, cavalry about 38, siege about 60 wide.
+- ART_*.icon use: UI draws get(...) sprites scaled into buttons.
+
+## VIEW: `VIEW.init(canvas, miniCanvas)`, `VIEW.setSim(sim)`, `VIEW.draw(alpha, now, sim)`, `VIEW.event(ev)`, `VIEW.cam {x,y,z}` (world tile centre, zoom .5..2.2), `VIEW.centerOn(x,y)`, `VIEW.pick(sx,sy)` -> entity|null, `VIEW.toWorld(sx,sy)` -> {x,y}. Owns rendering, particles, fog, minimap, selection rings, hp bars, mouse/touch/keyboard camera and map input.
+State shared with UI: `VIEW.sel` (array of ids; entities can die), `VIEW.mode` (null | {m:'place',t} | {m:'amove'} | {m:'rally'} | {m:'gatherpoint'}), `VIEW.setMode(m)`, `VIEW.select(ids)`, `VIEW.onSelect` callback, `VIEW.say(text)` = UI.toast. `VIEW.inputOn` bool.
+## UI: `UI.init()`, `UI.setSim(sim)`, `UI.update(sim)` (called ~10x/s; cheap diffing, never rebuild a button under the pointer), `UI.event(ev)`, `UI.toast(text,kind)`, `UI.showMenu()`, `UI.hideMenu()`, `UI.over(sim)`, `UI.key(e)` -> true if handled. Calls GAME.
+DOM ids made by index.html: #view (full-window canvas), #mini (minimap canvas), #hud. The map canvas is full-window under the HUD.
+## AUDIO: `AUDIO.start()` (from first click), `AUDIO.event(ev, vol 0..1, pan -1..1)`, `AUDIO.ui(name:'click'|'select'|'order'|'error'|'place')`, `AUDIO.setSfx(0..1)`, `AUDIO.setMusic(0..1)`.
+## GAME (main.js): `GAME.start(opts)`, `GAME.sim`, `GAME.speed` (1,1.5,2,3), `GAME.setSpeed`, `GAME.pause(bool)`, `GAME.paused`, `GAME.save()`->bool, `GAME.hasSave()`, `GAME.load()`->bool, `GAME.quit()` (to title), `GAME.cmd(o)` -> sim.cmd(0,o) with error toast + sound, `GAME.demo` (bool: title-screen backdrop is running).
+opts: {map,size,opponents:1..3,level,people,rich,seed?}
+
+## Second round (binding)
+- data.js: new building `chapel` (3x3, trains `healer`), new unit `healer` (cls 'healer', heals nearby own units; st 'work' with wk 'heal'). BUILD_MENU has 14 entries, WALL_MENU is now defences: palisade, wall, gate, tower, castle (tab name "Defence").
+- Sheltering: BUILDINGS[t].gar = capacity (tc 15, tower 5, castle 20). b.gar = array of unit objects inside (not in sim.units/ents). Each archer or villager inside adds an arrow (up to 5). They heal inside.
+  sim.cmd: {c:'garrison',ids,id,q} walk in; {c:'ungarrison',b} everyone out (they return to their old job); {c:'ungarrison',b,i} just one; {c:'bell'} = all villagers shelter, or if the bell is already rung (player.bell true) all come out and go back to work.
+- {c:'patrol',ids,x,y} walks between here and there, attacking on the way. {c:'hold',ids,on:bool} sets u.hold: fights only what is in reach, never chases.
+- VIEW.mode adds {m:'garrison'} (click own shelter), {m:'patrol'} (click ground). Alt+right-click a shelter = garrison.
+- Events: garrison{p,x,y,id} bell{p,on} heal{x,y,p} (small, about once a second per healer).
+- Mode 'stand' (Last stand): sim.wave {n,total,at}; players[1].raid; event wave{n,total,x,y,p}; over.why 'stand'. GAME.start opts.mode 'conquest'|'stand'.
+
+## Third round: Captain and exploration (binding)
+data.js: units `hero` (the Captain) and `wolf`; SPELLS (cry, strike, light), HERO_XP, HERO_BACK, SITES (chest, camp, ruin, shrine).
+- Every real player starts with one hero. hero unit extra fields: lv 1..5, xp, cds:{cry,strike,light} = tick when ready again. player.heroId = id or 0; player.heroAt = tick when a fallen hero returns (0 if alive). Heroes cannot be trained.
+- `sim.cmd(p,{c:'cast',id,a:'cry'|'strike'|'light'})` -> true or error string ("Not ready yet", "Needs level 2").
+- Any unit may have `buff` = tick until which War cry works on it, and `stun` = tick until which it is stunned (compare with sim.tick).
+- Sites: `sim.sites` array and in sim.ents: {id,k:'s',t:'chest'|'camp'|'ruin'|'shrine',x,y (float centre, feet), done:bool (looted/explored; shrines never), owner:p|-1 (shrine), cap:{p,v 0..1}|null (capture or exploring progress), seen:bool (human has seen it)}. They do not block; not attackable, not selectable for orders except being looked at. Right-click a site = move there (amove for soldiers).
+- A neutral player exists as the LAST entry of sim.players: {wild:true, name:'The wilds', color:'#8b7f6c'}; owns wolves and bandits (footman/spearman/archer). Never show it in tables, scores or opponent lists. It has no town.
+- Events: cast{a,x,y,p,id,r} loot{t:'chest'|'camp'|'ruin',x,y,p,text} (text is a ready sentence for the player, e.g. "The Captain found 150 gold") capture{x,y,p,from} level{x,y,p,lv,id} herodown{x,y,p} heroback{x,y,p,id}
+- ART_BUILDINGS.site(t, color|null, done) -> sprite (anchor = ground centre). ART_UNITS.get handles 'hero' (extra.lv 1..5 richer gear) and 'wolf' (idle, walk, attack); hero st 'work' wk 'cast' = weapon raised high.
