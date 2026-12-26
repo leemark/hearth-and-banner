@@ -19,6 +19,9 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
 | Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` |
 
+## Help in the game
+Press `?` (or the **?** button, or Guide in the menu and How to play on the title screen) for a guide to everything in the game. Type a word or a question to search it. Pages show how things stand in your own game, such as what a wonder still needs.
+
 ## Peaceful games
 Nobody attacks in a peaceful game. The other towns are neighbours, and you win in your own time.
 
@@ -55,8 +58,8 @@ The Captain's Road is six linked missions, from rebuilding a burned village to b
 You win by destroying every rival, or by building a Wonder in the Crown Age and holding it for four minutes.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
 
-Tests: `node test/sim.test.js` (rules), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
+Tests: `node test/sim.test.js` (rules), `node test/guide.js` (the guide: links, searches and numbers), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
 
 Games save themselves every minute and when you leave the page; use Continue on the title screen.
