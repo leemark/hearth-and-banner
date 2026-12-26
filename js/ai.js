@@ -20,11 +20,12 @@
   const SOLDIERS = Object.keys(UNITS).filter(u => u !== 'villager');
   const POWER = {}; for (const u in UNITS) { const c = UNITS[u].cost; POWER[u] = u === 'villager' ? .15 : u === 'ram' ? .4 : ((c.f || 0) + (c.w || 0) + (c.g || 0) * 1.3) / 75; }
   const NCAP = { tree: 2, gold: 4, stone: 4, berries: 3, sheep: 4, deer: 4 };
-  const BASE = [null, { f: .62, w: .38, g: 0, s: 0 }, { f: .49, w: .34, g: .14, s: .03 }, { f: .46, w: .27, g: .21, s: .06 }, { f: .45, w: .26, g: .24, s: .05 }];
-  const SOFT = [0, 450, 520, 650, 800];
-  const TECH_ORDER = ['axes', 'plough', 'carts', 'picks', 'blades', 'fletching', 'mail', 'saws', 'rotation', 'shafts', 'steel', 'bodkin', 'veterans', 'longbows', 'plate', 'destriers', 'cloth', 'masonry'];
+  const BASE = [null, { f: .62, w: .38, g: 0, s: 0 }, { f: .49, w: .34, g: .14, s: .03 }, { f: .46, w: .27, g: .21, s: .06 }, { f: .45, w: .26, g: .24, s: .05 }, { f: .43, w: .26, g: .27, s: .04 }];
+  const SOFT = [0, 450, 520, 650, 800, 900];
+  const TECH_ORDER = ['axes', 'plough', 'carts', 'picks', 'blades', 'fletching', 'mail', 'saws', 'rotation', 'shafts', 'steel', 'bodkin', 'veterans', 'longbows', 'plate', 'destriers', 'cloth', 'masonry', 'irontools', 'seeddrill', 'watersaws', 'pumps'];
   // After those, for rivals above Easy in ordinary games: [upgrade, soldiers that use it, how many make it worth buying].
-  const WAR_TECHS = [['shields', 'inf', 8], ['padding', 'arc', 6], ['horseshoes', 'cav', 5], ['drill', 'inf', 10], ['barding', 'cav', 5], ['towershields', 'inf', 10], ['brigandine', 'arc', 8], ['pikes', 'spear', 6], ['masterwork', 'inf', 10], ['broadheads', 'arc', 8], ['platebarding', 'cav', 6], ['javelins', 'skirmisher', 6], ['muster', 'inf', 12], ['armoury', 'guard', 4], ['frames', 'siege', 3], ['counterweights', 'catapult', 2], ['remedies', 'healer', 2]];
+  const WAR_TECHS = [['shields', 'inf', 8], ['padding', 'arc', 6], ['horseshoes', 'cav', 5], ['drill', 'inf', 10], ['barding', 'cav', 5], ['towershields', 'inf', 10], ['brigandine', 'arc', 8], ['pikes', 'spear', 6], ['masterwork', 'inf', 10], ['broadheads', 'arc', 8], ['platebarding', 'cav', 6], ['javelins', 'skirmisher', 6], ['muster', 'inf', 12], ['armoury', 'guard', 4], ['frames', 'siege', 3], ['counterweights', 'catapult', 2], ['remedies', 'healer', 2],
+    ['flintlocks', 'gun', 6], ['rifling', 'gun', 6], ['bayonets', 'musketeer', 6], ['inoculation', 'inf', 8], ['ballistics', 'siege', 2], ['grapeshot', 'cannon', 2]];
 
   const CACHE = new WeakMap();
   const cx = b => b.x + b.sz / 2, cy = b => b.y + b.sz / 2;
@@ -257,7 +258,7 @@
     c.sort((a, b) => a[0] - b[0]);
     return c.slice(0, n).map(e => e[1]);
   }
-  const HANDS = { house: 1, mill: 1, lumber: 1, mine: 1, tower: 2, barracks: 2, range: 2, stable: 2, smithy: 2, market: 2, siege: 3, castle: 6, tc: 5, wonder: 8 };
+  const HANDS = { house: 1, mill: 1, lumber: 1, mine: 1, tower: 2, barracks: 2, range: 2, stable: 2, smithy: 2, market: 2, siege: 3, castle: 6, tc: 5, wonder: 8, university: 4, foundry: 3, bastion: 3 };
   function place(S, t, x, y) {
     const us = takeBuilders(S, x + 1, y + 1, Math.min(HANDS[t] || 2, Math.ceil(S.vils.length / 3))); if (!us.length) return false;
     const r = S.sim.cmd(S.p, { c: 'build', ids: us.map(u => u.id), t, x, y });
@@ -387,8 +388,8 @@
   }
 
   // ---- growth: ages, techs, soldiers ----------------------------------------------------------
-  function vilGoal(S) { return Math.min(64, Math.round(S.L.vils * S.st.vil * [1, 1, 1, 1.15, 1.25][S.pl.age])); }
-  function ageVils(S) { return Math.min([0, 23, 32, 40][S.pl.age], Math.round(S.L.vils * (S.pl.level === 'easy' ? [0, .82, .95, 1] : [0, .61, .76, .88])[S.pl.age] * (S.st === STYLE.boom ? 1.05 : 1))); }
+  function vilGoal(S) { return Math.min(64, Math.round(S.L.vils * S.st.vil * [1, 1, 1, 1.15, 1.25, 1.25][S.pl.age])); }
+  function ageVils(S) { return Math.min([0, 23, 32, 40, 46][S.pl.age] || 0, Math.round(S.L.vils * (S.pl.level === 'easy' ? [0, .82, .95, 1, 1] : [0, .61, .76, .88, 1])[S.pl.age] * (S.st === STYLE.boom ? 1.05 : 1))); }
 
   function trainVils(S) {
     let n = S.vils.length + (S.q.villager || 0); const goal = vilGoal(S);
@@ -399,10 +400,10 @@
     }
   }
   function ageUp(S) {
-    const { sim, p, pl, A } = S; A.goal = null; if (pl.age >= 4) return false;
+    const { sim, p, pl, A } = S; A.goal = null; if (pl.age >= (sim.mission ? 4 : 5)) return false; // the story's battles stay as they were
     const id = 'age' + (pl.age + 1);
     if (S.q[id] || !S.tcs.length) return false;
-    const late = S.sec > [0, 480, 1020, 1620][pl.age] && S.vils.length >= 14;
+    const late = S.sec > [0, 480, 1020, 1620, 2340][pl.age] && S.vils.length >= 14;
     if (S.vils.length < ageVils(S) && !late) return false;
     const c = sim.costOf('t', id); A.goal = c;
     const lock = sim.lock(p, 't', id);
@@ -411,7 +412,7 @@
       const b = S.tcs.slice().sort((a, b) => a.queue.length - b.queue.length)[0];
       if (sim.cmd(p, { c: 'research', b: b.id, id }) === true) { A.goal = null; return true; }
     }
-    A.save = S.army.length >= minArmy(S) || S.sec > [0, 270, 540, 900][pl.age] * (S.st.first > 1 ? .95 : 1);
+    A.save = S.army.length >= minArmy(S) || S.sec > [0, 270, 540, 900, 1380][pl.age] * (S.st.first > 1 ? .95 : 1);
     hold(S, c, A.save ? 1 : .5);
     return true;
   }
@@ -422,7 +423,7 @@
     const add = (t, must) => raise(S, t, H.x, H.y, 9, 22, fr, must);
     if (a === 1) { if (!has(S, 'barracks') && N >= (S.st === STYLE.rush ? 9 : 14)) add('barracks', N >= 15); return; }
     if (!has(S, 'barracks')) { add('barracks', 1); return; }
-    const busy = ['range', 'stable', 'smithy', 'market', 'siege', 'castle'].reduce((n, t) => n + pending(S, t), 0);
+    const busy = ['range', 'stable', 'smithy', 'market', 'siege', 'castle', 'university', 'foundry'].reduce((n, t) => n + pending(S, t), 0);
     if (busy >= 2) return;
     const plan = S.sim.peace ? ['market', 'chapel', 'smithy', 'stable'] : S.st.order; let k = 0; for (const t of plan) {
       if (has(S, t)) continue; k++;
@@ -434,6 +435,9 @@
       if (!has(S, 'castle') && !pending(S, 'castle')) { if (pl.res.s >= 500) raise(S, 'castle', H.x, H.y, 9, 22, fr, 1); else if (pl.res.s > 250) hold(S, { s: pl.res.s }); }
       if (has(S, 'tc') < 2 && N > 18 && (S.st === STYLE.boom || S.sec > 960 || !has(S, 'castle'))) newTown(S, has(S, 'siege') && !has(S, 'castle'));
     }
+    // The two halls that open the last age, once the castle is up or there is stone to spare.
+    if (a >= 4 && !S.sim.mission && (S.sim.peace || has(S, 'castle') || pl.res.s > 700)) { const t = ['university', 'foundry'].find(t => !has(S, t)); if (t) add(t, S.army.length >= minArmy(S) * .7); }
+    if (!S.sim.peace && a >= 5 && pl.level !== 'easy' && pl.res.s >= 320 && pl.res.g > 300 && has(S, 'castle') && has(S, 'bastion') < 2 && !pending(S, 'bastion')) raise(S, 'bastion', H.x, H.y, 7, 14, fr, 0);
     if (!S.sim.peace && a >= 2 && pl.res.s >= 110 && has(S, 'tower') < (a >= 3 ? 3 : 2) && S.sec > 480 && !pending(S, 'tower') && (a === 2 || has(S, 'castle'))) {
       const cs = (S.by.mine || []).concat(S.by.lumber || [], S.by.mill || []).filter(b => !(S.by.tower || []).some(t => hyp(t.x, t.y, b.x, b.y) < 8));
       const c = cs.length ? cs[Math.floor(rnd(A) * cs.length)] : null; if (c) raise(S, 'tower', cx(c), cy(c), 3, 6, null, 0);
@@ -448,9 +452,9 @@
   function civics(S) {
     const { sim, pl } = S, a = pl.age, H = S.home, N = S.vils.length; if (N < 14) return;
     const hs = (S.by.house || []).filter(b => b.done), near = hs.length ? hs[Math.floor(rnd(S.A) * hs.length)] : null, at = near ? [cx(near), cy(near)] : [H.x, H.y];
-    for (const [t, n] of [['garden', a + 1], ['library', a - 1], ['fountain', a - 1], ['statue', (a - 2) * 2]]) if (has(S, t) < n && !pending(S, t) && !sim.lock(S.p, 'b', t)) { raise(S, t, at[0], at[1], 2, 12, null, t === 'library'); break; }
-    if (a < 3 || N < 24) return; const L = ['archive', 'orchard', 'exchange', 'observatory', 'wonder']; if (L.some(t => pending(S, t))) return;
-    const t = L.find(t => !has(S, t) && !sim.lock(S.p, 'b', t)); if (t && (a === 4 || S.sec > 1200)) raise(S, t, H.x, H.y, 8, 24, null, a === 4);
+    for (const [t, n] of [['garden', Math.min(5, a + 1)], ['library', Math.min(3, a - 1)], ['fountain', Math.min(3, a - 1)], ['statue', Math.min(4, (a - 2) * 2)], ['coffee', 3]]) if (has(S, t) < n && !pending(S, t) && !sim.lock(S.p, 'b', t)) { raise(S, t, at[0], at[1], 2, 12, null, t === 'library'); break; }
+    if (a < 3 || N < 24) return; const L = ['archive', 'orchard', 'exchange', 'observatory', 'wonder', 'glasshouse', 'opera']; if (L.some(t => pending(S, t))) return;
+    const t = L.find(t => !has(S, t) && !sim.lock(S.p, 'b', t)); if (t && (a >= 4 || S.sec > 1200)) raise(S, t, H.x, H.y, 8, 24, null, a >= 4);
   }
   function newTown(S, must) {
     const { sim, A } = S; if (A.nf.tc > sim.tick || pending(S, 'tc') || sim.lock(S.p, 'b', 'tc')) return;
@@ -523,6 +527,9 @@
       m.archer += (c.inf + c.spear * .5) * 1.8; m.footman += c.spear * 2; m.knight *= 1 - c.spear * .7; m.scout *= 1 - c.spear * .8; m.archer *= 1 - c.arc * .4; m.spearman *= 1 - (c.inf + c.arc) * .4;
     }
     if (a >= 3) { m.scout *= .15; m.ram = S.sec > 1300 ? 1.7 : 1; m.footman *= .8; } if (a >= 4) m.catapult = .8;
+    if (a >= 5 && S.pl.level !== 'easy') { // the new weapons take over from the old. On Easy, rivals keep to the soldiers they know
+      m.musketeer = m.archer * 1.5 + 1; m.dragoon = m.knight * .5; m.cannon = .9; m.archer *= .25; m.knight *= .7; m.catapult = .2; m.ram *= .6;
+    }
     if (S.pl.res.g < 60) { m.footman *= .4; m.archer *= .4; m.knight *= .3; }
     return m;
   }
@@ -537,7 +544,7 @@
     const opts = [];
     for (const t in m) {
       if (!done(S, FROM[t]) || sim.lock(p, 'u', t)) continue;
-      if (t === 'ram' && (S.cnt.ram || 0) + (S.q.ram || 0) >= 5 || t === 'catapult' && (S.cnt.catapult || 0) + (S.q.catapult || 0) >= 4) continue;
+      if (t === 'ram' && (S.cnt.ram || 0) + (S.q.ram || 0) >= 5 || (t === 'catapult' || t === 'cannon') && (S.cnt[t] || 0) + (S.q[t] || 0) >= 4) continue;
       opts.push([m[t] / sum * (total + 4) - (S.cnt[t] || 0) - (S.q[t] || 0), t]);
     }
     opts.sort((a, b) => b[0] - a[0]);
@@ -619,7 +626,7 @@
 
   function war(S) {
     const { sim, p, A } = S, rp = rallyAt(S), W = A.wave;
-    for (const t of ['barracks', 'range', 'stable', 'siege', 'castle']) for (const b of S.by[t] || []) if (b.id > 0 && b.done && !A.ral[b.id]) { sim.cmd(p, { c: 'rally', ids: [b.id], x: rp.x, y: rp.y }); A.ral[b.id] = 1; }
+    for (const t of ['barracks', 'range', 'stable', 'siege', 'castle', 'foundry']) for (const b of S.by[t] || []) if (b.id > 0 && b.done && !A.ral[b.id]) { sim.cmd(p, { c: 'rally', ids: [b.id], x: rp.x, y: rp.y }); A.ral[b.id] = 1; }
     const set = W ? new Set(W.ids) : null, home = S.army.filter(u => !(set && set.has(u.id)));
     const foeUnits = S.foes.filter(u => u.p === A.tgt), foeArmy = foeUnits.filter(u => u.t !== 'villager'), foeB = S.foeB.filter(b => b.p === A.tgt);
     const solid = foeB.filter(b => !BUILDINGS[b.t].wall && b.t !== 'farm');
@@ -677,7 +684,7 @@
       else if (u.ord && u.ord.t === 'move') spare.push(u);
     }
     const targets = solid.length ? solid : foeB;
-    const pick = u => { let b = null, bd = 1e9; for (const t of targets) { const d = hyp(u.x, u.y, cx(t), cy(t)) - (BUILDINGS[t.t].atk ? 5 : BUILDINGS[t.t].trains ? 4 : 0) + (t.t === 'castle' && u.t !== 'ram' && u.t !== 'catapult' ? 12 : 0); if (d < bd) { bd = d; b = t; } } return b; };
+    const pick = u => { let b = null, bd = 1e9; for (const t of targets) { const d = hyp(u.x, u.y, cx(t), cy(t)) - (BUILDINGS[t.t].atk ? 5 : BUILDINGS[t.t].trains ? 4 : 0) + (t.t === 'castle' && !UNITS[u.t].cls.includes('siege') ? 12 : 0); if (d < bd) { bd = d; b = t; } } return b; };
     if (rams.length && targets.length) { const b = pick(rams[0]); sim.cmd(p, { c: 'attack', ids: rams.map(u => u.id), id: b.id }); }
     if (!spare.length) return;
     if (foeNear) { let t = foeNear[0], bd = 1e9; for (const u of foeNear) { const d = hyp(u.x, u.y, mx, my); if (d < bd) { bd = d; t = u; } } sim.cmd(p, { c: 'amove', ids: spare.map(u => u.id), x: t.x, y: t.y }); return; }

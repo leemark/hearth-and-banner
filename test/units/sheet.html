@@ -4,12 +4,12 @@
 // ?m=dirs&t=footman,archer&a=2&z=3 | m=anim&t=..&d=0 | m=all | m=corpse | m=perf
 const q=new URLSearchParams(location.search),m=q.get('m')||'all',z=+(q.get('z')||3),age=+(q.get('a')||3),T=(q.get('t')||Object.keys(DATA.UNITS).join()).split(','),W=+(q.get('w')||1600),H=+(q.get('h')||1000);
 const c=document.getElementById('c');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#718c48';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';
-const F=d=>(d-1)*Math.PI/4,dr=(s,x,y,k=z)=>g.drawImage(s.c,x-s.ax*k,y-s.ay*k,s.w*k,s.h*k),big=t=>t=='ram'||t=='catapult';
+const F=d=>(d-1)*Math.PI/4,dr=(s,x,y,k=z)=>g.drawImage(s.c,x-s.ax*k,y-s.ay*k,s.w*k,s.h*k),big=t=>t=='ram'||t=='catapult'||t=='cannon';
 const col=i=>DATA.COLORS[i%4];
 if(m=='dirs'){const cw=W/8;let y=0;T.forEach((t,i)=>{const h=(big(t)?56:t=='knight'||t=='scout'?52:40)*z;y+=h;for(let d=0;d<8;d++)dr(ART_UNITS.get(t,col(i),age,F(d),q.get('st')||'idle',+(q.get('f')||0),{v:i}),cw*(d+.5),y-10*z)})}
 if(m=='anim'){let y=0;const ds=(q.get('d')||'0').split(',').map(Number);T.forEach((t,i)=>ds.forEach(d=>{const h=(big(t)?56:t=='knight'||t=='scout'?52:42)*z;y+=h;let x=0;const cw=W/14;for(let f=0;f<14;f++)dr(ART_UNITS.get(t,col(i),age,F(d),f<8?'walk':'attack',f<8?f:f-8,{v:i}),cw*(f+.5),y-10*z)}))}
 if(m=='work'){let y=0;['w','g','f','farm','build'].forEach((k,i)=>{y+=42*z;for(let f=0;f<6;f++)for(let s=0;s<2;s++)dr(ART_UNITS.get('villager',col(i),age,F([0,3][s]),'work',f,{wk:k,v:i}),W/16*(f+.5+s*6),y-10*z);['w','g','f','s'].forEach((r,n)=>dr(ART_UNITS.get('villager',col(i),age,F([1,3,5,7,0][i]),'walk',n*2,{carry:r,v:i}),W/16*(12.5+n),y-10*z))})}
-if(m=='ages'){T.forEach((t,i)=>{for(let a=1;a<5;a++)for(let d=0;d<2;d++)dr(ART_UNITS.get(t,col(i),a,F([1,5][d]),'idle',0,{v:i}),W/8*(a-.5+d*4),(i+1)*44*z-10*z)})}
+if(m=='ages'){T.forEach((t,i)=>{for(let a=1;a<6;a++)for(let d=0;d<2;d++)dr(ART_UNITS.get(t,col(i),a,F([1,5][d]),'idle',0,{v:i}),W/10*(a-.5+d*5),(i+1)*44*z-10*z)})}
 if(m=='corpse')T.forEach((t,i)=>{for(let d=0;d<8;d++)dr(ART_UNITS.corpse(t,col(i),F(d)),W/8*(d+.5),(i+.6)*H/T.length)});
 if(m=='all'){T.forEach((t,i)=>{const y=(i+.75)*H/T.length;for(let d=0;d<8;d++)['idle','walk','attack'].forEach((s,k)=>dr(ART_UNITS.get(t,col(i),age,F(d),s,k+1,{v:d,wk:'w'}),W/24*(d*3+k+.5),y,1))})}
 if(m=='heal'){[2,3,4].forEach((a,i)=>{for(let d=0;d<8;d++)dr(ART_UNITS.get('healer',col(i),a,F(d),'idle',0),W/8*(d+.5),(i+.8)*44*z)});for(let f=0;f<6;f++){dr(ART_UNITS.get('healer',col(0),2,F(3),'work',f,{wk:'heal'}),W/12*(f+.5),3.95*44*z);dr(ART_UNITS.get('healer',col(1),4,F(0),'work',f,{wk:'heal'}),W/12*(f+6.5),3.95*44*z)}for(let d=0;d<8;d++)dr(ART_UNITS.get('healer',col(3),3,F(d),'walk',d),W/16*(d+.5),4.85*44*z),dr(ART_UNITS.corpse('healer',col(3),F(d)),W/16*(d+8.5),4.7*44*z)}

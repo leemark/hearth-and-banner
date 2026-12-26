@@ -97,7 +97,7 @@
 
   /* ---------- discoveries ---------- */
   function lock(s, p, id) {
-    const P = s.players[p], T = DISC[id]; if (P.disc[id]) return 'Already known'; if (T.tier > P.age && T.tier < 5) return 'Needs ' + D.AGES[T.tier];
+    const P = s.players[p], T = DISC[id]; if (P.disc[id]) return 'Already known'; if (T.tier > P.age && D.AGES[T.tier]) return 'Needs ' + D.AGES[T.tier];
     const miss = T.need.filter(k => !P.disc[k]); return miss.length ? 'Needs ' + miss.map(k => DISC[k].n).join(' and ') : null;
   }
   function learned(s, p, id) {
@@ -125,12 +125,13 @@
   // knowledge a minute, with the parts the panel lists
   function sources(s, p) {
     const P = s.players[p], has = t => s.own(p, t, true), L = [['Your people', 3 + P.pop * .12]], add = (n, v) => { if (v) L.push([n, v]); };
-    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1);
+    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1);
     add('Friendships', others(s, p).reduce((n, q) => n + rank(s, p, q) * 1.5, 0)); const k = mul(s, p, 'knowx'); if (k > 1) add('Wonders and philosophy', L.reduce((n, l) => n + l[1], 0) * (k - 1)); return L;
   }
   const study = (s, p, dt) => {
     const P = s.players[p], r = s.peace.rate[p] = sources(s, p).reduce((n, l) => n + l[1], 0); let id = P.study.cur;
-    if (id && lock(s, p, id)) id = P.study.cur = null;
+    if (id && lock(s, p, id)) { P.study.plan = (P.study.plan || []).concat(id); id = P.study.cur = null; } // an older save may be studying something that needs more now
+    if (!id && P.study.plan && P.study.plan.length) { plan(s, p, P.study.plan[P.study.plan.length - 1]); id = P.study.cur; } // carry on once a new age allows it
     if (!id && P.level) { const l = Object.keys(DISC).filter(k => !lock(s, p, k)).sort((a, b) => DISC[a].cost - DISC[b].cost); id = P.study.cur = l[0] || null; }
     if (!id) { P.study.spare = Math.min(15, (P.study.spare || 0) + r * dt / 60); return; } // thoughts are kept for a while
     const g = P.study.got; g[id] = (g[id] || 0) + r * dt / 60 + (P.study.spare || 0); P.study.spare = 0; if (g[id] >= DISC[id].cost) learned(s, p, id);

@@ -43,20 +43,36 @@ You begin with a town centre, four villagers, a scout and your Captain.
 7. Save ${cost(TECHS.age2.cost)} and [[ages|move to the Village Age]].
 In a peaceful game, also press \`K\` early and [[discoveries|choose a discovery]]. Your people think about it while they work.
 The adviser at the top left follows the same steps and ticks them off.` },
-    { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom era level up town 2 different buildings', t: `
-A new age opens new buildings, people, upgrades and discoveries. There are four: ${AGES.slice(1).join(', ')}.
+    { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom enlightenment era level up town 2 different buildings', t: `
+A new age opens new buildings, people, upgrades and discoveries. There are five: ${AGES.slice(1).join(', ')}.
 1. Finish **two different** buildings of the age you are in now. Two of the same kind count once.
 2. Save up the cost.
 3. Select the [[b-tc|town centre]] and press the crown button (\`T\`).
 | To reach | Cost | Build two different ones of these |
-${[2, 3, 4].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 1).map(t => low(BUILDINGS[t].n)).concat(a === 4 ? 'a second town centre' : [])))).join('\n')}
-Houses, farms, walls, gates, gardens and fountains do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange'].map(t => BUILDINGS[t].n))} belong to peaceful games only.
-While the town centre is working on the new age it does not train villagers, unless you have a second one.` },
+${[2, 3, 4, 5].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 1).map(t => low(BUILDINGS[t].n)).concat(a === 4 ? 'a second town centre' : [])))).join('\n')}
+Houses, farms, walls, gates, gardens and fountains do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange', 'observatory'].map(t => BUILDINGS[t].n))} belong to peaceful games only.
+While the town centre is working on the new age it does not train villagers, unless you have a second one.
+The last step is described in [[enlightenment|the Enlightenment Age]].` },
+    { id: 'enlightenment', g: 'town', n: 'The Enlightenment Age', k: 'fifth age five last age enlightenment science university foundry guns gunpowder brick new late game end', t: `
+The fifth and last age. Your town turns to brick and slate, and new ideas arrive from all sides.
+To get there, finish two different buildings of the ${AGES[4]}. In a peaceful game the ${B('university')} and the ${B('foundry')} are the cheapest two. Then pay ${cost(TECHS.age5.cost).replace(', ', ' and ')} at the town centre.
+## In every game
+- The ${B('university')} (${AGES[4]}) has ${and(Object.keys(TECHS).filter(t => TECHS[t].at === 'university').map(T))}.
+- The ${B('foundry')} (${AGES[4]}) casts tools that speed up all gathering, and later ${U('cannon').replace('Cannon]]', 'cannon]]')}. It is under **Defence**.
+- The mill, lumber camp and mining camp each get one more upgrade: ${and(['seeddrill', 'watersaws', 'pumps'].map(T))}.
+## In a peaceful game
+- Five more [[discoveries|discoveries]]: ${and(Object.keys(DISC).filter(t => DISC[t].tier === 5).map(X))}. Learning all five opens the way to ${X('golden')}.
+- Two more [[wonders|wonders]], the ${B('glasshouse')} and the ${B('opera')}.
+- The ${B('coffee')}, a new kind of [[comforts|comfort]] that also brings knowledge.
+## In a war
+- ${U('musketeer')}s, ${U('dragoon')}s and ${U('cannon')}s. See [[fight|which soldiers beat which]].
+- The ${B('bastion')}, a small fort with cannon on the roof.
+Rivals can reach this age too, though not in the [[campaign|story campaign]]. Rivals on Easy never train soldiers with guns and do not build bastions.` },
     { id: 'win', g: 'start', n: 'Ways to win', ask: 'How do I win?', k: 'victory goal objective finish end game conquest wonder', t: `
 ## Peaceful games
 Reach any one of these five. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
 - **A golden age:** work through the [[discoveries|discoveries]] to the last one.
-- **City of wonders:** finish three of the five [[wonders|wonders]].
+- **City of wonders:** finish three of the seven [[wonders|wonders]].
 - **One table:** become [[friends|allies]] with every neighbour.
 - **Merchant town:** earn 3,000 gold from [[trade|trade routes]].
 - **A town of renown:** reach 800 [[renown|renown]].
@@ -200,8 +216,8 @@ ${[...new Set(Object.values(TECHS).filter(t => !t.to).map(t => t.at))].map(b => 
 A good first set is ${T('axes')}, ${T('plough')} and ${T('carts')}.
 ## Stronger soldiers
 The ${B('smithy')} makes weapons and armour for whole groups of soldiers. Many come in steps, and buying one shows the next.
-${[['Swords, spears and lances', 'blades'], ['Bows and javelins', 'fletching'], ['Armour for every soldier', 'mail'], ['Shields for infantry', 'shields'], ['Coats for archers and skirmishers', 'padding'], ['Armour for horses', 'barding']].map(([n, t]) => `- **${n}:** ${and(steps(t).map(T))}`).join('\n')}
-The barracks, archery range, stable, siege workshop, chapel and castle have upgrades for the people they train. The page of each soldier lists everything that helps them. Your Captain counts as infantry. Rivals on Easy buy only a few of these, so they are an edge for you.
+${[['Swords, spears and lances', 'blades'], ['Bows and javelins', 'fletching'], ['Armour for every soldier', 'mail'], ['Shields for infantry', 'shields'], ['Coats for archers and skirmishers', 'padding'], ['Armour for horses', 'barding'], ['Muskets', 'rifling']].map(([n, t]) => `- **${n}:** ${and(steps(t).map(T))}`).join('\n')}
+The barracks, archery range, stable, siege workshop, foundry, chapel and castle have upgrades for the people they train. The page of each soldier lists everything that helps them. Your Captain counts as infantry. Rivals on Easy buy only a few of these, so they are an edge for you.
 ## Good to know
 Upgrades are different from [[discoveries|discoveries]], which belong to peaceful games and cost knowledge instead of resources. [[ruins|Ruins]] and [[friends|friends]] can give you an upgrade for free.` },
     { id: 'cheats', g: 'town', n: 'Cheats: free resources', ask: 'Are there cheats?', k: 'cheat code codes free extra unlimited resources give myself food wood gold stone conquest sandbox', t: `
@@ -228,7 +244,7 @@ A good order of things:
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]].
 There are [[win|five ways to win]]. Pick the one you enjoy.
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
-    { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory three wonders city of wonders', t: `
+    { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
 1. Reach the ${AGES[3]}. See [[ages|moving to the next age]].
 2. Learn the discovery the wonder needs. Press \`K\` and click it: your people study everything on the way there first.
@@ -241,7 +257,7 @@ ${MARVELS.map(t => row(B(t), AGES[BUILDINGS[t].age].replace(' Age', ''), BUILDIN
 ${MARVELS.map(t => `- **${BUILDINGS[t].n}:** ${t === 'wonder' ? 'It has no other effect, but it counts as one of the three.' : BUILDINGS[t].d.replace('A wonder. ', '')}`).join('\n')}
 Each finished wonder also brings 60 renown at once and 8 a minute, and pleases the homes around it. You can build one of each kind.
 ## The quickest way to three
-${and(['archive', 'orchard', 'exchange'].map(B))} all belong to the ${AGES[3]}, so you do not need the ${AGES[4]}. ${X('architecture')} makes building 40% faster, but it does need the ${AGES[4]}.
+${and(['archive', 'orchard', 'exchange'].map(B))} all belong to the ${AGES[3]}, so you do not need a later age. ${X('architecture')} makes building 40% faster, but it does need the ${AGES[4]}.
 ## In a conquest game
 There is one [[b-wonder|Wonder]], in the ${AGES[4]}. Finish it and hold it for four minutes to win. It is under **Build**, and rivals will come for it.` },
     { id: 'discoveries', g: 'peace', n: 'Discoveries', ask: 'How do discoveries work?', k: 'discover research study learn tech tree technology science knowledge k key book idea golden age', live: 'learning', t: `
@@ -252,7 +268,7 @@ Discoveries are the tree of ${Object.keys(DISC).length} ideas in a peaceful game
 - Each column needs its age. You cannot study a ${AGES[3]} idea in the ${AGES[2]}.
 - You can change your mind at any time. Progress is kept.
 - If nothing is chosen, the book glows. A little knowledge is saved up while you decide.
-- The last one, ${X('golden')}, wins the game. It needs all four ideas of the ${AGES[4]}.
+- The last one, ${X('golden')}, wins the game. It needs all five ideas of the ${AGES[5]}.
 See [[knowledge|getting knowledge faster]] and [[ref-discs|the full list]].` },
     { id: 'knowledge', g: 'peace', n: 'Getting knowledge faster', k: 'knowledge a minute research speed faster discoveries slow library libraries science study quicker', t: `
 The number under the discovery tree (\`K\`) shows how much knowledge you get each minute, and from where.
@@ -260,10 +276,13 @@ The number under the discovery tree (\`K\`) shows how much knowledge you get eac
 | Your town | 3, plus about 1 for every 8 people |
 | ${B('library')} | 4 each, up to three |
 ${BOOKS ? `| [[library|Scholars]] in libraries | ${D.SCHOLAR} each, up to ${D.SCHOLARS_MAX} |\n` : ''}| ${B('chapel')} | 1.5 each, up to two |
+| ${B('university')} | 6, for the first one |
+| ${B('coffee')} | 2 each, up to three |
 | [[comforts|Happy homes]] | 0.1 for each comfort near each home |
 | [[friends|Friendships]] | 1.5 for each step with each neighbour |
 | ${X('tally')} | 2 |
-On top of that, ${X('philosophy')} adds 15%, the ${B('archive')} 40% and the ${B('observatory')} 25%.
+| ${B('glasshouse')} | 5 |
+On top of that, ${X('philosophy')} adds 15%, ${X('method')} 20%, the ${B('archive')} 40% and the ${B('observatory')} 25%.
 A good plan is ${X('tally')}, then ${X('writing')}, then three libraries.` },
     { id: 'library', g: 'peace', n: 'What libraries do', ask: 'What do libraries do?', k: 'library libraries scholar scholars study book books write writing knowledge use purpose for inside', t: `
 A library makes discoveries come sooner. Learn ${X('writing')}, then find it under **Town** (${bc('library')}).
@@ -278,6 +297,7 @@ Each scholar brings ${D.SCHOLAR} knowledge a minute, for up to ${D.SCHOLARS_MAX}
 Select the library and choose a book. The scholars inside write it instead of studying, and nothing happens while nobody is inside. Every book brings ${D.BOOK_FAME} renown as well.
 | Book | Cost | What it does | With four scholars |
 ${Object.values(BOOKS).map(b => row(b.n, cost(b.cost), b.d, b.work / 240 === 1 ? '1 minute' : b.work / 240 + ' minutes')).join('\n')}
+${X('press')} makes the scholars write twice as fast.
 Each is written once, except the copies. For those you need another finished book, and a neighbour you have met.` : ''}` },
     { id: 'comforts', g: 'peace', n: 'Happy homes and comforts', ask: 'What does “No comforts near” mean?', k: 'comfort comforts no comforts near happiness happy home homes house pleases more home charm garden fountain beautiful town design layout place houses of 4', t: `
 In a peaceful game, houses like to be close to pleasant places. Each kind of pleasant place near a house is one **comfort**, and a house can have up to four.
@@ -429,6 +449,9 @@ It stays yours after you leave, until somebody else claims it the same way. Othe
 | ${U('knight')} | Nearly everything | Spearmen |
 | ${U('ram')} | Buildings only | Soldiers on foot |
 | ${U('catapult')} | Buildings and crowds | Anything that gets close |
+| ${U('musketeer')} | Knights and most infantry | Skirmishers, royal guards, cannon |
+| ${U('dragoon')} | Archers, catapults and cannon | Spearmen, knights, royal guards |
+| ${U('cannon')} | Buildings, archers and musketeers | Cavalry, infantry up close |
 ## Orders for soldiers
 - **Attack-move** (\`Q\`, then click): march and fight everything on the way. Use this for armies. A plain move walks past enemies.
 - **Patrol** (\`E\`): walk back and forth between two places and fight on the way.
@@ -437,16 +460,16 @@ It stays yours after you leave, until somebody else claims it the same way. Othe
 - Mix spearmen in front with archers behind.
 - Buy [[upgrades|upgrades]] at the [[b-smithy|smithy]] for the soldiers you have most of, and look at the building that trains them too.
 - Bring a [[u-healer|healer]] or two and keep them behind the line.
-- A catapult’s rocks hurt your own people as well.` },
+- A catapult’s rocks and a cannon’s iron balls hurt your own people as well.` },
     { id: 'defend', g: 'war', n: 'Defending your town', k: 'defend defence defense wall walls gate tower castle town bell shelter garrison raid under attack protect villagers', t: `
 - **Town bell** (\`G\`, or the button at the town centre): every villager runs to the nearest shelter. Ring it again to send them back to work.
-- **Shelter** (\`Z\`): send people into a town centre (${BUILDINGS.tc.gar} places), watchtower (${BUILDINGS.tower.gar}) or castle (${BUILDINGS.castle.gar}). They heal inside, and villagers and archers add arrows. \`Alt\` and right-click does the same.
+- **Shelter** (\`Z\`): send people into a town centre (${BUILDINGS.tc.gar} places), watchtower (${BUILDINGS.tower.gar}), castle (${BUILDINGS.castle.gar}) or gun bastion (${BUILDINGS.bastion.gar}). They heal inside, and villagers and archers add arrows. \`Alt\` and right-click does the same.
 - **Walls:** a [[b-palisade|palisade]] costs ${bc('palisade')} a piece, a [[b-wall|stone wall]] ${bc('wall')}. Drag to draw a line, and put a [[b-gate|gate]] in it.
-- **Watchtowers** shoot from range. A [[b-castle|castle]] does much more.
+- **Watchtowers** shoot from range. A [[b-castle|castle]] does much more, and a [[b-bastion|gun bastion]] reaches further than a watchtower.
 - Keep spearmen by the gate. Early raids often come on horseback.
 \`Space\` jumps to where you are being attacked.` },
-    { id: 'siege', g: 'war', n: 'Attacking a town', k: 'destroy enemy buildings castle walls siege ram catapult conquest beat rival', t: `
-- Soldiers barely scratch stone. Bring [[u-ram|battering rams]] from the ${AGES[3]}, or [[u-catapult|catapults]] from the ${AGES[4]}.
+    { id: 'siege', g: 'war', n: 'Attacking a town', k: 'destroy enemy buildings castle walls siege ram catapult cannon conquest beat rival', t: `
+- Soldiers barely scratch stone. Bring [[u-ram|battering rams]] from the ${AGES[3]}, [[u-catapult|catapults]] from the ${AGES[4]}, or [[u-cannon|cannon]] from the ${AGES[5]}.
 - Rams hit only buildings, and swords kill them quickly. Keep soldiers beside them.
 - Take down towers and the castle first, then buildings that train soldiers.
 - Heal between fights. A [[u-healer|healer]] or Hearthlight (\`O\`) does it in the field.
@@ -536,17 +559,21 @@ Both of you should refresh the page, so you have the same version. Some office a
     wall: 'A strong wall that only siege engines break quickly. Drag to draw a line.',
     gate: 'Lets your own people through a wall and nobody else. In a peaceful game everybody may pass. You can place it over a wall you already have.',
     siege: 'Builds the machines that break walls and castles. You only need it for war, but it counts toward the Crown Age.',
+    university: 'Researches ideas that help the whole town. In a peaceful game your first one also brings 6 knowledge a minute, and it makes homes nearby happier, just as a library does.',
+    foundry: 'Casts iron: tools that speed up all gathering, and cannon once you reach the Enlightenment Age. You will find it on the Defence page.',
+    bastion: 'A low, thick fort with cannon on the roof. It reaches further than a watchtower and hits groups of soldiers hard. People can shelter inside.',
+    coffee: 'Brings 2 knowledge a minute, for up to three coffee houses, and gives homes nearby a kind of comfort nothing else does.',
     castle: 'A fortress that shoots, shelters 20 people, houses 15 and trains the Royal guard.',
     garden: 'The first and cheapest way to make homes happier.',
     fountain: 'Gives the homes around it fresh water, which makes them happier.',
     library: 'Brings your town 4 knowledge a minute, so discoveries come sooner. It also brings half a renown a minute and makes homes nearby happier. The first three count for knowledge and renown; more than that only please the homes near them.',
     statue: 'Brings 1 renown a minute, for up to four statues, and makes homes nearby happier.',
   };
-  const helps = t => Object.keys(TECHS).filter(k => (TECHS[k].fx || []).some(m => m.u && (m.u === t || UNITS[t].cls.includes(m.u)) && !(t === 'hero' && m.k === 'time')));
+  const helps = t => Object.keys(TECHS).filter(k => (TECHS[k].fx || []).some(m => m.u && (m.u === t || UNITS[t].cls.includes(m.u)) && (!m.has || UNITS[t][m.has]) && !(t === 'hero' && m.k === 'time')));
   const facts = l => l.filter(Boolean).map(([a, b]) => row(a, b)).join('\n');
   function unitPage(t) {
     const u = UNITS[t], at = t === 'trader' ? ['market'] : Object.keys(BUILDINGS).filter(b => (BUILDINGS[b].trains || []).includes(t));
-    return { id: 'u-' + t, g: 'ref', kind: 'u', art: ['u', t], n: u.n, k: 'unit train ' + (t === 'hero' ? 'hero' : '') + (t === 'trader' ? 'caravan merchant cart' : ''), t: `
+    return { id: 'u-' + t, g: 'ref', kind: 'u', art: ['u', t], n: u.n, k: 'unit train ' + (t === 'hero' ? 'hero' : '') + (UNITS[t].cls.includes('gun') ? 'gun guns gunpowder musket rifle' : t === 'cannon' ? 'gun guns gunpowder artillery' : '') + (t === 'trader' ? 'caravan merchant cart' : ''), t: `
 ${u.d}
 ${facts([at.length && ['Trained at', and(at.map(B))], at.length && ['Cost', cost(u.cost)], at.length && ['From', AGES[u.age]], at.length && ['Training', u.time + ' seconds'], ['Health', u.hp], u.heal ? ['Heals', u.heal + ' a second'] : u.atk ? ['Attack', u.atk] : null, u.rng && ['Range', u.rng + ' tiles'], ['Armour', `${u.ma} against blades, ${u.pa} against arrows`], ['Speed', u.spd], u.bonus && ['Extra damage', and(Object.keys(u.bonus).map(k => `${u.bonus[k]} against ${CLS[k]}`))], helps(t).length && ['Made stronger by', and(helps(t).map(T))]])}
 ${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]].', trader: 'Peaceful games only. See [[trade|trade routes]].', wolf: 'Wolves guard [[treasure|lost treasure]]. They stay where they are.', villager: 'See [[gather|gathering]] and [[building|building]].' }[t] || 'These are the numbers before upgrades. See [[fight|fighting basics]].'}` };
@@ -554,8 +581,8 @@ ${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]
   function bldPage(t) {
     const b = BUILDINGS[t], techs = Object.keys(TECHS).filter(k => TECHS[k].at === t);
     return { id: 'b-' + t, g: 'ref', kind: 'b', art: ['b', t], n: b.n, k: 'building build' + (b.marvel ? ' wonder marvel' : '') + (b.charm ? ' comfort' : ''), t: `
-${t === 'wonder' ? 'In a conquest game, finish it and hold it for four minutes to win. In a peaceful game it is one of the five wonders, and three of them win.' : USES[t] || b.d}
-${facts([['Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : D.CITY_MENU.includes(t) ? 'Town' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 4 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
+${t === 'wonder' ? 'In a conquest game, finish it and hold it for four minutes to win. In a peaceful game it is one of the seven wonders, and three of them win.' : USES[t] || b.d}
+${facts([['Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : D.CITY_MENU.includes(t) ? 'Town' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 5 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
 ${b.disc ? 'Peaceful games only. ' : ''}${b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]] and [[comforts|happy homes]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
   }
   function techPage(t) {
@@ -569,15 +596,15 @@ See [[upgrades|upgrades]].` };
     const q = DISC[t], way = path(t), next = Object.keys(DISC).filter(k => DISC[k].need.includes(t));
     return { id: 'd-' + t, g: 'ref', kind: 'd', icon: q.ic, n: q.n, k: 'discovery discover study knowledge' + (q.opens ? ' ' + q.opens.map(b => BUILDINGS[b].n).join(' ') : ''), t: `
 ${q.d}
-${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[4]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
+${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[5]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
 Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
   }
   const table = (head, l) => [row(...head)].concat(l).join('\n');
   const LISTS = [
     { id: 'ref-units', g: 'ref', n: 'All units', k: 'list table units soldiers cost people', t: '\n' + table(['Unit', 'Cost', 'Age'], Object.keys(UNITS).filter(t => !['hero', 'wolf'].includes(t)).map(t => row(U(t), uc(t), AGES[UNITS[t].age].replace(' Age', '')))) + `\nThe ${U('trader')} belongs to peaceful games. You also have your ${U('hero')}, and there are ${link('u-wolf', 'wolves')} in the wild.` },
     { id: 'ref-blds', g: 'ref', n: 'All buildings', k: 'list table buildings cost structures', t: '\n' + table(['Building', 'Cost', 'Age'], Object.keys(BUILDINGS).filter(t => !isPeace(t)).map(t => row(B(t), bc(t), AGES[BUILDINGS[t].age].replace(' Age', '')))) + '\n## Peaceful games only\n' + table(['Building', 'Cost', 'Discover first'], Object.keys(BUILDINGS).filter(isPeace).map(t => row(B(t), bc(t), X(BUILDINGS[t].disc)))) },
-    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d, B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the four ages, see [[ages|moving to the next age]].' },
-    { id: 'ref-discs', g: 'ref', n: 'All discoveries', k: 'list table discoveries tree', t: [1, 2, 3, 4, 5].map(a => `\n## ${AGES[a] || 'The end of the road'}\n` + table(['Discovery', 'What it does', 'Needs'], Object.keys(DISC).filter(t => DISC[t].tier === a).map(t => row(X(t), DISC[t].d, and(DISC[t].need.map(X)) || 'Nothing')))).join('') },
+    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d, B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the five ages, see [[ages|moving to the next age]].' },
+    { id: 'ref-discs', g: 'ref', n: 'All discoveries', k: 'list table discoveries tree', t: [1, 2, 3, 4, 5, 6].map(a => `\n## ${AGES[a] || 'The end of the road'}\n` + table(['Discovery', 'What it does', 'Needs'], Object.keys(DISC).filter(t => DISC[t].tier === a).map(t => row(X(t), DISC[t].d, and(DISC[t].need.map(X)) || 'Nothing')))).join('') },
     { id: 'peoples', g: 'ref', n: 'Peoples', k: 'civilization civilisation faction nation choose people bonus ' + Object.values(PEOPLES).map(p => p.n).join(' '), t: `
 You choose your people on the title screen. Each has one advantage, and everything else is the same.
 ${Object.values(PEOPLES).map(p => `- **${p.n}:** ${p.d}`).join('\n')}

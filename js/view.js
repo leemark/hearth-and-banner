@@ -108,7 +108,7 @@
     return v;
   }
   const foe = e => e && (e.p >= 0 && e.p !== ME) && e.k !== 'r' && (!sim.foe || sim.foe(ME, e.p)); // neighbours in a peaceful game are not targets
-  const isCav = t => t === 'scout' || t === 'knight' || t === 'trader', isSiege = t => t === 'ram' || t === 'catapult';
+  const isCav = t => t === 'scout' || t === 'knight' || t === 'dragoon' || t === 'trader', isSiege = t => t === 'ram' || t === 'catapult' || t === 'cannon';
   function fogAt(x, y) {
     if (sim.revealed || !sim.fog) return 2;
     const W = sim.W; x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= W ? 0 : sim.fog[y * W + x];
@@ -186,7 +186,7 @@
     }
     if (B && B.warm && !(G() && G().demo)) { // this age, then the next
       const a = ageOf(ME), k = colorOf(ME) + a; if (k !== warmKey) { warmKey = k; warmB = 0; }
-      if (warmB < 2 && a + warmB <= 4 && frame % 15 === 0) { const done = attempt(() => B.warm(colorOf(ME), a + warmB, 2)); if (done !== false) warmB++; }
+      if (warmB < 2 && a + warmB < D.AGES.length && frame % 15 === 0) { const done = attempt(() => B.warm(colorOf(ME), a + warmB, 2)); if (done !== false) warmB++; }
     }
   }
   let wallTick = -1, walls = new Map();
@@ -363,6 +363,8 @@
         for (let i = 0; i < 5 + sz * 6; i++) dust(bx + R(0, sz), by + R(0, sz), 1, 4, 11 + sz * 3); break;
       }
       case 'treefall': if (vis) { const A = root.ART_TERRAIN; decal(A && A.stump && attempt(() => A.stump(sim.map)), Math.floor(x) + .5, Math.floor(y) + .5, 100); burst(x, y, 12, ice ? ['#fff', '#dfe9f0', '#5d7f62'] : sim.map === 'amber' ? ['#c9702c', '#dba23a', '#8d5b28'] : ['#5f8a3a', '#7fa34c', '#8c6234'], { r: 10, h: 14, hr: 22, v: 26, up: 14, g: 60, life: 1.2, s: 2.4 }); dust(x, y, 3, 8, 8); } break;
+      case 'shot': if (vis && (ev.k === 'ball' || ev.k === 'bullet')) { // powder smoke hangs in the air
+        const big = ev.k === 'ball'; for (let i = 0; i < (big ? 5 : 2); i++) part({ k: 1, x: isoX(x, y) + R(-6, 6), y: isoY(x, y), h: big ? R(12, 22) : R(18, 24), vx: R(-3, 9), vy: 0, vh: R(5, 12), g: 0, life: big ? R(1, 1.8) : R(.6, 1.1), s: big ? R(5, 8) : R(2.4, 4), c: '236,230,220', a: .5 }); } break;
       case 'placed': if (vis) for (let i = 0; i < 2 + (ev.sz || 1) * 2; i++) dust(x + R(0, ev.sz || 1), y + R(0, ev.sz || 1), 1, 3, 7); break;
       case 'built': if (vis) { const sz = ev.sz || 1; for (let i = 0; i < 4 + sz * 3; i++) dust(x + R(0, sz), y + R(0, sz), 1, 5, 8); if (sz > 1) shimmer({ x, y, sz }, sz * 6); } break;
       case 'tech': case 'age': if (ev.p != null) for (const b of sim.blds) if (b.p === ev.p && b.done && b.sz > 1 && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2 && (ev.e === 'age' || (D.TECHS[ev.id] && D.TECHS[ev.id].at === b.t))) shimmer(b, ev.e === 'age' ? b.sz * 12 : b.sz * 6); break;
@@ -380,7 +382,7 @@
       case 'herodown': if (vis) { dust(x, y, 6, 12, 10); spell('beam', x, y, 1.8, { col: colorOf(ev.p) }); } if (ev.p === ME) ping(x, y); break;
       case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === ME) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
       case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
-      case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
+      case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'university', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
       case 'book': { const b = sim.ents.get(ev.b); if (b && vis) shimmer(b, b.sz * 12); break; }
       case 'marvel': if (ev.p === ME || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
       case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
@@ -558,16 +560,20 @@
   function drawProj() {
     const seen = new Map();
     for (const p of sim.proj || []) {
-      let r = projSeen.get(p); if (!r) { r = { a: Math.max(0, p.t - .05), b: p.t, k: sim.tick, z: p.h ? 62 : p.k === 'rock' ? 26 : 16 }; }
+      let r = projSeen.get(p); if (!r) { r = { a: Math.max(0, p.t - .05), b: p.t, k: sim.tick, z: p.k === 'ball' ? (p.h ? 34 : 17) : p.k === 'bullet' ? 19 : p.h ? 62 : p.k === 'rock' ? 26 : 16 }; }
       else if (r.k !== sim.tick) { r.a = r.b; r.b = p.t; r.k = sim.tick; }
       seen.set(p, r);
-      const rock = p.k === 'rock', dist = p.dist || Math.hypot(p.tx - p.sx, p.ty - p.sy), H = rock ? 20 + dist * 11 : 3 + dist * 4.2;
+      const rock = p.k === 'rock', gun = p.k === 'ball' || p.k === 'bullet', dist = p.dist || Math.hypot(p.tx - p.sx, p.ty - p.sy), H = rock ? 20 + dist * 11 : gun ? (p.k === 'ball' ? dist * 1.6 : 0) : 3 + dist * 4.2;
       const at = t => { const x = lerp(p.sx, p.tx, t), y = lerp(p.sy, p.ty, t); return [isoX(x, y), isoY(x, y) - lerp(r.z, 9, t) - Math.sin(Math.PI * t) * H, x, y]; };
       const t = clamp(lerp(r.a, r.b, alpha), 0, 1), A = at(t); if (fogAt(A[2], A[3]) < 2 || A[0] < vx0 - 30 || A[0] > vx1 + 30 || A[1] < vy0 - 30 || A[1] > vy1 + 30) continue;
       const gy = isoY(A[2], A[3]); ctx.fillStyle = 'rgba(34,14,30,.25)';
       if (rock) {
         ctx.beginPath(); ctx.ellipse(A[0] + 3, gy, 6, 2.6, 0, 0, TAU); ctx.fill();
         ctx.save(); ctx.translate(A[0], A[1]); ctx.rotate(t * 9); ctx.fillStyle = '#8b8378'; ctx.strokeStyle = 'rgba(40,22,14,.8)'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, q = 5 + (i % 3) * .8; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,240,210,.35)'; ctx.beginPath(); ctx.arc(-1.4, -1.4, 2.3, 0, TAU); ctx.fill(); ctx.restore();
+      } else if (gun) { // iron shot and musket balls: a dark ball, or a spark, with a pale streak behind
+        const ball = p.k === 'ball', B = at(Math.max(0, t - (ball ? .1 : .16))), n = ball ? 3.6 : 1.5; if (ball) { ctx.beginPath(); ctx.ellipse(A[0] + 2, gy, 4.4, 1.9, 0, 0, TAU); ctx.fill(); }
+        const q = ctx.createLinearGradient(B[0], B[1], A[0], A[1]); q.addColorStop(0, 'rgba(255,244,214,0)'); q.addColorStop(1, ball ? 'rgba(255,244,214,.5)' : 'rgba(255,236,170,.9)'); ctx.strokeStyle = q; ctx.lineWidth = ball ? 4 : 1.8; ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(A[0], A[1]); ctx.stroke();
+        ctx.fillStyle = ball ? '#34343e' : '#fff3c4'; ctx.beginPath(); ctx.arc(A[0], A[1], n, 0, TAU); ctx.fill(); if (ball) { ctx.strokeStyle = 'rgba(20,14,18,.9)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = 'rgba(230,236,250,.6)'; ctx.beginPath(); ctx.arc(A[0] - 1.1, A[1] - 1.2, 1.1, 0, TAU); ctx.fill(); }
       } else {
         ctx.fillRect(A[0] - 4, gy, 8, 1); const B = at(t + .02), a = Math.atan2(B[1] - A[1], B[0] - A[0]), L = p.k === 'javelin' ? 11 : 8;
         ctx.save(); ctx.translate(A[0], A[1]); ctx.rotate(a); ctx.strokeStyle = 'rgba(40,22,14,.9)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L - 2, 0); ctx.stroke(); ctx.strokeStyle = '#d6b27a'; ctx.lineWidth = 1.1; ctx.stroke();

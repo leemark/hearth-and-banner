@@ -65,6 +65,10 @@
     men: '<circle cx="10" cy="10" r="4.5" fill="#e8bd92"/><circle cx="22" cy="10" r="4.5" fill="#d9a477"/><path fill="#4f7fb4" d="M2 28c0-8 3-12 8-12s8 4 8 12z"/><path fill="#d8432b" d="M14 28c0-8 3-12 8-12s8 4 8 12z"/>',
     star: '<path fill="#f3c44a" d="M16 2l4 10 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z"/>',
     hands: '<path fill="#e8bd92" d="M2 12l7-4 7 3 7-3 7 4-3 9-8 7c-2 1-4 1-6 0l-8-7z"/><path d="M16 11l-5 5c2 2 4 1 6-1l7 7M12 23l2 2M16 21l3 3" stroke-width="1.4"/><path fill="#4f7fb4" d="M1 10l5-3 3 11-4 2z"/><path fill="#d8432b" d="M31 10l-5-3-3 11 4 2z"/>',
+    flask: '<path fill="#e9dfc6" d="M12 3h8v3h-1v7l8 13c1 2 0 4-2 4H7c-2 0-3-2-2-4l8-13V6h-1z"/><path fill="#4f8fb4" d="M10.500 19h11l4.500 7c1 2 0 3-1 3H7c-1 0-2-1-1-3z" stroke-width="1"/><circle cx="14" cy="24" r="1.6" fill="#e9f4f6" stroke-width="1"/><circle cx="19" cy="22" r="1.1" fill="#e9f4f6" stroke-width="1"/>',
+    gear: '<path fill="#c9a24f" d="M13.500 2h5l.8 4 3 1.200 3.400-2.300 3.400 3.400L26.800 11.700 28 14.700l4 .8v1l-4 .8-1.200 3 2.300 3.400-3.400 3.400-3.400-2.300-3 1.200-.8 4h-5l-.8-4-3-1.200-3.400 2.300-3.400-3.400 2.300-3.400-1.200-3-4-.8v-1l4-.8 1.200-3-2.300-3.400 3.400-3.400 3.400 2.300 3-1.200z"/><circle cx="16" cy="16" r="5" fill="#34182a"/>',
+    cannon: '<path fill="#6a6f7e" d="M3 14 25 5l4 7L8 22c-4 1-7-5-5-8z"/><path fill="#d9a441" d="m23 5.500 3-1.500 4.500 8-3 1.500z"/><path fill="#8c5630" d="M4 21h15l3 6H2z"/><circle cx="13" cy="24" r="5.500" fill="#a8683a"/><circle cx="13" cy="24" r="1.6" fill="#22100f"/>',
+    musket: '<path fill="#8c5630" d="M2 25 9 17l14-11 2 2.500L12 20l-6 8z"/><path fill="#c9cdd2" d="M13 13 28 2l1.500 2L15 15z"/><path fill="#d9a441" d="m13 13 3-1 1 3-3 1z"/><path d="M13 19c1 2 3 1 3-1" stroke-width="1.5"/>',
     check: '<path d="m6 17 7 7L27 8" fill="none" stroke="#a9c66a" stroke-width="4.5"/>',
   };
   const ic = (n, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 32 32" aria-hidden="true"><g stroke="#22100f" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none">${I[n] || I.shield}</g></svg>`;
@@ -298,7 +302,7 @@
       if (vil) {
         order(0, 'build', 'Build', 'Houses, camps, farms and military buildings.', () => { page = 'build'; snd('click'); refresh(); });
         if (sim.peace) order(3, 'leaf', 'Town', 'Gardens, fountains, libraries, statues and wonders.', () => { page = 'town'; snd('click'); refresh(); });
-        order(1, 'walls', 'Defence', 'Walls, gates, watchtowers and castles.', () => { page = 'walls'; snd('click'); refresh(); });
+        order(1, 'walls', 'Defence', 'Walls, gates, watchtowers, castles, the foundry and gun bastions.', () => { page = 'walls'; snd('click'); refresh(); });
         order(2, 'repair', 'Help build or repair', 'Goes to the nearest unfinished or damaged building.', () => repair(ids));
         [['f', 'Gather food'], ['w', 'Chop wood'], ['g', 'Mine gold'], ['s', 'Quarry stone']].forEach(([r, n], i) => order(5 + i, r, n, 'Sends them to the nearest source.', () => nearest(ids, r)));
       } else if (PC() && es.every(e => e.t === 'trader')) {
@@ -700,15 +704,16 @@
   }
   let treeAt = null;
   function tree(focus) {
-    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = 5, H = 96, src = P.sources(sim, ME);
+    const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = D.AGES.length, H = 96, src = P.sources(sim, ME);
     const pos = id => [(X[id].tier - 1) / W * 100, X[id].row * H], state = id => (pl.disc[id] ? 'known' : S.cur === id ? 'now' : !P.lock(sim, ME, id) ? 'can' : (S.plan || []).includes(id) ? 'plan' : 'shut'), wait = id => { const n = (S.plan || []).indexOf(id); return n < 0 ? '' : 'Next in line'; };
-    const lines = Object.keys(X).flatMap(id => X[id].need.map(k => { const a = pos(k), b = pos(id), x0 = a[0] * 10 + 184, x1 = b[0] * 10 + 4, y0 = a[1] + H / 2 - 5, y1 = b[1] + H / 2 - 5, on = pl.disc[k]; return `<path class="${on ? 'on' : ''}" d="M${x0} ${y0}C${x0 + (x1 - x0) * .5} ${y0} ${x0 + (x1 - x0) * .5} ${y1} ${x1} ${y1}"/>`; })).join('');
+    const lines = Object.keys(X).flatMap(id => X[id].need.map(k => { const a = pos(k), b = pos(id), x0 = a[0] * 10 + 154, x1 = b[0] * 10 + 4, y0 = a[1] + H / 2 - 5, y1 = b[1] + H / 2 - 5, on = pl.disc[k]; return `<path class="${on ? 'on' : ''}" d="M${x0} ${y0}C${x0 + (x1 - x0) * .5} ${y0} ${x0 + (x1 - x0) * .5} ${y1} ${x1} ${y1}"/>`; })).join('');
     const node = id => { const T = X[id], st = state(id), [l, t] = pos(id), g = S.got[id] || 0; return `<button type="button" class="dn ${st}" data-d="${id}" style="left:${l + .4}%;top:${t}px" aria-label="${T.n}. ${T.d} ${st === 'known' ? 'Known' : st === 'now' ? 'Being studied' : P.lock(sim, ME, id) || 'Ready to study'}">${ic(T.ic)}<span><b>${T.n}</b><small>${T.d}</small></span>${st === 'known' ? `<i class="ck">${ic('check')}</i>` : g ? `<i class="pb"><u style="width:${Math.min(100, Math.round(g / T.cost * 100))}%"></u></i>` : ''}</button>`; };
     const cur = S.cur && X[S.cur], left = cur ? Math.max(0, cur.cost - (S.got[S.cur] || 0)) / Math.max(.1, sim.peace.rate[ME]) * 60 : 0;
-    const note = cur ? `Studying <b>${cur.n}</b>, ready in about ${time(Math.ceil(left))}${S.plan && S.plan.length ? `. Then ${S.plan.filter(k => !pl.disc[k]).map(k => X[k].n).join(', ') || 'your choice'}` : ''}.` : Object.keys(X).every(k => pl.disc[k]) ? 'Your people have made every discovery.' : 'Choose something to study. Pick one further along and your people will work toward it.';
-    openDialog('tree', `<h2>Discoveries</h2><p class="tn" role="status">${note}</p><div class="tw"><div class="tg"><div class="th">${[1, 2, 3, 4].map(a => `<b class="${pl.age >= a ? 'on' : ''}">${D.AGES[a]}</b>`).join('')}<b class="${pl.disc.golden ? 'on' : ''}">The end of the road</b></div><div class="tb" style="height:${H * 5}px"><svg viewBox="0 0 1000 ${H * 5}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${Object.keys(X).map(node).join('')}</div></div></div>
+    const note = cur ? `Studying <b>${cur.n}</b>, ready in about ${time(Math.ceil(left))}${S.plan && S.plan.length ? `. Then ${S.plan.filter(k => !pl.disc[k]).map(k => X[k].n).join(', ') || 'your choice'}` : ''}.` : Object.keys(X).every(k => pl.disc[k]) ? 'Your people have made every discovery.' 
+      : S.plan && S.plan.some(k => !pl.disc[k]) ? `Your people carry on with <b>${X[S.plan.find(k => !pl.disc[k])].n}</b> as soon as you reach the ${D.AGES[pl.age + 1] || 'next age'}. You can choose something else until then.` : 'Choose something to study. Pick one further along and your people will work toward it.';
+    openDialog('tree', `<h2>Discoveries</h2><p class="tn" role="status">${note}</p><div class="tw"><div class="tg"><div class="th">${[1, 2, 3, 4, 5].map(a => `<b class="${pl.age >= a ? 'on' : ''}">${D.AGES[a]}</b>`).join('')}<b class="${pl.disc.golden ? 'on' : ''}">The end of the road</b></div><div class="tb" style="height:${H * 5}px"><svg viewBox="0 0 1000 ${H * 5}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${Object.keys(X).map(node).join('')}</div></div></div>
       <p class="ks"><b>${near1(src.reduce((n, l) => n + l[1], 0))} knowledge a minute</b> ${src.map(l => `${l[0].toLowerCase()} ${near1(l[1])}`).join(', ')}</p><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'tree');
-    const d = $('#dialog'), tw = d.querySelector('.tw'); if (treeAt != null && focus) tw.scrollLeft = treeAt; else tw.scrollLeft = Math.max(0, (pl.age - 2) * 190);
+    const d = $('#dialog'), tw = d.querySelector('.tw'); if (treeAt != null && focus) tw.scrollLeft = treeAt; else tw.scrollLeft = Math.max(0, (pl.age - 2) * 192);
     d.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.d; if (pl.disc[id] || S.cur === id) return; treeAt = tw.scrollLeft; if (cmd({ c: 'study', id }) === true) { snd('click'); tree(id); } }));
     if (focus) { const n = d.querySelector(`[data-d=${focus}]`); if (n) n.focus({ preventScroll: true }); }
   }

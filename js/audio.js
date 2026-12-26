@@ -152,6 +152,8 @@
     javelin: D(.045, 3, .07, 4, 1, .35, b => nz(b, 0, .3, 1, 'bp', rr(700, 950), rr(1700, 2100), 1.4, { hold: 1, skew: .7 })),
     thud: D(.07, 5, .06, 5, 1, .22, b => { const k = rr(.85, 1.2); thump(b, 0, 130 * k, .03, 1); nz(b, 0, .035, .8, 'bp', 1500 * k, 700, 1); modes(b, 0, [[640, .4, .025]], k, 1); }),
     launch: D(.12, 3, .15, 3, 3, 1, b => { crackle(b, 0, .09, 5, 500, 1300, .4); wood(b, .1, .55, 1.2); thump(b, .1, 72, .09, 1.2); tone(b, .1, 150, .12, .4, { f1: 90 }); nz(b, .12, .7, .45, 'bp', 480, 1100, 1.1, { hold: 1, skew: .6 }); }, { rv: .12 }),
+    musket: D(.06, 5, .07, 6, 2, .6, b => { const k = rr(.88, 1.15); nz(b, 0, .014, 1, 'hp', 1900 * k, 1400, .7); nz(b, .004, .13, 1, 'bp', 1500 * k, 420, .7); thump(b, 0, 120 * k, .035, .8); nz(b, .05, .4, .22, 'lp', 1100, 260, .7); }, { rv: .16 }),
+    cannon: D(.15, 3, .12, 3, 3, 1.4, b => { nz(b, 0, .02, .8, 'hp', 1300, 900, .7); thump(b, 0, 52, .2, 1.5); nz(b, 0, .3, 1, 'lp', 2100, 180, .7); nz(b, .1, .9, .3, 'lp', 600, 120, .7); }, { rv: .28 }),
     impact: D(.17, 3, .12, 3, 3, 1.2, b => { thump(b, 0, 46, .17, 1.5); nz(b, 0, .4, 1, 'lp', 2400, 160, .7); crackle(b, .05, .75, 22, 500, 2600, .35); }, { rv: .2 }),
     treefall: D(.1, 3, .35, 2, 2, 1.9, b => { for (let i = 0; i < 7; i++) nz(b, .02 + i * .07 * rr(.8, 1.2), .05, .5, 'bp', rr(500, 1100), 500, 3); saw(b, 0, 70, .7, .22, { f1: 120, form: [[520, 1], [980, .6]], at: .1, rel: .3 }); nz(b, .45, .8, .55, 'bp', 900, 2600, .7, { hold: 1, skew: 1.5 }); thump(b, 1.08, 62, .12, 1.5); nz(b, 1.08, .45, .8, 'lp', 2600, 300, .7); }, { rv: .15 }),
     collapse: D(.18, 3, .3, 2, 4, 3, b => { nz(b, 0, 2.7, 1.3, 'lp', 420, 90, .8, { hold: 1, skew: .5 }); for (let i = 0; i < 9; i++) { const t = Math.pow(R(), 1.3) * 1.7; thump(b, t, rr(42, 75), .12, rr(.4, 1)); wood(b, t, rr(.4, .8), .5); } crackle(b, 0, 2.3, 60, 350, 2400, .4); }, { rv: .25 }),
@@ -575,7 +577,7 @@
       case 'hit':
         if (mine) danger(now);
         play(ev.k === 'siege' ? 'ram' : ev.k === 'p' ? 'thud' : ev.b ? 'bash' : 'clash', vol, pan); break;
-      case 'shot': play(ev.k === 'rock' ? 'launch' : ev.k === 'javelin' ? 'javelin' : 'shot', vol, pan); break;
+      case 'shot': play(ev.k === 'rock' ? 'launch' : ev.k === 'ball' ? 'cannon' : ev.k === 'bullet' ? 'musket' : ev.k === 'javelin' ? 'javelin' : 'shot', vol, pan); break;
       case 'death': { const c = unitCls(ev.t); play(c === 'cav' ? 'horsefall' : c === 'siege' ? 'wreck' : 'body', vol, pan); break; }
       case 'placed': if (ev.p === undefined || mine) play('place', vol, pan); break;
       case 'built': if (mine) play('built', heard, pan); break;

@@ -1,6 +1,6 @@
 # Hearth & Banner
 
-A medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through four ages, either in peace with your neighbours or at war with them.
+A medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through five ages, from a camp of tents to the brick and slate of the Enlightenment, either in peace with your neighbours or at war with them.
 
 **Play it online:** https://leemark.github.io/hearth-and-banner/
 
@@ -25,12 +25,12 @@ Press `?` (or the **?** button, or Guide in the menu and How to play on the titl
 ## Peaceful games
 Nobody attacks in a peaceful game. The other towns are neighbours, and you win in your own time.
 
-- **Discoveries** (`K`): 19 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
+- **Discoveries** (`K`): 24 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
 - **Libraries:** select villagers and right-click a finished library to send up to four inside. Each scholar brings 1.5 knowledge a minute, or they write a book you choose: lasting help with farming, gathering, trade or building, a town chronicle for renown, or copies that warm every friendship. They go back to their old work when you send them out.
-- **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues and wonders. While you place one, the homes it would please light up.
+- **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues, coffee houses and wonders. While you place one, the homes it would please light up.
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
-- **Five ways to win:** finish the discoveries, build three of the five wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
+- **Five ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
 
@@ -42,7 +42,7 @@ Choose **Play with a friend** on the title screen, make an invite link and send 
 - The two browsers connect directly with [PeerJS](https://peerjs.com), loaded only when you invite or join. Its free public service introduces them, so nobody needs an account. The two players can see each other's internet address, and the service sees both. Some office or mobile networks block such connections.
 
 ## Upgrades
-The smithy forges weapons and armour in steps: blades, arrows, mail, shields, archers' coats and horse armour. Every building that trains soldiers has upgrades of its own, from long pikes to iron-shod siege engines. Each soldier's page in the guide lists what helps them.
+The smithy forges weapons and armour in steps: blades, arrows, mail, shields, archers' coats and horse armour. The university and the foundry research ideas for the whole town, and every building that trains soldiers has upgrades of its own, from long pikes to iron-shod siege engines. Each soldier's page in the guide lists what helps them.
 
 ## Your Captain and the wilds
 Every player starts with a Captain, who gains levels from nearby fights and discoveries. War cry (level 1) makes nearby soldiers hit harder and run faster, Earthbreaker (level 2) hurts and stuns enemies around the Captain, and Hearthlight (level 3) heals nearby friends. A fallen Captain returns to your town centre after 60 seconds at the same level.
@@ -58,6 +58,8 @@ Every player starts with a Captain, who gains levels from nearby fights and disc
 The Captain's Road is six linked missions, from rebuilding a burned village to breaking Baron Hask's last stronghold. Each has main goals and extra ones, at Easy, Normal or Hard. Your Captain keeps levels from mission to mission and picks one of two keepsakes after most of them. Progress is saved in your browser, and any mission you have won can be replayed. Click a goal in the panel to see where it is.
 
 ## Winning
+In the Enlightenment Age armies take up muskets and cannon, and gun bastions guard the walls.
+
 You win by destroying every rival, or by building a Wonder in the Crown Age and holding it for four minutes.
 
 ## Cheats
