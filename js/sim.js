@@ -226,7 +226,7 @@
       const s = Object.assign({}, UNITS[t]);
       if (this.players) {
         const f = this.fx(p).filter(m => m.u && (m.u === t || s.cls.includes(m.u)));
-        for (const m of f) if (m.a) s[m.k] += m.a;
+        for (const m of f) if (m.vs) s.bonus = Object.assign({}, s.bonus, { [m.vs]: (s.bonus && s.bonus[m.vs] || 0) + m.a }); else if (m.a) s[m.k] += m.a;
         for (const m of f) if (m.x) s[m.k] *= m.x;
         if (t === 'hero') { const l = (this.players[p].heroLv || 1) - 1; s.hp += 30 * l; s.atk += 2.5 * l; for (const k of this.players[p].perks || []) { const q = D.PERKS[k]; if (q && q.fx) for (const n in q.fx) s[n] += q.fx[n]; } }
       }

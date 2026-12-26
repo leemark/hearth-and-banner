@@ -7,8 +7,8 @@ if(!/pts\.length === 1/.test(require('fs').readFileSync(__dirname+'/../../js/sim
 let tt=0,tn=0,mx=0;const t0=AI.think;AI.think=(s,p)=>{const a=process.hrtime.bigint();t0(s,p);const d=Number(process.hrtime.bigint()-a)/1e6;tt+=d;tn++;if(d>mx)mx=d};
 const P=Object.keys(DATA.PEOPLES),pp=o.people?o.people.split(','):[];
 const lv=o.levels.split(',');const sim=new SIM.Sim({map:o.map,size:o.size,seed:+o.seed,players:lv.map((l,i)=>({people:pp[i]||P[(i+ +o.seed)%4],level:l,name:'P'+i}))});
-const ages=lv.map(()=>[]),idle=lv.map(()=>0),vt=lv.map(()=>0),lastAge=lv.map(()=>1),long={};const W0=Date.now();
-const spent=lv.map(()=>({})),vl=lv.map(()=>0);const op=sim.pay;sim.pay=function(p,c,m=-1){const t=Object.keys(c).reduce((a,k)=>a-c[k]*m,0);let n='rep';for(const G of ['UNITS','BUILDINGS','TECHS'])for(const i in DATA[G])if(DATA[G][i].cost===c)n=i;spent[p][n]=Math.round((spent[p][n]||0)+t);return op.call(this,p,c,m)};
+const N=sim.players,ages=N.map(()=>[]),idle=N.map(()=>0),vt=N.map(()=>0),lastAge=N.map(()=>1),long={};const W0=Date.now();
+const spent=N.map(()=>({})),vl=N.map(()=>0);const op=sim.pay;sim.pay=function(p,c,m=-1){const t=Object.keys(c).reduce((a,k)=>a-c[k]*m,0);let n='rep';for(const G of ['UNITS','BUILDINGS','TECHS'])for(const i in DATA[G])if(DATA[G][i].cost===c)n=i;spent[p][n]=Math.round((spent[p][n]||0)+t);return op.call(this,p,c,m)};
 const f=t=>(t/1200).toFixed(1);let out='';
 for(let i=0;i<o.min*1200&&!sim.over;i++){sim.step();
  if(sim.ev)for(const e of sim.ev){if(e.e==='death'&&e.t==='villager')vl[e.p]++;if(+o.v>1&&(e.e==='defeat'||e.e==='noroom'))console.log(f(i),e.e,e.p)}

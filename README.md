@@ -41,6 +41,9 @@ Choose **Play with a friend** on the title screen, make an invite link and send 
 - Time only passes while at least one of you has the world open.
 - The two browsers connect directly with [PeerJS](https://peerjs.com), loaded only when you invite or join. Its free public service introduces them, so nobody needs an account. The two players can see each other's internet address, and the service sees both. Some office or mobile networks block such connections.
 
+## Upgrades
+The smithy forges weapons and armour in steps: blades, arrows, mail, shields, archers' coats and horse armour. Every building that trains soldiers has upgrades of its own, from long pikes to iron-shod siege engines. Each soldier's page in the guide lists what helps them.
+
 ## Your Captain and the wilds
 Every player starts with a Captain, who gains levels from nearby fights and discoveries. War cry (level 1) makes nearby soldiers hit harder and run faster, Earthbreaker (level 2) hurts and stuns enemies around the Captain, and Hearthlight (level 3) heals nearby friends. A fallen Captain returns to your town centre after 60 seconds at the same level.
 

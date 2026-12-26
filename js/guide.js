@@ -14,6 +14,7 @@
   const and = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
   const or = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1]);
   const link = (id, n) => `[[${id}|${n}]]`;
+  const steps = t => { const n = Object.keys(TECHS).find(k => TECHS[k].req === t); return [t].concat(n ? steps(n) : []); }; // an upgrade and the ones that follow it
   const B = t => link('b-' + t, BUILDINGS[t].n), U = t => link('u-' + t, UNITS[t].n), T = t => link('t-' + t, TECHS[t].n), X = t => link('d-' + t, DISC[t].n);
   const bc = t => cost(BUILDINGS[t].cost), uc = t => cost(UNITS[t].cost);
   const row = (...c) => '| ' + c.join(' | ') + ' |';
@@ -193,10 +194,15 @@ With the building selected, {rc} the map to choose where new people go. Pick a t
 ## Where to train
 ${Object.keys(BUILDINGS).filter(t => BUILDINGS[t].trains).map(t => `- ${B(t)}: ${and(BUILDINGS[t].trains.map(U))}`).join('\n')}
 - ${B('market')}: ${U('trader')}, in peaceful games` },
-    { id: 'upgrades', g: 'town', n: 'Upgrades', k: 'research technology tech improve weapons armour smithy better tools', t: `
+    { id: 'upgrades', g: 'town', n: 'Upgrades', k: 'research technology tech improve weapons weapon armour smithy better tools stronger troops soldiers', t: `
 Upgrades are bought once and help everyone you have, now and later. Select the building and press the button.
 ${[...new Set(Object.values(TECHS).filter(t => !t.to).map(t => t.at))].map(b => `- ${B(b)}: ${and(Object.keys(TECHS).filter(t => TECHS[t].at === b && !TECHS[t].to).map(T))}`).join('\n')}
 A good first set is ${T('axes')}, ${T('plough')} and ${T('carts')}.
+## Stronger soldiers
+The ${B('smithy')} makes weapons and armour for whole groups of soldiers. Many come in steps, and buying one shows the next.
+${[['Swords, spears and lances', 'blades'], ['Bows and javelins', 'fletching'], ['Armour for every soldier', 'mail'], ['Shields for infantry', 'shields'], ['Coats for archers and skirmishers', 'padding'], ['Armour for horses', 'barding']].map(([n, t]) => `- **${n}:** ${and(steps(t).map(T))}`).join('\n')}
+The barracks, archery range, stable, siege workshop, chapel and castle have upgrades for the people they train. The page of each soldier lists everything that helps them. Your Captain counts as infantry. Rivals on Easy buy only a few of these, so they are an edge for you.
+## Good to know
 Upgrades are different from [[discoveries|discoveries]], which belong to peaceful games and cost knowledge instead of resources. [[ruins|Ruins]] and [[friends|friends]] can give you an upgrade for free.` },
     { id: 'cheats', g: 'town', n: 'Cheats: free resources', ask: 'Are there cheats?', k: 'cheat code codes free extra unlimited resources give myself food wood gold stone conquest sandbox', t: `
 In a conquest game you can give yourself resources whenever you like.
@@ -429,7 +435,7 @@ It stays yours after you leave, until somebody else claims it the same way. Othe
 - **Hold ground** (\`A\`): fight only what is in reach and never chase.
 ## Good habits
 - Mix spearmen in front with archers behind.
-- Buy upgrades at the [[b-smithy|smithy]]. They help every soldier you have.
+- Buy [[upgrades|upgrades]] at the [[b-smithy|smithy]] for the soldiers you have most of, and look at the building that trains them too.
 - Bring a [[u-healer|healer]] or two and keep them behind the line.
 - A catapult’s rocks hurt your own people as well.` },
     { id: 'defend', g: 'war', n: 'Defending your town', k: 'defend defence defense wall walls gate tower castle town bell shelter garrison raid under attack protect villagers', t: `
@@ -536,12 +542,13 @@ Both of you should refresh the page, so you have the same version. Some office a
     library: 'Brings your town 4 knowledge a minute, so discoveries come sooner. It also brings half a renown a minute and makes homes nearby happier. The first three count for knowledge and renown; more than that only please the homes near them.',
     statue: 'Brings 1 renown a minute, for up to four statues, and makes homes nearby happier.',
   };
+  const helps = t => Object.keys(TECHS).filter(k => (TECHS[k].fx || []).some(m => m.u && (m.u === t || UNITS[t].cls.includes(m.u)) && !(t === 'hero' && m.k === 'time')));
   const facts = l => l.filter(Boolean).map(([a, b]) => row(a, b)).join('\n');
   function unitPage(t) {
     const u = UNITS[t], at = t === 'trader' ? ['market'] : Object.keys(BUILDINGS).filter(b => (BUILDINGS[b].trains || []).includes(t));
     return { id: 'u-' + t, g: 'ref', kind: 'u', art: ['u', t], n: u.n, k: 'unit train ' + (t === 'hero' ? 'hero' : '') + (t === 'trader' ? 'caravan merchant cart' : ''), t: `
 ${u.d}
-${facts([at.length && ['Trained at', and(at.map(B))], at.length && ['Cost', cost(u.cost)], at.length && ['From', AGES[u.age]], at.length && ['Training', u.time + ' seconds'], ['Health', u.hp], u.heal ? ['Heals', u.heal + ' a second'] : u.atk ? ['Attack', u.atk] : null, u.rng && ['Range', u.rng + ' tiles'], ['Armour', `${u.ma} against blades, ${u.pa} against arrows`], ['Speed', u.spd], u.bonus && ['Extra damage', and(Object.keys(u.bonus).map(k => `${u.bonus[k]} against ${CLS[k]}`))]])}
+${facts([at.length && ['Trained at', and(at.map(B))], at.length && ['Cost', cost(u.cost)], at.length && ['From', AGES[u.age]], at.length && ['Training', u.time + ' seconds'], ['Health', u.hp], u.heal ? ['Heals', u.heal + ' a second'] : u.atk ? ['Attack', u.atk] : null, u.rng && ['Range', u.rng + ' tiles'], ['Armour', `${u.ma} against blades, ${u.pa} against arrows`], ['Speed', u.spd], u.bonus && ['Extra damage', and(Object.keys(u.bonus).map(k => `${u.bonus[k]} against ${CLS[k]}`))], helps(t).length && ['Made stronger by', and(helps(t).map(T))]])}
 ${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]].', trader: 'Peaceful games only. See [[trade|trade routes]].', wolf: 'Wolves guard [[treasure|lost treasure]]. They stay where they are.', villager: 'See [[gather|gathering]] and [[building|building]].' }[t] || 'These are the numbers before upgrades. See [[fight|fighting basics]].'}` };
   }
   function bldPage(t) {

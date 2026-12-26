@@ -19,6 +19,15 @@ const T = {
     const s = mk(2, { rich: true }); s.players[0].age = 2; const i = s.starts[0]; const g = s.addBld('gate', 0, i.x + 6, i.y + 1, true); assert(s.free(g.x, g.y, 0)); assert(!s.free(g.x, g.y, 1)); },
   saving() { const s = mk(2); vils(s).forEach((v, i) => { const n = s.nearestNode('w', v.x, v.y, 30, 0, -1); s.cmd(0, { c: 'gather', ids: [v.id], id: n.id }); }); run(s, 20); s.units.forEach(u => u.path = null); const t = SIM.load(JSON.stringify(s)); run(t, 60); assert(t.players[0].stats.gathered.w > 20); assert.strictEqual(t.nodes.length <= s.nodes.length, true); },
   techs() { const s = mk(1, { rich: true }); const u = vils(s)[0], hp = u.hp; s.cmd(0, { c: 'research', b: s.blds[0].id, id: 'cloth' }); run(s, 16); assert.strictEqual(u.hp, hp + 15); },
+  troopTechs() { // every upgrade changes what it says it changes, and only for its own soldiers
+    const s = mk(2), P = s.players[0]; for (const id in D.TECHS) for (const m of D.TECHS[id].fx || []) if (m.u) { const us = Object.keys(D.UNITS).filter(t => t === m.u || D.UNITS[t].cls.includes(m.u)); assert(us.length, id + ' helps somebody'); if (!m.vs) assert(us.every(t => typeof D.UNITS[t][m.k] === 'number'), id + ' ' + m.k); }
+    const learn = (...l) => { for (const t of l) s.learn(0, t, { x: 1, y: 1, sz: 1 }); }, u = t => s.us(0, t), base = D.UNITS.spearman.bonus.cav;
+    learn('pikes'); assert.strictEqual(u('spearman').bonus.cav, base + 8); assert.strictEqual(D.UNITS.spearman.bonus.cav, base, 'the shared table is untouched'); assert.strictEqual(s.us(1, 'spearman').bonus.cav, base); assert(!u('footman').bonus.cav);
+    learn('counterweights', 'remedies', 'muster', 'barding', 'frames'); assert.strictEqual(u('catapult').bonus.bld, 65); assert.strictEqual(u('healer').heal, 4.5); assert(Math.abs(u('knight').time - 16) < 1e-9); assert.strictEqual(u('knight').ma, 3); assert.strictEqual(u('footman').ma, 0); assert.strictEqual(u('ram').hp, 247);
+    P.age = 2; assert.match(s.lock(0, 't', 'masterwork'), /Crown/); P.age = 4; assert.match(s.lock(0, 't', 'masterwork'), /Tempered/); assert(!s.techsAt(0, 'smithy').includes('masterwork')); learn('blades', 'steel'); assert(s.techsAt(0, 'smithy').includes('masterwork'));
+    const t = SIM.load(JSON.stringify(s)); assert.strictEqual(t.us(0, 'spearman').bonus.cav, base + 8, 'kept in a save');
+    const v = mk(1); v.players[0].age = 4; for (const b in D.BUILDINGS) { const n = v.techsAt(0, b).length + (D.BUILDINGS[b].trains || b === 'market' ? 5 : 0); assert(n <= 12, b + ' has room for its buttons'); }
+  },
   shelter() {
     const s = mk(1), v = vils(s), n = s.nearestNode('w', v[0].x, v[0].y, 30, 0, -1), tc = s.blds[0]; s.cmd(0, { c: 'gather', ids: v.map(u => u.id), id: n.id }); run(s, 5); const pop = s.players[0].pop;
     assert.strictEqual(s.cmd(0, { c: 'bell' }), true); run(s, 25); assert.strictEqual(tc.gar.length, 4); assert.strictEqual(s.players[0].pop, pop); assert(!s.over);
