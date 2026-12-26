@@ -5,7 +5,7 @@
   let acc = 0, last = 0, uiAt = 0, autoAt = 0, memSave = null;
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
-  const SOFT = { found: 'tech', marvel: 'wonder', friends: 'level', met: 'capture', thanks: 'loot', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
+  const SOFT = { found: 'tech', book: 'tech', marvel: 'wonder', friends: 'level', met: 'capture', thanks: 'loot', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
   const RIVALS = ['Lady Ysolde', 'Baron Hask', 'Queen Maerwen'];
 
   const GAME = window.GAME = {

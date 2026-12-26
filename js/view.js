@@ -381,6 +381,7 @@
       case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === ME) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
       case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
       case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
+      case 'book': { const b = sim.ents.get(ev.b); if (b && vis) shimmer(b, b.sz * 12); break; }
       case 'marvel': if (ev.p === ME || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
       case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
       case 'capture': if (vis) { const c = colorOf(ev.p); spell('beam', x, y, 1.7, { col: c }); spell('cry', x, y, .9, { r: 2, col: c, dark: 'rgba(30,12,16,.5)', glow: c }); motes(x, y, .9, 8, [shd(c, .4), '#fff6d0']); } if (ev.p === ME) ping(x, y, colorOf(ME)); break;
@@ -799,7 +800,7 @@
   const own = k => V.sel.map(id => sim.ents.get(id)).filter(e => e && e.p === ME && e.k === k);
   const ids = a => a.map(e => e.id);
   const GO = '#a8e06a', RED = '#ff5a3c', GOLD = '#ffd76a';
-  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.hp < maxHp(e) - .5) || e.t === 'farm' || vils.some(v => carries(v, e)));
+  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.hp < maxHp(e) - .5) || e.t === 'farm' || (e.t === 'library' && e.done) || vils.some(v => carries(v, e)));
   const carries = (v, b) => b.done && v.carry && v.carry.n > 0 && (D.BUILDINGS[b.t].drop || '').includes(v.carry.r);
   const shelter = e => e && e.k === 'b' && e.p === ME && e.done && D.BUILDINGS[e.t].gar;
   function garrison(e, q) { const us = own('u'); if (!us.length || !shelter(e)) return false; const r = cmd({ c: 'garrison', ids: ids(us), id: e.id, q: !!q }); if (typeof r !== 'string') { flash(e, GO); snd('order'); } return true; }
@@ -823,6 +824,7 @@
       const full = vils.filter(v => carries(v, e));
       if (!e.done || (e.hp < maxHp(e) - .5 && !full.length)) r = cmd({ c: 'help', ids: ids(vils), id: e.id, q });
       else if (e.t === 'farm') r = cmd({ c: 'gather', ids: ids(vils), id: e.id, q });
+      else if (e.t === 'library') r = cmd({ c: 'garrison', ids: ids(vils), id: e.id, q });
       else { r = cmd({ c: 'drop', ids: ids(full), q }); const o = vils.filter(v => !full.includes(v)); if (o.length) go(o, w.x, w.y, q); }
       if (rest.length) go(rest, w.x, w.y, q); flash(e, GO);
     } else { r = go(us, clamp(w.x, .1, sim.W - .1), clamp(w.y, .1, sim.W - .1), q); mark(w.x, w.y, GO); }

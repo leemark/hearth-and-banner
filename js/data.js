@@ -51,7 +51,7 @@
   Object.assign(BUILDINGS, {
     garden: { n: 'Garden', sz: 2, hp: 300, ma: 0, pa: 5, cost: { f: 40, w: 40 }, time: 14, age: 1, los: 3, disc: 'pottery', charm: 'garden', d: 'Flowers and fruit trees. Homes nearby are happier.' },
     fountain: { n: 'Fountain', sz: 2, hp: 600, ma: 2, pa: 8, cost: { s: 80 }, time: 18, age: 2, los: 3, disc: 'stonecraft', charm: 'water', d: 'Fresh water for everybody. Homes nearby are happier.' },
-    library: { n: 'Library', sz: 3, hp: 1100, ma: 1, pa: 7, cost: { w: 140, g: 40 }, time: 32, age: 2, los: 5, disc: 'writing', charm: 'learning', d: 'Brings 4 knowledge a minute, up to three libraries. Homes nearby are happier.' },
+    library: { n: 'Library', sz: 3, hp: 1100, ma: 1, pa: 7, cost: { w: 140, g: 40 }, time: 32, age: 2, los: 5, disc: 'writing', charm: 'learning', gar: 4, d: 'Brings 4 knowledge a minute, up to three libraries. Up to four villagers can go inside to study, or to write books. Homes nearby are happier.' },
     statue: { n: 'Statue', sz: 1, hp: 500, ma: 3, pa: 9, cost: { s: 90, g: 40 }, time: 20, age: 3, los: 3, disc: 'sculpture', charm: 'art', d: 'Brings renown, up to four statues. Homes nearby are happier.' },
     archive: { n: 'Grand Archive', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { w: 500, g: 300, s: 250 }, time: 110, age: 3, los: 7, disc: 'philosophy', charm: 'learning', marvel: 1, fx: [{ knowx: 1.4 }], d: 'A wonder. All your knowledge comes in 40% faster.' },
     orchard: { n: 'Hanging Orchard', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { f: 500, w: 300, s: 300 }, time: 110, age: 3, los: 7, disc: 'terraces', charm: 'garden', marvel: 1, fx: [{ g: 'f', x: 1.25 }], d: 'A wonder. Food comes in 25% faster everywhere.' },
@@ -83,6 +83,18 @@
     envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast.', fx: [{ warm: 1.5 }] },
     architecture: { n: 'Architecture', tier: 4, row: 4, need: ['sculpture', 'guilds'], cost: 90, ic: 'tower', d: 'Everything is built 40% faster, wonders too.', fx: [{ build: 1.4 }] },
     golden: { n: 'A golden age', tier: 5, row: 2, need: ['astronomy', 'medicine', 'envoys', 'architecture'], cost: 150, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
+  };
+
+  /* What scholars (villagers inside a library) can write. work = seconds for one scholar; four are four times as fast.
+     Each is written once, except the one marked again. While a library writes, its scholars bring no extra knowledge. */
+  const SCHOLAR = 1.5, SCHOLARS_MAX = 12, BOOK_FAME = 10; // knowledge a minute from one scholar, how many count, renown for a finished book
+  const BOOKS = {
+    fields: { n: 'Book of fields', cost: { g: 60 }, work: 480, ic: 'grain', d: 'Food is gathered 10% faster from then on.', fx: [{ g: 'f', x: 1.1 }] },
+    crafts: { n: 'Book of crafts', cost: { g: 80 }, work: 480, ic: 'axe', d: 'Wood, gold and stone are gathered 8% faster from then on.', fx: [{ g: 'w', x: 1.08 }, { g: 'g', x: 1.08 }, { g: 's', x: 1.08 }] },
+    journeys: { n: 'Book of journeys', cost: { g: 80 }, work: 480, ic: 'cart', d: 'Trade routes bring 15% more gold from then on.', fx: [{ trade: 1.15 }] },
+    builders: { n: 'Book of builders', cost: { g: 80 }, work: 480, ic: 'tower', d: 'Everything is built 15% faster from then on, wonders too.', fx: [{ build: 1.15 }] },
+    chronicle: { n: 'Town chronicle', cost: { g: 100 }, work: 480, ic: 'crown', d: 'The story of your town, told far and wide. Brings 40 more renown.', fame: 40 },
+    copies: { n: 'Copies for neighbours', cost: { g: 60 }, work: 240, ic: 'hands', d: 'Sends copies of your books to every neighbour you have met, which warms each friendship by 5. Can be done again and again.', warm: 5, again: 1 },
   };
 
   const BUILD_MENU = ['house', 'mill', 'lumber', 'mine', 'farm', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'siege', 'tc', 'wonder'];
@@ -181,6 +193,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, CHARMS, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -23,6 +23,7 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 Nobody attacks in a peaceful game. The other towns are neighbours, and you win in your own time.
 
 - **Discoveries** (`K`): 19 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
+- **Libraries:** select villagers and right-click a finished library to send up to four inside. Each scholar brings 1.5 knowledge a minute, or they write a book you choose: lasting help with farming, gathering, trade or building, a town chronicle for renown, or copies that warm every friendship. They go back to their old work when you send them out.
 - **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues and wonders. While you place one, the homes it would please light up.
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.

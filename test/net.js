@@ -21,13 +21,15 @@ for (let i = 0; i < mins * 60 * 60; i++) {
   if (i % 60 === 0 && guest.sim && !cut) guest.send({ k: 'a', t: guest.sim.tick });
   host.advance(1000 / 60, now, 1e9); if (guest.sim) { guest.advance(1000 / 60, 1e9); worst = Math.max(worst, guest.lag); }
   if (i % 30 === 7) play(host.sim, 0, o => host.cmd(0, o)); if (i % 30 === 19 && guest.sim && !cut) play(guest.sim, 1, o => guest.cmd(o));
+  if (i === 60 * 30) { for (const p of [0, 1]) { const c = sim.starts[p]; Object.assign(sim.players[p], { age: 2 }); sim.players[p].res.g += 300; let ok = 0; for (let r = 4; r < 14 && !ok; r++) for (let a = -r; a <= r && !ok; a++) for (let b = -r; b <= r && !ok; b++) if (sim.canPlace(p, 'library', c.x + a, c.y + b)) ok = sim.addBld('library', p, c.x + a, c.y + b, true); } host.world(now); } // both towns get a library
+  if (i === 60 * 34) for (const p of [0, 1]) { const x = p ? guest.sim : host.sim, b = x.blds.find(b => b.p === p && b.t === 'library'), give = o => (p ? guest.cmd(o) : host.cmd(0, o)); give({ c: 'garrison', ids: x.units.filter(u => u.p === p && u.t === 'villager').map(u => u.id), id: b.id }); give({ c: 'write', b: b.id, id: 'fields' }); }
   if (i === 60 * 60 * 2) { cut = 1; A.drop(); B.drop(); } // the line goes dead for a while, then comes back
   if (i === 60 * 60 * 2 + 60 * 20) { assert(!host.live, 'the host noticed'); cut = 0; A.drop(); B.drop(); host.world(now); }
 }
 for (let i = 0; i < 60 * 3; i++) { now += 1000 / 60; A.take(gin); B.take(hin); if (i % 60 === 0) guest.send({ k: 'a', t: guest.sim.tick }); if (i < 60) host.advance(1000 / 60, now, 1e9); guest.advance(1000 / 60, 1e9); }
 const s = host.sim, g = guest.sim, S = x => x.players.slice(0, 3).map(P => `${P.name}: age ${P.age}, ${P.pop} people, ${Object.keys(P.disc).length} discoveries`).join(' | ');
 console.log(S(s)); console.log(`tick ${s.tick}/${g.tick}, furthest behind ${worst} ticks, world ${Math.round(big / 1024)} KB, orders ${(bytes / 1024 / mins).toFixed(1)} KB a minute, repairs ${guest.fixes}, refused ${refused.length}`, [...new Set(refused)].slice(0, 5));
-assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash()); assert.strictEqual(JSON.stringify(g.toJSON()), JSON.stringify(s.toJSON()), 'the whole world is the same'); assert.strictEqual(guest.fixes, 0); assert(s.players[1].pop > 8, 'the friend’s orders arrive');
+assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash()); assert.strictEqual(JSON.stringify(g.toJSON()), JSON.stringify(s.toJSON()), 'the whole world is the same'); assert.strictEqual(guest.fixes, 0); assert(s.players[1].pop > 8, 'the friend’s orders arrive'); assert(s.players.slice(0, 2).every(P => P.books && P.books.fields), 'both people wrote a book');
 // a copy that has drifted is noticed and replaced
 g.players[0].res.w += 5; assert.notStrictEqual(s.hash(), g.hash());
 for (let i = 0; i < 60 * 15; i++) { now += 1000 / 60; A.take(gin); B.take(hin); if (i % 60 === 0) guest.send({ k: 'a', t: guest.sim.tick }); if (i < 60 * 12) host.advance(1000 / 60, now, 1e9); guest.advance(1000 / 60, 1e9); }
