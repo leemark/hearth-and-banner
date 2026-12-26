@@ -286,6 +286,18 @@
       case 'nasal': dome(1.5, 3.65, 3.7, s.metal, .3); band(f, 0, u + 1.6, 3.75, 3.75, 1.2, s.rim || tone(s.metal, -.3), 2.4); if (S > -.1) stick(H(3.6, 0, 1.2), H(3.7, 0, -1), .5, s.metal, 4.5, { lw: .7 }); break;
       case 'kettle': loft([[f - .2, 0, u + 1.5, 4.7, 4.7], [f - .2, 0, u + 2.1, 3.7, 3.7]], s.metal, 1.2); dome(1.9, 3.5, 3, s.metal, .5, 1.5); band(f, 0, u + 2.3, 3.55, 3.55, .9, s.rim || tone(s.metal, -.35), 2.8); break;
       case 'crown': crown(f - .3, u + 2.3, 3.35); break;
+      case 'tricorne': { // low crown, brim folded up on three sides
+        const K = s.felt || '#2e2630', T = s.lace || CREAM, pt = (a, r, h) => [f - .3 + cos(a) * r, sin(a) * r, u + h], A = [0, 2.2, -2.2];
+        if (lying) { dome(1.6, 3.8, 2.6, K, .8); break; }
+        loft([[f - .3, 0, u + 1.7, 3.6, 3.6], [f - .3, 0, u + 3.9, 3, 3], [f - .3, 0, u + 4.7, 1.6, 1.6]], K, 1.3);
+        [[0, 1], [1, 2], [2, 0]].forEach(([i, j]) => {
+          const a = A[i], b = A[j], m = i === 1 ? PI : (a + b) / 2, L = pt(a, 6, 2.6), R2 = pt(b, 6, 2.6), M = pt(m, 3.9, 5), d = V(pt(m, 3.4, 3)).d > V(pt(0, 0, 3)).d ? 3 : -.6;
+          poly([L, pt(m, 3.5, 1.5), R2, pt(b, 4.6, 4), M, pt(a, 4.6, 4)], K, d); [[L, pt(a, 4.6, 4)], [pt(a, 4.6, 4), M], [M, pt(b, 4.6, 4)], [pt(b, 4.6, 4), R2]].forEach(e => stick(e[0], e[1], .42, T, d + .4, { noline: 1 }));
+        });
+        break;
+      }
+      case 'round': loft([[f - .3, 0, u + 1.8, 5.2, 5.2], [f - .3, 0, u + 2.4, 4.8, 4.8]], s.felt, 1.2); loft([[f - .3, 0, u + 2.3, 3.2, 3.2], [f - .4, 0, u + 5, 2.9, 2.9], [f - .4, 0, u + 5.5, 2, 2]], s.felt, 1.6); band(f - .3, 0, u + 2.9, 3.25, 3.25, 1.1, s.lace || s.trim, 2.7); break;
+      case 'bearskin': loft([[f, 0, u + 1.2, 3.7, 3.7], [f - .1, 0, u + 4, 4.3, 4.3], [f - .3, 0, u + 7.4, 3.8, 3.8], [f - .4, 0, u + 9, 1.6, 1.6]], '#2b2226', 1.3); if (!lying && S > -.1) { const c = H(4, 0, 3.4); poly([add(c, [-.6, -1.7, -1.1]), add(c, [-.6, 1.7, -1.1]), add(c, [0, 0, 2.4])], BRASS, 3.4, { lw: .6 }); } break;
       case 'helm': // closed helm with visor slit
         loft([[f, 0, u - 3, 2.9, 3], [f, 0, u - .5, 3.75, 3.85], [f, 0, u + 1.8, 3.65, 3.75], [f - .2, 0, u + 3.6, 2.4, 2.5], [f - .3, 0, u + 4.4, .6, .6]], s.metal, 1.2);
         if (!lying && S > -.1) { band(f, 0, u + .5, 3.4 * .9, 3.85, 1, '#241812', 4.2); stick(H(3.9, 0, 1.6), H(3.6, 0, -2.6), .3, s.rim || BRASS, 5, { noline: 1 }); }
@@ -322,9 +334,12 @@
   // ---------- villager ----------
   function villager(col, age, st, fr, carry, wk, v) {
     const woman = v & 1, o = gait(st, fr), skin = SKINS[v], hair = HAIRS[v];
-    const s = o.s = { skin, hair, torso: col, trim: col, legs: woman ? '#8c6a4c' : ['#8d7250', '', '#6d6456'][v] || '#8d7250', boot: age >= 3 ? '#5b3a24' : '#73502f', arm: woman ? CREAM : tone(col, .12), fore: skin, belt: age >= 2 ? '#5f3a20' : '#b08a55', under: age >= 3 ? tone(col, .55) : null };
+    const s = o.s = { skin, hair, torso: col, trim: col, legs: woman ? '#8c6a4c' : ['#8d7250', '', '#6d6456'][v] || '#8d7250', boot: age >= 3 ? '#5b3a24' : '#73502f', arm: woman ? CREAM : age > 4 ? '#f1e8d4' : tone(col, .12), fore: skin, belt: age >= 2 ? '#5f3a20' : '#b08a55', under: age >= 3 ? tone(col, .55) : null };
     if (woman) { s.skirt = 7.4; s.hemW = 4.9; s.hemD = 4.5; s.apron = '#efe4c6'; if (v === 1) { s.hat = 'scarf'; s.hood = age >= 3 ? tone(col, .6) : '#f0e3c4'; } else s.bun = 1; }
     else if (v === 0) s.hat = 'straw'; else { s.hat = 'hood'; s.hood = age >= 3 ? tone(col, -.3) : '#7d6a45'; s.beard = hair; }
+    if (age > 4) { // waistcoats, breeches and stockings, white caps
+      if (woman) { s.legs = '#e8dfca'; s.apron = '#f7f1e2'; s.hood = '#f7f1e2'; } else { s.legs = '#6a5444'; s.shin = '#ece3cf'; s.boot = '#33261f'; s.skirt = 3.8; s.hat = v === 0 ? 'round' : 'tricorne'; s.felt = v === 0 ? '#5a4433' : '#3d3029'; s.lace = v === 0 ? col : '#8d7452'; s.beard = null; }
+    }
     o.hR = [1.5 - o.sw * 3.6, 5.2, 9.6 + o.bob + Math.abs(o.sw)]; o.hL = [1.5 + o.sw * 3.6, -5.2, 9.6 + o.bob + Math.abs(o.sw)];
     if (st === 'attack' && !wk) wk = 'build';
     const kind = { w: 'axe', g: 'pick', s: 'pick', farm: 'hoe', build: 'hammer' }[wk];
@@ -369,17 +384,28 @@
   }
 
   // ---------- soldiers on foot ----------
+  // From the Enlightenment Age: a long coat in the town's colour, white belts and breeches, and a cocked hat.
+  function coat(col, type) {
+    const s = { skin: SKINS[1], hair: HAIRS[0], torso: col, legs: '#efe7d4', shin: '#efe7d4', boot: '#2f2521', arm: col, fore: tone(col, .62), trim: col, belt: '#f3ecda', sash: '#f3ecda', under: tone(col, .6), skirt: 5.6, hemW: 4.5, hemD: 3.8, hat: 'tricorne' };
+    if (type === 'spearman') s.lace = BRASS;
+    if (type === 'footman') { s.lace = BRASS; s.breast = '#d9b45f'; s.sash = null; }
+    if (type === 'archer') Object.assign(s, { quiver: 1, fletch: tone(col, .45), felt: '#4c5236', lace: '#c9b27a', feather: tone(col, .5), sash: LEATHER, belt: LEATHER, boot: '#5b3b25', shin: '#5b3b25' });
+    if (type === 'skirmisher') Object.assign(s, { hat: 'round', felt: '#3b3029', lace: col, feather: tone(col, .5), belt: LEATHER, sash: LEATHER, legs: '#94784f', shin: '#5b3b25' });
+    if (type === 'guard') Object.assign(s, { hat: 'bearskin', breast: '#e8edf0', emblem: BRASS, bulk: 1.08, sash: null, belt: BRASS, under: BRASS, fore: '#fbf4e2', cape: tone(col, -.15), capeLen: 12 });
+    return s;
+  }
   function gear(col, age, type) {
+    if (age > 4) return coat(col, type);
     const s = { skin: SKINS[age % 2], hair: HAIRS[0], torso: col, legs: '#7b6547', boot: '#5b3b25', arm: '#d9c79c', trim: col };
-    if (type === 'archer') { Object.assign(s, { quiver: 1, fletch: tone(col, .45), arm: tone(col, .15), fore: LEATHER, legs: '#75684a', hat: 'hood', hood: age >= 3 ? tone(col, -.32) : '#6f7345', sash: LEATHER }); if (age >= 3) { s.hat = 'cap'; s.metal = age === 4 ? BRIGHT : STEEL; s.coif = tone(col, -.3); s.hair = null; s.emblem = tone(col, .7); } if (age === 4) { s.arm = MAIL; s.feather = tone(col, .5); s.under = tone(col, .6); } return s; }
-    if (type === 'skirmisher') { Object.assign(s, { arm: s.skin, fore: s.skin, legs: '#94784f', belt: '#c79a55', hat: age >= 3 ? 'nasal' : age === 2 ? 'cap' : 'scarf', metal: age >= 3 ? STEEL : '#8d6238', hood: CREAM, sash: age >= 2 ? '#5f3a20' : null }); if (age >= 3) { s.arm = tone(col, .2); s.fore = LEATHER; s.under = tone(col, .6); } if (age === 4) { s.arm = MAIL; s.metal = BRIGHT; s.feather = tone(col, .5); } return s; }
-    if (type === 'guard') return Object.assign(s, { arm: STEEL, fore: BRIGHT, glove: '#9aa4ad', legs: '#98a2ab', shin: BRIGHT, boot: '#8f99a3', knee: BRIGHT, breast: age === 4 ? '#e8edf0' : STEEL, pauldron: BRIGHT, hat: 'helm', closed: 1, metal: age === 4 ? '#e6ebee' : '#c6cfd6', plume: col, cape: col, capeLen: 14, belt: BRASS, under: age === 4 ? BRASS : tone(col, .5), bulk: 1.08, skirt: 3.6, hair: null, emblem: BRASS, armW: 1.05, rim: BRASS });
+    if (type === 'archer') { Object.assign(s, { quiver: 1, fletch: tone(col, .45), arm: tone(col, .15), fore: LEATHER, legs: '#75684a', hat: 'hood', hood: age >= 3 ? tone(col, -.32) : '#6f7345', sash: LEATHER }); if (age >= 3) { s.hat = 'cap'; s.metal = age >= 4 ? BRIGHT : STEEL; s.coif = tone(col, -.3); s.hair = null; s.emblem = tone(col, .7); } if (age >= 4) { s.arm = MAIL; s.feather = tone(col, .5); s.under = tone(col, .6); } return s; }
+    if (type === 'skirmisher') { Object.assign(s, { arm: s.skin, fore: s.skin, legs: '#94784f', belt: '#c79a55', hat: age >= 3 ? 'nasal' : age === 2 ? 'cap' : 'scarf', metal: age >= 3 ? STEEL : '#8d6238', hood: CREAM, sash: age >= 2 ? '#5f3a20' : null }); if (age >= 3) { s.arm = tone(col, .2); s.fore = LEATHER; s.under = tone(col, .6); } if (age >= 4) { s.arm = MAIL; s.metal = BRIGHT; s.feather = tone(col, .5); } return s; }
+    if (type === 'guard') return Object.assign(s, { arm: STEEL, fore: BRIGHT, glove: '#9aa4ad', legs: '#98a2ab', shin: BRIGHT, boot: '#8f99a3', knee: BRIGHT, breast: age >= 4 ? '#e8edf0' : STEEL, pauldron: BRIGHT, hat: 'helm', closed: 1, metal: age >= 4 ? '#e6ebee' : '#c6cfd6', plume: col, cape: col, capeLen: 14, belt: BRASS, under: age >= 4 ? BRASS : tone(col, .5), bulk: 1.08, skirt: 3.6, hair: null, emblem: BRASS, armW: 1.05, rim: BRASS });
     // footman / spearman
     if (type === 'footman') { s.hat = ['', 'cap', 'nasal', 'nasal', 'helm'][age]; s.metal = ['', '#8d6238', STEEL, '#cbd3d9', BRIGHT][age]; }
     else { s.hat = age === 1 ? 'cap' : 'kettle'; s.metal = ['', '#8d6238', '#a2abb3', STEEL, BRIGHT][age]; if (age < 3) { s.arm = '#e2d1a5'; } }
     if (age >= 2) { s.boot = '#4e3322'; s.under = tone(col, .55); }
     if (age >= 3) { s.arm = MAIL; s.legs = MAIL; s.coif = MAIL; s.hair = null; s.emblem = tone(col, .75); s.skirt = 4; s.glove = LEATHER; }
-    if (age === 4) { s.pauldron = BRIGHT; s.shin = BRIGHT; s.fore = STEEL; s.rim = BRASS; s.crest = type === 'footman' ? col : null; s.closed = s.hat === 'helm'; }
+    if (age >= 4) { s.pauldron = BRIGHT; s.shin = BRIGHT; s.fore = STEEL; s.rim = BRASS; s.crest = type === 'footman' ? col : null; s.closed = s.hat === 'helm'; }
     return s;
   }
   function footman(col, age, st, fr) {
@@ -442,13 +468,35 @@
     o.hR = h; o.hL = add(h, w, -2.6); o.hL[1] -= .5; sword(add(h, w, .2), w, 18.5, age, 1); person(o);
   }
 
+  // h: where the right hand holds it, w: where it points
+  function musket(h, w, D, bay) {
+    const up = norm([-w[2], 0, w[0]]);
+    tube([add(add(h, w, -5.6), up, -1.5), add(add(h, w, -2.4), up, -.6), add(h, w, .6)], [1.25, .9, .75], '#7a4526', 0, { d: D }); stick(add(h, w, .4), add(h, w, 10.5), .72, '#8a5230', .01, { d: D });
+    stick(add(add(h, w, .4), up, .55), add(add(h, w, 14), up, .55), .5, '#6d747b', .02, { d: D, lw: .8 }); ball(add(add(h, w, .9), up, 1.1), .7, BRASS, .03, { d: D, lw: .6 }); [5, 9.6].forEach(k => ball(add(h, w, k), .8, BRASS, .03, { d: D, noline: 1 }));
+    if (bay) tube([add(add(h, w, 13.6), up, .2), add(add(h, w, 19), up, .2)], [.5, .1], BRIGHT, .03, { d: D, lw: .7 });
+    return add(add(h, w, 14.4), up, .55);
+  }
+  function flash(t, w, fr, k = 1) { // fire at the muzzle, then smoke
+    const D = 9; if (fr === 3) { glow(add(t, w, 2 * k), 8 * k, '#ffd05a', .95, D); tube([t, add(t, w, 3 * k), add(t, w, 6 * k)], [.8 * k, 1.7 * k, .2], '#ffe9a0', D + 1, { noline: 1 }); }
+    if (fr > 2) for (let i = 0; i < 4; i++) glow(add(t, w, (1.5 + i * 2.2 + (fr - 3) * 1.6) * k), (3 + i * .7 + (fr - 3) * 1.6) * k, '#f4efe6', [.75, .7, .38][fr - 3], D + .5);
+  }
+  const AIM = [40, 74, 89, 85, 80, 48];
+  function musketeer(col, age, st, fr) {
+    const o = gait(st, fr); o.s = coat(col, 'musketeer');
+    if (st === 'attack') {
+      o.fL = [3, 0, .4]; o.fR = [-3, 0, .8]; o.twist = .7; o.lean = at6([.05, .06, .08, -.1, -.03, .05], fr); const w = dirA(at6(AIM, fr), -.03), k = at6([.3, .8, 1, .75, .8, .4], fr);
+      o.hR = [2.6 - (fr === 3 ? 1.2 : 0), 3.4, 13.4 + k * 3.6]; o.hL = add(o.hR, w, 6.6); o.hL[1] -= 1.4; const t = musket(o.hR, w, V(o.hR).d + 1.6, 1); flash(t, w, fr);
+    } else { const w = dirA(-14 + o.sw * 3, .1); o.hR = [3.4, 5, 11.6 + o.bob]; o.hL = [1.5 + o.sw * 3.4, -5.3, 10.4 + o.bob]; musket(add(o.hR, w, 2.6), w, V(add(o.hR, w, 9)).d + 1.4, 1); }
+    person(o);
+  }
+
   // soft round light, painted over what lies behind it
   function glow(c, r, col, a, bias) {
     const p = V(c); ext(p.x, p.y, r); const q = rgb(col).join();
     put(p.d + bias, g => { const l = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); l.addColorStop(0, `rgba(${q},${a})`); l.addColorStop(.35, `rgba(${q},${a * .55})`); l.addColorStop(1, `rgba(${q},0)`); g.fillStyle = l; g.fillRect(p.x - r, p.y - r, r * 2, r * 2); });
   }
   function robe(col, age) {
-    return { skin: SKINS[1], torso: col, trim: col, legs: '#6d5a44', boot: '#5b3b25', arm: col, fore: tone(col, -.12), armW: 1.12, skirt: 7.6, hemW: 4.9, hemD: 4.4, under: age >= 4 ? BRASS : age === 3 ? '#f0e3c4' : tone(col, .5), belt: age >= 3 ? BRASS : '#c9a56a', hat: 'hood', hood: tone(col, -.1), mantle: age >= 4 ? '#fbf3df' : CREAM, mtrim: age >= 3 ? BRASS : tone(CREAM, -.25), satchel: 1 };
+    return { skin: SKINS[1], torso: col, trim: col, legs: '#6d5a44', boot: '#5b3b25', arm: col, fore: tone(col, -.12), armW: 1.12, skirt: 7.6, hemW: 4.9, hemD: 4.4, under: age >= 4 ? BRASS : age === 3 ? '#f0e3c4' : tone(col, .5), belt: age >= 3 ? BRASS : '#c9a56a', hat: age > 4 ? 'round' : 'hood', felt: '#2e2630', lace: BRASS, hair: age > 4 ? '#d9d2c6' : null, hood: tone(col, -.1), mantle: age >= 4 ? '#fbf3df' : CREAM, mtrim: age >= 3 ? BRASS : tone(CREAM, -.25), satchel: 1 };
   }
   function healer(col, age, st, fr) {
     const o = gait(st, fr), work = st === 'work'; o.s = robe(col, age); let w, c, bk = 13;
@@ -557,9 +605,9 @@
     const nod = run ? sin(p + 2.4) * .8 : fr % 2 && st === 'idle' ? -.5 : 0, n1 = B(9, 0, 17.4), n2 = B(13 + nod * .5, 0, 22 + nod), n3 = B(14.6 + nod, 0, 25.2 + nod), m = B(19.8 + nod, 0, 20.6 + nod);
     const nd = V(n2).d;
     tube([n1, n2, n3], [4.2, 3, 2.3], k.barded ? col : coat, 0, { d: nd });
-    if (k.barded && age === 4) [.25, .55, .85].forEach(t => { const c = lerp3(n1, n3, t); tube([add(c, [-2.6, 0, 1.4]), add(c, [0, 0, 1.6]), add(c, [2.4, 0, -1])], [.7, 1.8 - t * .5, .5], BRIGHT, .02, { d: nd, lw: .7 }); });
+    if (k.barded && age >= 4) [.25, .55, .85].forEach(t => { const c = lerp3(n1, n3, t); tube([add(c, [-2.6, 0, 1.4]), add(c, [0, 0, 1.6]), add(c, [2.4, 0, -1])], [.7, 1.8 - t * .5, .5], BRIGHT, .02, { d: nd, lw: .7 }); });
     tube([add(n1, [-2.4, 0, 3]), add(n2, [-2.1, 0, 1.4]), add(n3, [-1.4, 0, 1.6]), add(n3, [1.2, 0, 1.9])], [.7, 1.35, 1.4, .8], k.mane, .3, { d: nd });
-    const hd = V(lerp3(n3, m, .5)).d; const hc = k.barded ? (age === 4 ? BRIGHT : STEEL) : coat;
+    const hd = V(lerp3(n3, m, .5)).d; const hc = k.barded ? (age >= 4 ? BRIGHT : STEEL) : coat;
     [-1, 1].forEach(r => tube([add(n3, [-.2, r * 1.3, 1.6]), add(n3, [-.5, r * 1.7, 4.3])], [.95, .3], coat, r * C > 0 ? .5 : -.3, { d: hd, lw: 1 }));
     tube([add(n3, [.2, 0, 0]), lerp3(n3, m, .55), m], [2.45, 1.9, 1.5], hc, 0, { d: hd });
     ball(add(m, [.5, 0, -.3]), 1.35, k.muz || dk, .1, { d: hd, noline: 1 });
@@ -590,21 +638,28 @@
   }
   const r0 = k => k.plume;
   function rider(type, col, age, st, fr) {
-    const kn = type === 'knight', run = st === 'walk';
-    const h = horse(col, age, st, fr, kn ? { coat: age === 4 ? '#e4ddd0' : '#77706c', mane: age === 4 ? '#b9ac98' : '#35302f', barded: 1, plume: age === 4, muz: '#8a7a70' } : { coat: age >= 3 ? '#b06a35' : '#96602f', mane: '#33201a', sock: age >= 3 ? '#eadfcb' : null, blaze: 1 });
+    const kn = type === 'knight', run = st === 'walk', dr = type === 'dragoon', late = age > 4;
+    const h = horse(col, age, st, fr, dr ? { coat: '#5d3a26', mane: '#241813', sock: '#eadfcb', blaze: 1 } : kn && late ? { coat: '#3f3532', mane: '#1f1918', plume: 1, muz: '#6b5a52' } : kn ? { coat: age >= 4 ? '#e4ddd0' : '#77706c', mane: age >= 4 ? '#b9ac98' : '#35302f', barded: 1, plume: age >= 4, muz: '#8a7a70' } : { coat: age >= 3 ? '#b06a35' : '#96602f', mane: '#33201a', sock: age >= 3 ? '#eadfcb' : null, blaze: 1 });
     const o = { seat: 1, hip: 20, bob: h.bob, lean: .1 + (run ? .08 : 0), flut: run ? 2 + sin(fr / 8 * 4 * PI) * .9 : fr % 2 ? .4 : 0, f0: -.4 };
     const b = o.bob; o.hL = [6.6, -1.4, 23.4 + b];
     if (kn) {
-      o.s = { skin: SKINS[0], torso: col, arm: MAIL, fore: STEEL, glove: '#8f99a3', legs: MAIL, boot: age === 4 ? BRIGHT : STEEL, breast: age === 4 ? '#e8edf0' : null, pauldron: age === 4 ? BRIGHT : STEEL, hat: 'helm', closed: 1, metal: age === 4 ? '#e9eef0' : '#c2cbd2', rim: age === 4 ? BRASS : '#7d8790', plume: age === 4 ? col : null, crest: age < 4 ? col : null, emblem: tone(col, .75), belt: LEATHER };
+      o.s = { skin: SKINS[0], torso: col, arm: MAIL, fore: STEEL, glove: '#8f99a3', legs: MAIL, boot: age >= 4 ? BRIGHT : STEEL, breast: age >= 4 ? '#e8edf0' : null, pauldron: age >= 4 ? BRIGHT : STEEL, hat: 'helm', closed: 1, metal: age >= 4 ? '#e9eef0' : '#c2cbd2', rim: age >= 4 ? BRASS : '#7d8790', plume: age >= 4 ? col : null, crest: age < 4 ? col : null, emblem: tone(col, .75), belt: LEATHER };
+      if (late) Object.assign(o.s, { arm: col, fore: '#fbf4e2', glove: '#f3ecda', legs: '#efe7d4', boot: '#2f2521', pauldron: null, hat: 'cap', closed: 0, metal: '#e2b04a', hair: HAIRS[0], plume: tone(col, .1), skirt: 3 });
       let w, c; if (st === 'attack') { const t = at6([-1, -3.5, -4.5, 5, 4, 0], fr); c = [2 + t, 5.4, 23.6 + b]; w = dirA(at6([62, 84, 90, 99, 99, 75], fr), -.12); o.lean = at6([.05, -.02, -.05, .28, .25, .1], fr); }
       else { c = [3.4, 6, 23 + b]; w = dirA(run ? 22 : 8, .06); }
       o.hR = c; const D = V(c).d + 1.6, L = 21, t = add(c, w, L);
       tube([add(c, w, -7), add(c, w, 1.6), t], [.95, 1, .55], '#efe3c8', 0, { d: D }); [.2, .45, .7].forEach(q => stick(add(c, w, 1 + q * L), add(c, w, 3.4 + q * L), .55, col, 0, { d: D + .01, noline: 1 }));
       tube([add(c, w, 1.2), add(c, w, 2.4)], [2, 1], STEEL, 0, { d: D + .02 }); tube([t, add(t, w, 3.8)], [1.1, .15], BRIGHT, 0, { d: D + .03 });
       const e = Math.abs(w[2]) > .6 ? [-1, 0, -.15] : [0, 0, -1], q0 = add(t, w, -1); poly([q0, add(add(q0, e, 7 + o.flut * .5), w, -1), add(add(q0, e, 4.8), w, -2.6), add(add(q0, e, 7 + o.flut * .5), w, -4.4), add(q0, w, -5)], col, 0, { d: D + .04 });
-      person(o); shield([3.6, -6, 20.5 + b], [.35, -.9, .1], 4.7, col, 4, 2.4);
+      person(o); if (!late) shield([3.6, -6, 20.5 + b], [.35, -.9, .1], 4.7, col, 4, 2.4);
+    } else if (dr) {
+      o.s = Object.assign(coat(col, 'dragoon'), { hat: 'cap', metal: '#e2b04a', crest: '#2b2226', skirt: 3, shin: null });
+      if (st === 'attack') { const w = dirA(at6(AIM, fr), -.03), k = at6([.2, .8, 1, .8, .8, .3], fr); o.twist = .6; o.lean = at6([.05, .05, .06, -.08, -.02, .05], fr); o.hR = [2.6 - (fr === 3 ? 1.2 : 0), 3.4, 23.6 + k * 3.4 + b]; o.hL = add(o.hR, w, 6.2); o.hL[1] -= 1.2; const t = musket(o.hR, w, V(o.hR).d + 1.8); flash(t, w, fr); }
+      else { const w = dirA(-6, -.42); o.hR = [4.4, 4.6, 22.4 + b]; musket(add(o.hR, w, 1), w, V(o.hR).d + 1.8); }
+      person(o);
     } else {
-      o.s = { skin: SKINS[1], hair: HAIRS[1], torso: col, arm: age >= 4 ? MAIL : CREAM, fore: LEATHER, legs: '#8b7350', boot: '#5a3822', hat: ['', 'cap', 'cap', 'nasal', 'nasal'][age], metal: ['', '#8d6238', '#8d6238', STEEL, BRIGHT][age], cape: tone(col, -.18), capeLen: 10, feather: tone(col, .6), under: age > 2 ? tone(col, .6) : null, belt: LEATHER };
+      o.s = { skin: SKINS[1], hair: HAIRS[1], torso: col, arm: age >= 4 ? MAIL : CREAM, fore: LEATHER, legs: '#8b7350', boot: '#5a3822', hat: ['', 'cap', 'cap', 'nasal', 'nasal', 'tricorne'][age], metal: ['', '#8d6238', '#8d6238', STEEL, BRIGHT, BRASS][age], cape: tone(col, -.18), capeLen: 10, feather: tone(col, .6), under: age > 2 ? tone(col, .6) : null, belt: LEATHER };
+      if (late) Object.assign(o.s, { arm: col, fore: tone(col, .62), legs: '#efe7d4', boot: '#2f2521', lace: BRASS });
       let w; if (st === 'attack') { const sd = at6([.35, .5, .5, .35, .1, .1], fr); o.lean = at6([.05, -.02, -.05, .3, .32, .15], fr); o.hR = add([o.f0 + 8 * sin(o.lean), 4, 27 + b], dirA(at6([70, 25, 0, 100, 130, 100], fr), sd * .8), 8); w = dirA(at6([20, -30, -55, 100, 135, 70], fr), sd); if (fr === 3) swoosh([3, 5, 27 + b], 10, 18, -20, 95, .5, .35); }
       else { o.hR = [3, 6.2, 21 + b]; w = dirA(run ? 45 : 25, .35); }
       sword(o.hR, w, 12, age); person(o);
@@ -617,7 +672,7 @@
     [far, -far].forEach((r, i) => { if (!i && Math.abs(C) > .5) return; const d = D0 + (i ? 6 : -6), w = r * 6.6; box(-11.6, -3.4, w - 2.4, w + 2.4, 9.4 + b, 17.4 + b, '#b5803f', 0, { d }); for (const u of [11.4, 14]) stick([-11.8, w + r * 2.5, u + b], [-3.2, w + r * 2.5, u + b], .4, '#7a5230', .1, { d, noline: 1 }); ball([-9.6, w, 18 + b], 2.1, full ? '#f0c24a' : '#c8503c', .1, { d }); ball([-6, w, 18.2 + b], 2.2, full ? '#ffd76a' : '#e6b44a', .12, { d }); });
     tube([[-9.2, -5.4, 21.4 + b], [-9.2, 5.4, 21.4 + b]], [2.3, 2.3], tone(col, .1), 0, { d: D0 + (S < -.05 ? 7 : .5) }); tube([[-7.4, -4.6, 24.2 + b], [-7.4, 4.6, 24.2 + b]], [1.8, 1.8], '#efe0ba', 0, { d: D0 + (S < -.05 ? 7.1 : .6) });
     const o = { seat: 1, hip: 20, bob: b, lean: .06, flut: run ? 1.6 : 0, f0: -.2 }; o.hL = [6.6, -1.4, 23.4 + b]; o.hR = [6, 2, 23 + b];
-    o.s = { skin: SKINS[1], hair: HAIRS[1], trim: col, torso: '#efe4c6', arm: CREAM, fore: SKINS[1], legs: '#7a5a40', boot: '#5a3822', hat: 'straw', cape: col, capeLen: 9, belt: LEATHER, under: tone(col, .4) }; person(o);
+    o.s = { skin: SKINS[1], hair: HAIRS[1], trim: col, torso: '#efe4c6', arm: CREAM, fore: SKINS[1], legs: '#7a5a40', boot: '#5a3822', hat: age > 4 ? 'tricorne' : 'straw', felt: '#4a382c', cape: col, capeLen: 9, belt: LEATHER, under: tone(col, .4) }; person(o);
   }
 
   // ---------- siege ----------
@@ -687,15 +742,32 @@
     const r = -far * W, q = [F, r, H + 3]; stick(q, add(q, [0, 0, 7.5]), .45, DWOOD, 0, { d: 8.4 }); const z = add(q, [0, 0, 7.4]); poly([z, add(z, [-7.5, 0, -1.4 - wv]), add(z, [0, 0, -4.2])], col, .1, { d: 8.4 });
   }
 
+  function cannon(col, st, fr) {
+    const run = st === 'walk', rot = run ? -fr / 8 * PI / 3 : .4, j = run ? (fr % 2 ? .3 : 0) : 0, kick = st === 'attack' ? at6([0, 0, 0, -4.2, -2.6, -.8], fr) : 0, far = C >= 0 ? -1 : 1, X = f => f + kick, R = 7.4, U = 9.6 + j;
+    [-1, 1].forEach(r => wheel(X(2), r * 8.4, R, rot - kick * .12, r === far ? -24 : 13));
+    stick([X(2), -8, R], [X(2), 8, R], 1.2, DWOOD, 0, { d: -6 });
+    // trail and cheeks in the town's colour, with iron bands
+    const tr = S > .05 ? -9 : S < -.05 ? 5 : -3; [far, -far].forEach((r, i) => { const d = i ? tr + 1.5 : tr; solid([[X(-19), r * 1.6, .6], [X(8), r * 4, 6 + j], [X(8), r * 2.4, 6 + j], [X(-19), r * .2, .6]], [[X(-19), r * 1.6, 3.4], [X(8), r * 4, 11 + j], [X(8), r * 2.4, 11 + j], [X(-19), r * .2, 3.4]], tone(col, -.08), 0, { d }); });
+    stick([X(-19.5), 0, 2.4], [X(-16.5), 0, 3.2], 1.5, '#5f5a58', .1, { d: tr + 2 });
+    // barrel: bronze, raised a little at the muzzle
+    const w = norm([1, 0, .13]), a = [X(-6), 0, U], q = k => add(a, w, k), D = 6;
+    ball(q(-2.4), 1.2, '#9c6c2e', 0, { d: D - .1 }); tube([q(-1), q(5), q(13), q(20)], [3.4, 3.2, 2.5, 2.2], '#ad7a38', 0, { d: D });
+    [[.4, 3.5], [6, 3.3], [12.4, 2.7]].forEach(k => stick(q(k[0]), q(k[0] + 1), k[1], '#d6a550', .05, { d: D, lw: .7 })); tube([q(19.4), q(21.4)], [2.9, 2.7], '#c9963f', .06, { d: D });
+    if (S > -.2) { const m = q(21.9); poly(circle3(m, w, 1.6, 14), '#241812', .1, { d: D, noline: 1, flat: 1 }); }
+    [-1, 1].forEach(r => { if (r * C > .1) ball([X(3), r * 3.3, U + .6], 1.1, '#6d747b', .2, { d: D, lw: .7 }); });
+    if (!run && st !== 'attack') [[-9, 6.6, 1.5], [-6.4, 7.4, 1.5], [-7.8, 6.8, 3.4]].forEach(b => ball([b[0], -far * b[1], b[2]], 1.5, '#4c4a50', 15, { d: 0 })); // a few balls at the ready
+    if (st === 'attack') flash(q(22), w, fr, 2.1);
+  }
+
   // ---------- corpses ----------
   function corpseParts(type, col) {
-    if (type === 'ram' || type === 'catapult') {
+    if (type === 'ram' || type === 'catapult' || type === 'cannon') {
       const plank = (f, r, a, l, u, c) => stick([f - cos(a) * l, r - sin(a) * l, u], [f + cos(a) * l, r + sin(a) * l, u + 1], 1.2, c, u);
       [[-6, 3, .3, 12, 1.2, WOOD], [5, -5, -.5, 11, 1.2, DWOOD], [2, 6, 1.4, 8, 1.4, '#96653a'], [-9, -5, 2, 8, 2, DWOOD], [6, 3, .1, 13, 3, WOOD], [-3, -2, -1, 9, 4, '#a87443']].forEach(p => plank(...p));
       poly([[-9, -4, 4], [2, -7, 5.6], [6, 0, 5.4], [3, 5, 3], [-6, 5, 4.2]], col, 6); stick([-7, 0, 4.6], [4, -3, 5.8], .5, tone(col, .6), 8, { noline: 1 });
       const wh = (f, r, u) => { const c = [f, r, u]; poly(circle3(c, [.1, .1, 1], 5), '#5b3b24', 5); poly(circle3(add(c, [0, 0, .5]), [.1, .1, 1], 4), '#a06d3e', 5.2, { noline: 1 }); poly(circle3(add(c, [0, 0, .6]), [.1, .1, 1], 2.8), '#55361f', 5.3, { noline: 1 }); stick([f - 4, r, u + .8], [f + 4, r, u + .8], .55, '#b27c48', 6, { noline: 1 }); stick([f, r - 4, u + .8], [f, r + 4, u + .8], .55, '#b27c48', 6, { noline: 1 }); };
       wh(12, 6, 1); wh(-13, -7, 1.4);
-      if (type === 'ram') tube([[-4, 9, 3], [17, -5, 3]], [2.8, 2.8], '#8d5b33', 5), ball([18.5, -6, 3], 3, '#7f868d', 6); else ball([13, -6, 2.4], 3, '#9b9a96', 6);
+      if (type === 'ram') tube([[-4, 9, 3], [17, -5, 3]], [2.8, 2.8], '#8d5b33', 5), ball([18.5, -6, 3], 3, '#7f868d', 6); else if (type === 'cannon') tube([[-9, 7, 2.6], [2, 2, 3.4], [12, -4, 3]], [3.4, 3, 2.5], '#ad7a38', 6.5), stick([11.4, -3.6, 3], [13, -4.6, 3], 2.9, '#c9963f', 7); else ball([13, -6, 2.4], 3, '#9b9a96', 6);
       return;
     }
     const lie = dx => (f, r, u) => [12 - u + dx[0], r + dx[1], 2 + f * .45];
@@ -708,20 +780,21 @@
       poly([[11, -6, .4], [11, 6, .4], [-4, 9.5, .4], [-9, 6, .4], [-10, -3, .4], [-5, -9, .4]], col, -20); flat(Object.assign(champion(col, 3), { plume: null, skirt: 3, hemW: 3.6, hemD: 3 }), [0, 0]);
       sword([-9, 9.5, .8], norm([.9, .2, 0]), 16, 4, 1); hearthShield([4, -11, 1], [.12, -.12, 1], 5.4, col, 3, 0); return;
     }
-    if (type === 'scout' || type === 'knight') {
+    if (type === 'scout' || type === 'knight' || type === 'dragoon') {
       const kn = type === 'knight', side = C >= 0 ? 1 : -1; lying = true;
       xf = (f, r, u) => [f, side * (13 - u), 4 + r * .75 * side];
       horse(col, 3, 'idle', 0, kn ? { coat: '#77706c', mane: '#35302f' } : { coat: '#96602f', mane: '#33201a' }); xf = null;
-      const d = parts.length; flat(gear(col, 3, kn ? 'footman' : 'skirmisher'), [-3, side * 11]); for (let i = d; i < parts.length; i++) parts[i].d += 16;
+      const d = parts.length; flat(type === 'dragoon' ? coat(col, type) : gear(col, 3, kn ? 'footman' : 'skirmisher'), [-3, side * 11]); for (let i = d; i < parts.length; i++) parts[i].d += 16;
       return;
     }
     if (type === 'villager') flat({ skin: SKINS[0], hair: HAIRS[0], torso: col, legs: '#8d7250', boot: '#73502f', arm: tone(col, .12), fore: SKINS[0] }, [0, 0]);
     else if (type === 'healer') { flat(Object.assign(robe(col, 3), { skirt: 5.5, hemW: 3.4, hemD: 3 }), [0, 0]); stick([-12, 10, .8], [11, 8, .8], .65, '#96683c'); ball([13, 7.8, 1.4], 1.6, '#e8c878'); box(-3, 1.5, -10.5, -7, 0, 3, '#8f5f34'); }
-    else flat(gear(col, 3, type), [0, 0]);
+    else flat(type === 'musketeer' ? coat(col, type) : gear(col, 3, type), [0, 0]);
     const h = [-8, 9, .8];
     if (type === 'footman' || type === 'guard') sword(h, norm([-.8, .5, 0]), type === 'guard' ? 17 : 12, 3, type === 'guard');
     else if (type === 'spearman' || type === 'skirmisher') { const l = type === 'spearman' ? 13 : 8; stick([-l, 9.5, .8], [l, 7, .8], .6, '#9a6a3b'); tube([[l, 7, .8], [l + 4, 6.6, .8]], [1.2, .2], STEEL); }
     if (type === 'footman' || type === 'skirmisher') shield([5, -10, 1], [.1, -.1, 1], type === 'footman' ? 5 : 3.9, col, 2);
+    if (type === 'musketeer') stick([-10, 9.5, .8], [2, 9, .8], .9, '#8a5230'), stick([2, 9, 1], [13, 8, 1], .6, '#6d747b');
     if (type === 'archer') tube([[-8, 8, .8], [-4, 11, .8], [1, 11.6, .8], [6, 9, .8]], [.4, .8, .8, .4], '#a5512c');
   }
 
@@ -747,21 +820,22 @@
   const frames = st => FR[st] || 2;
   // world facing -> one of 8 screen directions: 0 E, 1 SE, 2 S, 3 SW, 4 W, 5 NW, 6 N, 7 NE
   const dirOf = f => ((Math.round((f || 0) / (PI / 4) + 1) % 8) + 8) % 8;
-  const FOOT = { healer, footman, spearman, archer, skirmisher, guard };
+  const FOOT = { healer, footman, spearman, archer, skirmisher, guard, musketeer };
 
   function get(type, color, age, f, st, frame, extra) {
     if (!FR[st]) st = 'idle';
     const vil = type === 'villager', n = FR[st];
     if (type === 'healer') { if (st === 'attack') st = 'work'; } else if (st === 'work' && !vil && type !== 'hero') st = 'attack';
-    age = max(1, min(4, age | 0 || 1)); frame = ((Math.floor(frame || 0) % n) + n) % n;
+    age = max(1, min(5, age | 0 || 1)); frame = ((Math.floor(frame || 0) % n) + n) % n;
     let carry = '', wk = '', v = 0; const d = dirOf(f);
     if (vil) {
       v = ((extra && extra.v) | 0) & 3; wk = extra && extra.wk || '';
       if (st === 'idle' || st === 'walk') carry = extra && extra.carry || '';
       if (st === 'idle' || carry) wk = ''; else if (st === 'work' && !wk) wk = 'build';
     } else if (type === 'trader') { age = max(2, age); if (st !== 'walk') st = 'idle'; frame %= FR[st]; carry = extra && extra.carry ? 'g' : ''; }
-    else if (type === 'ram' || type === 'catapult') { age = 4; if (st === 'idle') frame = 0; }
+    else if (type === 'ram' || type === 'catapult' || type === 'cannon') { age = 4; if (st === 'idle') frame = 0; }
     else if (type === 'guard' || type === 'knight') age = max(3, age);
+    else if (type === 'musketeer' || type === 'dragoon') age = 5;
     else if (type === 'healer') age = max(2, age);
     else if (type === 'hero') { age = 1; v = max(1, min(5, (extra && extra.lv) | 0 || 1)); }
     else if (type === 'wolf') { age = 1; color = ''; }
@@ -775,6 +849,7 @@
     else if (type === 'trader') trader(color, age, st, frame, carry);
     else if (type === 'ram') ram(color, st, frame);
     else if (type === 'catapult') catapult(color, st, frame);
+    else if (type === 'cannon') cannon(color, st, frame);
     else rider(type, color, age, st, frame);
     return keep(key, finish(type === 'hero' ? 1.14 : 1));
   }

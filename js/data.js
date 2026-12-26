@@ -7,7 +7,7 @@
   const RES_NAME = { f: 'Food', w: 'Wood', g: 'Gold', s: 'Stone' };
   const COLORS = ['#2f74d8', '#d23a2e', '#e2a91c', '#8a4fc4'];
   const COLOR_NAME = ['Blue', 'Red', 'Gold', 'Violet'];
-  const AGES = [null, 'Camp Age', 'Village Age', 'Kingdom Age', 'Crown Age'];
+  const AGES = [null, 'Camp Age', 'Village Age', 'Kingdom Age', 'Crown Age', 'Enlightenment Age'];
 
   // ty: m = melee, p = pierce. bonus: extra damage against a class.
   const UNITS = {
@@ -19,12 +19,15 @@
     scout: { n: 'Scout rider', hp: 52, atk: 4, cd: 1.6, ty: 'm', ma: 0, pa: 2, rng: 0, spd: 2.3, los: 9, rad: .36, cost: { f: 80 }, time: 17, age: 2, cls: ['cav'], d: 'Fast horse with long sight. Explore and harass.' },
     knight: { n: 'Knight', hp: 110, atk: 11, cd: 1.6, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 2, los: 7, rad: .38, cost: { f: 60, g: 75 }, time: 20, age: 3, cls: ['cav'], d: 'Heavy cavalry. Strong against nearly everything but spears.' },
     guard: { n: 'Royal guard', hp: 85, atk: 13, cd: 1.4, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 1.35, los: 6, rad: .27, cost: { f: 70, g: 50 }, time: 14, age: 3, cls: ['inf'], bonus: { bld: 5, inf: 3 }, d: 'Elite greatsword of your castle.' },
+    musketeer: { n: 'Musketeer', hp: 48, atk: 17, cd: 3, ty: 'p', ma: 0, pa: 1, rng: 5.4, spd: 1.2, los: 8, rad: .26, cost: { f: 60, g: 55 }, time: 16, age: 5, cls: ['arc', 'gun'], bonus: { inf: 3 }, shell: 'bullet', d: 'Slow to load, but one shot goes through armour that stops an arrow. Fears skirmishers and cannon.' },
+    dragoon: { n: 'Dragoon', hp: 105, atk: 15, cd: 2.2, ty: 'p', ma: 1, pa: 2, rng: 3.6, spd: 2.05, los: 8, rad: .38, cost: { f: 75, g: 75 }, time: 20, age: 5, cls: ['cav', 'gun'], shell: 'bullet', d: 'Rides like a knight and shoots from the saddle. Runs down archers, fears spears and heavy infantry.' },
     healer: { n: 'Healer', hp: 36, atk: 0, cd: 1, ty: 'm', ma: 0, pa: 1, rng: 0, spd: 1.2, los: 7, rad: .25, cost: { g: 85 }, time: 18, age: 2, cls: ['healer'], heal: 3, hr: 4, d: 'Follows your soldiers and mends the wounded. Cannot fight.' },
     hero: { n: 'Captain', hp: 150, atk: 10, cd: 1.3, ty: 'm', ma: 2, pa: 2, rng: 0, spd: 1.6, los: 9, rad: .3, cost: {}, time: 1, age: 1, cls: ['inf', 'hero'], d: 'Your champion. Explores ruins, grows with every victory and returns to the town centre a minute after falling.' },
     trader: { n: 'Trader', hp: 60, atk: 0, cd: 1, ty: 'm', ma: 0, pa: 2, rng: 0, spd: 1.55, los: 7, rad: .36, cost: { f: 40, w: 60 }, time: 18, age: 2, cls: ['trade'], trade: 1, d: 'Carries goods to a neighbour’s town and brings back gold. The longer the road, the better the price.' },
     wolf: { n: 'Wolf', hp: 26, atk: 4, cd: 1.3, ty: 'm', ma: 0, pa: 0, rng: 0, spd: 1.9, los: 5, rad: .28, cost: {}, time: 1, age: 1, cls: ['beast'], d: 'Guards its hunting ground.' },
     ram: { n: 'Battering ram', hp: 190, atk: 4, cd: 3, ty: 'm', ma: -2, pa: 150, rng: 0, spd: .8, los: 5, rad: .6, cost: { w: 160, g: 75 }, time: 26, age: 3, cls: ['siege'], bonus: { bld: 110 }, only: 'b', d: 'Wrecks buildings and shrugs off arrows. Hits nothing else.' },
-    catapult: { n: 'Catapult', hp: 65, atk: 34, cd: 4.5, ty: 'm', ma: 0, pa: 6, rng: 7, min: 2, spd: .85, los: 9, rad: .55, cost: { w: 160, g: 120 }, time: 32, age: 4, cls: ['siege'], bonus: { bld: 45 }, area: 1.1, d: 'Hurls rocks that hit everyone nearby, your own side included.' },
+    catapult: { n: 'Catapult', hp: 65, atk: 34, cd: 4.5, ty: 'm', ma: 0, pa: 6, rng: 7, min: 2, spd: .85, los: 9, rad: .55, cost: { w: 160, g: 120 }, time: 32, age: 4, cls: ['siege'], bonus: { bld: 45 }, area: 1.1, shell: 'rock', d: 'Hurls rocks that hit everyone nearby, your own side included.' },
+    cannon: { n: 'Cannon', hp: 90, atk: 36, cd: 5, ty: 'm', ma: 0, pa: 6, rng: 8.5, min: 2, spd: .9, los: 10, rad: .55, cost: { w: 160, g: 200 }, time: 34, age: 5, cls: ['siege'], bonus: { bld: 85 }, area: .8, shell: 'ball', d: 'Fires iron balls that knock down walls from far away. Mind your own people near the target.' },
   };
 
   const BUILDINGS = {
@@ -34,9 +37,9 @@
     lumber: { n: 'Lumber camp', sz: 2, hp: 600, ma: 0, pa: 6, cost: { w: 80 }, time: 18, age: 1, los: 5, drop: 'w', d: 'Wood drop-off. Build it against a forest.' },
     mine: { n: 'Mining camp', sz: 2, hp: 600, ma: 0, pa: 6, cost: { w: 80 }, time: 18, age: 1, los: 5, drop: 'gs', d: 'Gold and stone drop-off.' },
     farm: { n: 'Farm', sz: 3, hp: 200, ma: 0, pa: 4, cost: { w: 60 }, time: 8, age: 1, los: 2, food: 260, walk: 1, d: 'Endless food for one villager. Replants itself for 60 wood.' },
-    barracks: { n: 'Barracks', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 150 }, time: 30, age: 1, los: 6, trains: ['footman', 'spearman'], d: 'Trains infantry.' },
+    barracks: { n: 'Barracks', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 150 }, time: 30, age: 1, los: 6, trains: ['footman', 'spearman', 'musketeer'], d: 'Trains soldiers on foot.' },
     range: { n: 'Archery range', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 6, trains: ['archer', 'skirmisher'], d: 'Trains archers and skirmishers.' },
-    stable: { n: 'Stable', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 6, trains: ['scout', 'knight'], d: 'Trains cavalry.' },
+    stable: { n: 'Stable', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 6, trains: ['scout', 'knight', 'dragoon'], d: 'Trains cavalry.' },
     smithy: { n: 'Smithy', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 140 }, time: 28, age: 2, los: 5, d: 'Improves weapons and armour.' },
     market: { n: 'Market', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 160 }, time: 30, age: 2, los: 5, d: 'Buy and sell resources for gold.' },
     chapel: { n: 'Chapel', sz: 3, hp: 1100, ma: 1, pa: 7, cost: { w: 150 }, time: 28, age: 2, los: 6, trains: ['healer'], d: 'Trains healers, who mend wounded units.' },
@@ -46,6 +49,9 @@
     gate: { n: 'Gate', sz: 1, hp: 900, ma: 3, pa: 9, cost: { s: 25 }, time: 12, age: 2, los: 3, d: 'Opens for your people only. Can replace a wall section.' },
     siege: { n: 'Siege workshop', sz: 3, hp: 1200, ma: 1, pa: 7, cost: { w: 200 }, time: 34, age: 3, los: 5, trains: ['ram', 'catapult'], d: 'Builds rams and catapults.' },
     castle: { n: 'Castle', sz: 4, hp: 3800, ma: 4, pa: 11, cost: { s: 500 }, time: 110, age: 3, pop: 15, los: 11, atk: 11, rng: 8, cd: .7, gar: 20, trains: ['guard'], d: 'A fortress that trains the Royal guard.' },
+    university: { n: 'University', sz: 4, hp: 1800, ma: 2, pa: 9, cost: { w: 250, g: 150, s: 100 }, time: 50, age: 4, los: 6, d: 'Professors and their experiments. Researches new ideas for the whole town.' },
+    foundry: { n: 'Foundry', sz: 3, hp: 1500, ma: 2, pa: 8, cost: { w: 200, s: 100 }, time: 40, age: 4, los: 5, trains: ['cannon'], d: 'Casts iron tools, and cannon in the Enlightenment Age.' },
+    bastion: { n: 'Gun bastion', sz: 2, hp: 2600, ma: 4, pa: 11, cost: { w: 100, g: 100, s: 220 }, time: 60, age: 5, los: 11, atk: 24, rng: 8.5, cd: 2.4, gar: 8, shell: 'ball', d: 'A low stone fort with cannon on the roof. Outranges a watchtower and hits much harder.' },
     wonder: { n: 'Wonder', sz: 5, hp: 4500, ma: 3, pa: 10, cost: { w: 900, g: 900, s: 700 }, time: 200, age: 4, los: 8, d: 'Defend it for four minutes to win the game.' },
   };
   // Peaceful games only. disc: the discovery that opens it. charm: what it brings to homes nearby. marvel: a wonder.
@@ -58,12 +64,15 @@
     orchard: { n: 'Hanging Orchard', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { f: 500, w: 300, s: 300 }, time: 110, age: 3, los: 7, disc: 'terraces', charm: 'garden', marvel: 1, fx: [{ g: 'f', x: 1.25 }], d: 'A wonder. Food comes in 25% faster everywhere.' },
     exchange: { n: 'Great Exchange', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { w: 400, g: 500, s: 150 }, time: 110, age: 3, los: 7, disc: 'caravans', charm: 'market', marvel: 1, fx: [{ trade: 1.4 }], d: 'A wonder. Trade routes bring 40% more gold, and traders can unload here.' },
     observatory: { n: 'Star Tower', sz: 3, hp: 3000, ma: 3, pa: 10, cost: { w: 300, g: 500, s: 500 }, time: 130, age: 4, los: 14, disc: 'astronomy', charm: 'learning', marvel: 1, fx: [{ knowx: 1.25 }, { u: 'trader', k: 'spd', x: 1.15 }], d: 'A wonder. Knowledge comes in 25% faster and traders travel 15% faster by the stars.' },
+    coffee: { n: 'Coffee house', sz: 2, hp: 700, ma: 1, pa: 7, cost: { w: 120, g: 80 }, time: 26, age: 5, los: 4, disc: 'press', charm: 'company', d: 'Newspapers, arguments and new ideas. Brings 2 knowledge a minute, up to three coffee houses. Homes nearby are happier.' },
+    glasshouse: { n: 'Glass Garden', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { f: 400, w: 400, g: 700 }, time: 130, age: 5, los: 7, disc: 'botany', charm: 'garden', marvel: 1, fx: [{ g: 'f', x: 1.2 }, { know: 5 }], d: 'A wonder. Plants from every shore under one roof. Food comes in 20% faster, with 5 more knowledge a minute.' },
+    opera: { n: 'Grand Opera', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { w: 400, g: 700, s: 500 }, time: 130, age: 5, los: 7, disc: 'freetrade', charm: 'art', marvel: 1, fx: [{ warm: 1.3 }, { trade: 1.2 }], d: 'A wonder. People travel far to listen. Friendships grow 30% faster and trade routes bring 20% more gold.' },
   });
-  BUILDINGS.chapel.charm = 'faith'; BUILDINGS.market.charm = 'market'; BUILDINGS.wonder.charm = 'art'; BUILDINGS.wonder.marvel = 1;
-  const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful' };
-  const CITY_MENU = ['garden', 'fountain', 'statue', 'library', 'archive', 'orchard', 'exchange', 'observatory', 'wonder'];
+  BUILDINGS.chapel.charm = 'faith'; BUILDINGS.market.charm = 'market'; BUILDINGS.wonder.charm = 'art'; BUILDINGS.wonder.marvel = 1; BUILDINGS.university.charm = 'learning';
+  const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful', company: 'a coffee house' };
+  const CITY_MENU = ['garden', 'fountain', 'statue', 'library', 'archive', 'orchard', 'exchange', 'observatory', 'wonder', 'coffee', 'glasshouse', 'opera'];
 
-  // Discoveries of a peaceful game. tier = age that allows it, row = place in the tree, cost = knowledge.
+  // Discoveries of a peaceful game. tier = age that allows it (one more than the last age: only what it needs), row = place in the tree, cost = knowledge.
   const DISC = {
     tally: { n: 'Tally marks', tier: 1, row: 0, need: [], cost: 10, ic: 'book', d: 'Two more knowledge every minute.', fx: [{ know: 2 }] },
     herbs: { n: 'Herb lore', tier: 1, row: 1, need: [], cost: 10, ic: 'leaf', d: 'Food is gathered 10% faster.', fx: [{ g: 'f', x: 1.1 }] },
@@ -83,7 +92,12 @@
     medicine: { n: 'Medicine', tier: 4, row: 1, need: ['philosophy', 'terraces'], cost: 90, ic: 'light', d: 'Every house has room for one more person.', room: 1 },
     envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast.', fx: [{ warm: 1.5 }] },
     architecture: { n: 'Architecture', tier: 4, row: 4, need: ['sculpture', 'guilds'], cost: 90, ic: 'tower', d: 'Everything is built 40% faster, wonders too.', fx: [{ build: 1.4 }] },
-    golden: { n: 'A golden age', tier: 5, row: 2, need: ['astronomy', 'medicine', 'envoys', 'architecture'], cost: 150, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
+    method: { n: 'The scientific method', tier: 5, row: 0, need: ['astronomy'], cost: 130, ic: 'flask', d: 'Ask, test and write it down. Knowledge comes in 20% faster.', fx: [{ knowx: 1.2 }] },
+    botany: { n: 'Botany', tier: 5, row: 1, need: ['medicine'], cost: 130, ic: 'leaf', d: 'Food is gathered 15% faster. You can build the Glass Garden.', fx: [{ g: 'f', x: 1.15 }], opens: ['glasshouse'] },
+    press: { n: 'The printing press', tier: 5, row: 2, need: ['astronomy', 'envoys'], cost: 130, ic: 'scroll', d: 'Books are written twice as fast. You can open coffee houses.', books: 2, opens: ['coffee'] },
+    freetrade: { n: 'Free trade', tier: 5, row: 3, need: ['envoys'], cost: 130, ic: 'g', d: 'Trade routes bring 25% more gold. You can build the Grand Opera.', fx: [{ trade: 1.25 }], opens: ['opera'] },
+    steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Wood, gold and stone are gathered 20% faster.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
+    golden: { n: 'A golden age', tier: 6, row: 2, need: ['method', 'botany', 'press', 'freetrade', 'steam'], cost: 200, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
   };
 
   /* What scholars (villagers inside a library) can write. work = seconds for one scholar; four are four times as fast.
@@ -98,22 +112,26 @@
     copies: { n: 'Copies for neighbours', cost: { g: 60 }, work: 240, ic: 'hands', d: 'Sends copies of your books to every neighbour you have met, which warms each friendship by 5. Can be done again and again.', warm: 5, again: 1 },
   };
 
-  const BUILD_MENU = ['house', 'mill', 'lumber', 'mine', 'farm', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'siege', 'tc', 'wonder'];
-  const WALL_MENU = ['palisade', 'wall', 'gate', 'tower', 'castle'];
+  const BUILD_MENU = ['house', 'mill', 'lumber', 'mine', 'farm', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'siege', 'tc', 'wonder', 'university'];
+  const WALL_MENU = ['palisade', 'wall', 'gate', 'tower', 'castle', 'foundry', 'bastion'];
 
   // Effects. u: unit type or class, k: stat, a: add, x: multiply. vs: class that a counts as extra damage against. g: gather multiplier. b: building stat.
   const TECHS = {
     age2: { n: 'Village Age', at: 'tc', age: 1, to: 2, cost: { f: 400 }, time: 45, d: 'Unlocks archers, cavalry, the smithy, market and stone defences.' },
     age3: { n: 'Kingdom Age', at: 'tc', age: 2, to: 3, cost: { f: 700, g: 200 }, time: 60, d: 'Unlocks knights, siege, castles and extra town centres.' },
-    age4: { n: 'Crown Age', at: 'tc', age: 3, to: 4, cost: { f: 1000, g: 700 }, time: 75, d: 'Unlocks catapults, the last upgrades and the Wonder.' },
+    age4: { n: 'Crown Age', at: 'tc', age: 3, to: 4, cost: { f: 1000, g: 700 }, time: 75, d: 'Unlocks catapults, the university, the foundry and the Wonder.' },
+    age5: { n: 'Enlightenment Age', at: 'tc', age: 4, to: 5, cost: { f: 1400, g: 1000 }, time: 90, d: 'Unlocks musketeers, dragoons, cannon, gun bastions and the last upgrades.' },
     cloth: { n: 'Sturdy cloth', at: 'tc', age: 1, cost: { g: 40 }, time: 15, ic: 'armor', d: 'Villagers have 15 more health.', fx: [{ u: 'villager', k: 'hp', a: 15 }] },
     carts: { n: 'Handcarts', at: 'tc', age: 2, cost: { f: 150, w: 75 }, time: 30, ic: 'cart', d: 'Villagers walk 12% faster and carry 5 more.', fx: [{ u: 'villager', k: 'spd', x: 1.12 }, { carry: 5 }] },
     axes: { n: 'Broad axes', at: 'lumber', age: 2, cost: { f: 100, w: 50 }, time: 22, ic: 'axe', d: 'Wood is cut 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
     saws: { n: 'Two-man saws', at: 'lumber', age: 3, req: 'axes', cost: { f: 150, w: 100 }, time: 30, ic: 'axe', d: 'Wood is cut another 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
     plough: { n: 'Heavy plough', at: 'mill', age: 2, cost: { f: 75, w: 75 }, time: 22, ic: 'grain', d: 'Food is gathered 15% faster and farms last longer.', fx: [{ g: 'f', x: 1.15 }, { farm: 120 }] },
     rotation: { n: 'Crop rotation', at: 'mill', age: 3, req: 'plough', cost: { f: 125, w: 125 }, time: 32, ic: 'grain', d: 'Food is gathered another 15% faster.', fx: [{ g: 'f', x: 1.15 }, { farm: 120 }] },
+    watersaws: { n: 'Water-driven saws', at: 'lumber', age: 5, req: 'saws', cost: { f: 300, w: 200 }, time: 40, ic: 'gear', d: 'Wood is cut another 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
+    seeddrill: { n: 'Seed drill', at: 'mill', age: 5, req: 'rotation', cost: { f: 200, w: 300 }, time: 42, ic: 'grain', d: 'Food is gathered another 15% faster and farms last longer.', fx: [{ g: 'f', x: 1.15 }, { farm: 160 }] },
     picks: { n: 'Iron picks', at: 'mine', age: 2, cost: { f: 100, w: 75 }, time: 22, ic: 'pick', d: 'Gold and stone are mined 20% faster.', fx: [{ g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
     shafts: { n: 'Deep shafts', at: 'mine', age: 3, req: 'picks', cost: { f: 200, w: 150 }, time: 32, ic: 'pick', d: 'Gold and stone are mined another 20% faster.', fx: [{ g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
+    pumps: { n: 'Steam pumps', at: 'mine', age: 5, req: 'shafts', cost: { f: 350, w: 250 }, time: 42, ic: 'gear', d: 'Gold and stone are mined another 20% faster.', fx: [{ g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
     blades: { n: 'Forged blades', at: 'smithy', age: 2, cost: { f: 120 }, time: 26, ic: 'sword', d: 'Infantry and cavalry deal 1 more damage.', fx: [{ u: 'inf', k: 'atk', a: 1 }, { u: 'cav', k: 'atk', a: 1 }] },
     steel: { n: 'Tempered steel', at: 'smithy', age: 3, req: 'blades', cost: { f: 220, g: 120 }, time: 38, ic: 'sword', d: 'Infantry and cavalry deal 2 more damage.', fx: [{ u: 'inf', k: 'atk', a: 2 }, { u: 'cav', k: 'atk', a: 2 }] },
     fletching: { n: 'Fletching', at: 'smithy', age: 2, cost: { f: 100, g: 50 }, time: 26, ic: 'bow', d: 'Archers, towers and castles gain damage and range.', fx: [{ u: 'arc', k: 'atk', a: 1 }, { u: 'arc', k: 'rng', a: .5 }, { shot: 1 }] },
@@ -137,10 +155,18 @@
     horseshoes: { n: 'Iron horseshoes', at: 'stable', age: 2, cost: { f: 130, g: 40 }, time: 28, ic: 'horse', d: 'Cavalry ride 10% faster.', fx: [{ u: 'cav', k: 'spd', x: 1.1 }] },
     outriders: { n: 'Outriders', at: 'stable', age: 3, cost: { f: 180, g: 60 }, time: 32, ic: 'horse', d: 'Scout riders gain 25 health and 3 attack.', fx: [{ u: 'scout', k: 'hp', a: 25 }, { u: 'scout', k: 'atk', a: 3 }] },
     destriers: { n: 'Destriers', at: 'stable', age: 4, cost: { f: 300, g: 200 }, time: 42, ic: 'horse', d: 'Knights gain 35 health and 3 attack.', fx: [{ u: 'knight', k: 'hp', a: 35 }, { u: 'knight', k: 'atk', a: 3 }] },
-    frames: { n: 'Iron-shod frames', at: 'siege', age: 3, cost: { w: 200, g: 100 }, time: 36, ic: 'shield', d: 'Rams and catapults have 30% more health.', fx: [{ u: 'siege', k: 'hp', x: 1.3 }] },
+    frames: { n: 'Iron-shod frames', at: 'siege', age: 3, cost: { w: 200, g: 100 }, time: 36, ic: 'shield', d: 'Rams, catapults and cannon have 30% more health.', fx: [{ u: 'siege', k: 'hp', x: 1.3 }] },
     counterweights: { n: 'Counterweights', at: 'siege', age: 4, cost: { w: 250, g: 200 }, time: 42, ic: 'tower', d: 'Catapults reach 1 tile further and deal 20 more damage to buildings.', fx: [{ u: 'catapult', k: 'rng', a: 1 }, { u: 'catapult', vs: 'bld', a: 20 }] },
     remedies: { n: 'Field remedies', at: 'chapel', age: 3, cost: { f: 120, g: 120 }, time: 32, ic: 'heal', d: 'Healers mend wounds 50% faster and gain 10 health.', fx: [{ u: 'healer', k: 'heal', x: 1.5 }, { u: 'healer', k: 'hp', a: 10 }] },
     armoury: { n: 'Royal armoury', at: 'castle', age: 4, cost: { f: 300, g: 250 }, time: 44, ic: 'crown', d: 'Royal guards gain 20 health, 3 attack and 1 armour.', fx: [{ u: 'guard', k: 'hp', a: 20 }, { u: 'guard', k: 'atk', a: 3 }, { u: 'guard', k: 'ma', a: 1 }, { u: 'guard', k: 'pa', a: 1 }] },
+    surveying: { n: 'Surveying', at: 'university', age: 4, cost: { w: 200, g: 100 }, time: 36, ic: 'road', d: 'Everything is built and repaired 25% faster.', fx: [{ build: 1.25 }] },
+    inoculation: { n: 'Inoculation', at: 'university', age: 5, cost: { f: 350, g: 250 }, time: 46, ic: 'heal', d: 'Villagers, infantry, archers and cavalry have 10% more health.', fx: ['vil', 'inf', 'arc', 'cav'].map(u => ({ u, k: 'hp', x: 1.1 })) },
+    ballistics: { n: 'Ballistics', at: 'university', age: 5, cost: { w: 300, g: 300 }, time: 46, ic: 'flask', d: 'Catapults and cannon reach 1 tile further. Towers, castles and bastions gain damage and range.', fx: [{ u: 'siege', k: 'rng', a: 1, has: 'min' }, { shot: 1 }, { shot: 1 }] },
+    irontools: { n: 'Cast-iron tools', at: 'foundry', age: 4, cost: { w: 200, g: 150 }, time: 36, ic: 'pick', d: 'Everything is gathered 8% faster.', fx: ['f', 'w', 'g', 's'].map(g => ({ g, x: 1.08 })) },
+    grapeshot: { n: 'Grapeshot', at: 'foundry', age: 5, cost: { w: 250, g: 300 }, time: 46, ic: 'cannon', d: 'Cannon hit a wider area and deal 8 more damage.', fx: [{ u: 'cannon', k: 'area', a: .4 }, { u: 'cannon', k: 'atk', a: 8 }] },
+    flintlocks: { n: 'Flintlocks', at: 'barracks', age: 5, cost: { f: 250, g: 250 }, time: 42, ic: 'musket', d: 'Musketeers and dragoons load 20% faster.', fx: [{ u: 'gun', k: 'cd', x: .8 }] },
+    bayonets: { n: 'Bayonets', at: 'barracks', age: 5, cost: { f: 250, g: 150 }, time: 40, ic: 'sword', d: 'Musketeers gain 12 health and deal 8 more damage to cavalry.', fx: [{ u: 'musketeer', k: 'hp', a: 12 }, { u: 'musketeer', vs: 'cav', a: 8 }] },
+    rifling: { n: 'Rifled barrels', at: 'smithy', age: 5, cost: { w: 250, g: 300 }, time: 46, ic: 'musket', d: 'Musketeers and dragoons deal 3 more damage and reach 1 tile further.', fx: [{ u: 'gun', k: 'atk', a: 3 }, { u: 'gun', k: 'rng', a: 1 }] },
     masonry: { n: 'Masonry', at: 'castle', age: 3, cost: { f: 150, s: 150 }, time: 34, ic: 'tower', d: 'All buildings have 25% more health.', fx: [{ b: 'hp', x: 1.25 }] },
   };
 

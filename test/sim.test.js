@@ -70,6 +70,22 @@ const T = {
       const u = s.addUnit('footman', 0, x + .9007, y + .99999), f = s.nearFree(x + 8.5, y + 7.5, 0); if (!f || s.findPath(u.x, u.y, f[0], f[1], f[0], f[1], .5, 0).part) { s.killU(u, -1); continue; }
       n++; const x0 = u.x, y0 = u.y; s.cmd(0, { c: 'amove', ids: [u.id], x: f[0], y: f[1] }); run(s, 4); assert(Math.hypot(u.x - x0, u.y - y0) > 1.5, 'moved away from ' + x + ',' + y); s.killU(u, -1);
     } assert(n > 3); },
+  enlightenment() { // the fifth age: how to reach it, what guns do, and what the new buildings research
+    const s = mk(2, { rich: true }), P = s.players[0], tc = s.blds[0], c = s.starts[0]; P.age = 4; P.res = { f: 5000, w: 5000, g: 5000, s: 5000 };
+    assert.match(s.cmd(0, { c: 'research', b: tc.id, id: 'age5' }), /Needs 2 different Crown Age/); const near = t => { for (let r = 4; r < 16; r++) for (let i = -r; i <= r; i++) for (const j of [-r, r]) if (s.canPlace(0, t, c.x + i, c.y + j)) return s.addBld(t, 0, c.x + i, c.y + j, true); };
+    const uni = near('university'), fo = near('foundry'); assert.match(s.lock(0, 'u', 'musketeer'), /Enlightenment/); assert.match(s.lock(0, 'b', 'bastion'), /Enlightenment/);
+    assert.strictEqual(s.cmd(0, { c: 'research', b: tc.id, id: 'age5' }), true); assert.strictEqual(s.cmd(0, { c: 'research', b: uni.id, id: 'surveying' }), true); assert.strictEqual(s.cmd(0, { c: 'research', b: fo.id, id: 'irontools' }), true); run(s, D.TECHS.age5.time + 2); assert.strictEqual(P.age, 5); assert(P.techs.surveying && P.techs.irontools);
+    assert.strictEqual(s.cmd(0, { c: 'train', b: fo.id, id: 'cannon' }), true); run(s, D.UNITS.cannon.time + 2); const gun = s.units.find(u => u.t === 'cannon'); assert(gun, 'the foundry casts cannon');
+    const hut = s.blds.find(b => b.p === 1), hp = hut.hp, k = {}; gun.x = hut.x - 5; gun.y = hut.y + 1; gun.path = null; const m = s.addUnit('musketeer', 0, hut.x - 3, hut.y + 1); s.cmd(0, { c: 'attack', ids: [gun.id, m.id], id: hut.id }); for (let i = 0; i < 300; i++) { s.step(); for (const e of s.ev) if (e.e === 'shot' && e.p === 0) k[e.k] = 1; s.ev = []; } assert(k.ball && k.bullet, 'both fired'); assert(hut.hp < hp - 200, 'and it hurt');
+    assert.strictEqual(s.us(0, 'cannon').rng, D.UNITS.cannon.rng); P.techs.ballistics = 1; s.uc = {}; assert.strictEqual(s.us(0, 'cannon').rng, D.UNITS.cannon.rng + 1); assert.strictEqual(s.us(0, 'ram').rng, 0, 'rams stay at arm’s length');
+  },
+  lateIdeas() { // discoveries of the last age wait for it, and a save from before it existed carries on
+    const P = require('../js/peace.js'), s = new SIM.Sim({ map: 'green', size: 'small', seed: 5, level: 'normal', mode: 'peace', players: [{ people: 'thornwick' }, { people: 'eshar', level: 'normal' }] }), me = s.players[0]; me.age = 4; for (const id in D.DISC) if (D.DISC[id].tier < 5) me.disc[id] = 1;
+    me.study = { cur: 'golden', got: { golden: 100 }, spare: 0, plan: [] }; run(s, 2); assert.strictEqual(me.study.cur, null); assert(me.study.plan.includes('golden') && me.study.plan.includes('steam'), 'the aim is kept'); assert.match(P.lock(s, 0, 'method'), /Enlightenment/);
+    me.age = 5; s.uc = {}; run(s, 2); assert(D.DISC[me.study.cur].tier === 5, 'and goes on in the new age'); for (const id of ['method', 'botany', 'press', 'freetrade', 'steam']) { assert.match(P.lock(s, 0, 'golden'), /^Needs/); me.disc[id] = 1; } s.uc = {}; assert.strictEqual(P.lock(s, 0, 'golden'), null);
+    const r = Object.fromEntries(P.sources(s, 0)); for (const t of ['university', 'coffee']) s.addBld(t, 0, t === 'coffee' ? 2 : 6, 2, true); const q = Object.fromEntries(P.sources(s, 0)); assert.strictEqual(q.University, 6); assert.strictEqual(q['Coffee houses'], 2); assert(!r.University);
+    me.study = { cur: null, got: { golden: 199.9 }, spare: 0, plan: [] }; s.cmd(0, { c: 'study', id: 'golden' }); run(s, 5); assert(s.peace.won.golden != null || s.peace.won[P.GOALS[0].id] != null, 'the golden age still wins');
+  },
   peace() { // neighbours never fight, routes pay both ways, study unlocks things, and it all survives a save
     const P = require('../js/peace.js'), D = require('../js/data.js');
     const s = new SIM.Sim({ map: 'green', size: 'small', seed: 5, level: 'normal', mode: 'peace', players: [{ people: 'thornwick', level: null, name: 'You' }, { people: 'eshar', level: 'normal', name: 'R' }] }), me = s.players[0];

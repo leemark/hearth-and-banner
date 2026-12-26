@@ -82,10 +82,16 @@
     rect(0, 0, W, 2.2, t); rect(0, H - 2, W, 2, t);
   };
   const footed = tex => (W, H) => { tex(W, H - 5); g.save(); g.translate(0, H - 5); stone([158, 146, 130], 5, 8, .12)(W, 5); g.restore(); };
-  const ST3 = [190, 172, 142], ST4 = [214, 208, 194];
-  const stoneTex = (h, w) => A >= 4 ? stone(ST4, h || 6, w || 12, .05) : A === 3 ? stone(ST3, h || 5, w || 9, .1) : stone([160, 148, 130], h || 5, w || 8, .15);
-  const wallTex = () => A === 1 ? logs(WOOD) : A === 2 ? footed(plaster) : stoneTex();
-  const gableTex = () => A === 1 ? planks([150, 108, 66], 4) : A === 2 ? plaster : A === 3 ? stoneTex() : stoneTex();
+  const ST3 = [190, 172, 142], ST4 = [214, 208, 194], ST5 = [226, 219, 204], BRICK = [178, 94, 70], TRIM = [246, 240, 226];
+  const stoneTex = (h, w) => A >= 5 ? stone(ST5, h || 7, w || 15, .035) : A === 4 ? stone(ST4, h || 6, w || 12, .05) : A === 3 ? stone(ST3, h || 5, w || 9, .1) : stone([160, 148, 130], h || 5, w || 8, .15);
+  // Fine brickwork; brickWall adds pale corner stones, a cornice and a plinth.
+  const brick = (c, j) => stone(c || BRICK, 2.9, 6.2, j || .1);
+  const brickWall = c => (W, H) => {
+    brick(c)(W, H); if (H > 12) for (let y = 3, i = 0; y < H - 4; y += 4, i++) { const w = i % 2 ? 3.2 : 4.8; for (const x of [0, W - w]) { rect(x, y, w, 3.6, TRIM); rect(x, y + 3.2, w, .7, 'rgba(70,40,40,.35)'); } }
+    rect(0, 0, W, 2.8, TRIM); rect(0, 2.8, W, .8, 'rgba(60,30,30,.4)'); rect(0, H - 3, W, 3, mul(ST5, .86));
+  };
+  const wallTex = () => A >= 5 ? brickWall() : A === 1 ? logs(WOOD) : A === 2 ? footed(plaster) : stoneTex();
+  const gableTex = () => A >= 5 ? brick() : A === 1 ? planks([150, 108, 66], 4) : A === 2 ? plaster : A === 3 ? stoneTex() : stoneTex();
 
   const thatch = (W, H) => {
     rect(0, 0, W, H, [176, 132, 62]);
@@ -102,9 +108,9 @@
       g.fillStyle = css(c); g.fill(); g.strokeStyle = css(mul(cols[0], .42), .7); g.lineWidth = .5; g.stroke(); rect(x + .9, y + h * .3, .7, h * .5, css([255, 240, 210], .25));
     }
   };
-  const ROOF = [null, [[196, 152, 76]], [[150, 104, 66], [134, 92, 60], [166, 120, 78]], [[196, 88, 52], [178, 74, 46], [210, 108, 62]], [[82, 112, 152], [70, 98, 138], [98, 128, 164]]];
+  const ROOF = [null, [[196, 152, 76]], [[150, 104, 66], [134, 92, 60], [166, 120, 78]], [[196, 88, 52], [178, 74, 46], [210, 108, 62]], [[82, 112, 152], [70, 98, 138], [98, 128, 164]], [[92, 102, 116], [80, 90, 104], [106, 114, 126]]];
   const roofBase = () => sheet('r' + A, roofBase0(A));
-  const roofBase0 = A => A === 1 ? thatch : A === 2 ? tiles(ROOF[2], 5, 5, 0, .12) : A === 3 ? tiles(ROOF[3], 5, 4.6, 1, .08) : tiles(ROOF[4], 4.6, 5, 1, .07);
+  const roofBase0 = A => A === 1 ? thatch : A === 2 ? tiles(ROOF[2], 5, 5, 0, .12) : A === 3 ? tiles(ROOF[3], 5, 4.6, 1, .08) : A === 4 ? tiles(ROOF[4], 4.6, 5, 1, .07) : tiles(ROOF[5], 3.8, 5.6, 0, .08);
   function roofTex(W, H) {
     if (!bare) { roofBase()(W, H); } else {
       rect(0, 0, W, H, [70, 46, 34]); for (let x = 2; x < W; x += 8) { rect(x, 0, 2.4, H, LWOOD); rect(x + 2, 0, .8, H, 'rgba(40,20,10,.5)'); } for (let y = 5; y < H; y += 9) rect(0, y, W, 1.3, WOOD);
@@ -117,26 +123,32 @@
   function archPath(x, y, w, h) { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w * .55); g.quadraticCurveTo(x, y + w * .08, x + w / 2, y); g.quadraticCurveTo(x + w, y + w * .08, x + w, y + w * .55); g.lineTo(x + w, y + h); g.closePath(); }
   function opening(x, y, w, h, arched) { if (arched) archPath(x, y, w, h); else { g.beginPath(); g.rect(x, y, w, h); } }
   function win(x, y, w, h, o) {
-    o = o || {}; const ar = o.arch === undefined ? A >= 3 : o.arch, fr = A >= 3 ? mul(A === 4 ? ST4 : ST3, 1.12) : DWOOD;
-    opening(x - 1.4, y - 1.4, w + 2.8, h + 2.6, ar); g.fillStyle = css(A === 4 && o.gilt ? GOLD : fr); g.fill(); g.strokeStyle = INK; g.lineWidth = .6; g.stroke();
+    o = o || {}; if (A >= 5 && !o.arch) return sash(x, y, w, h, o); const ar = o.arch === undefined ? A >= 3 : o.arch, fr = A >= 5 ? TRIM : A >= 3 ? mul(A === 4 ? ST4 : ST3, 1.12) : DWOOD;
+    opening(x - 1.4, y - 1.4, w + 2.8, h + 2.6, ar); g.fillStyle = css(A >= 4 && o.gilt ? GOLD : fr); g.fill(); g.strokeStyle = INK; g.lineWidth = .6; g.stroke();
     opening(x, y, w, h, ar); const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#7a3d1c'); q.addColorStop(.45, '#f0a840'); q.addColorStop(1, '#ffe08a'); g.fillStyle = o.dark ? '#33211f' : q; g.fill();
     if (w > 3) rect(x + w / 2 - .4, y, .8, h, 'rgba(50,26,16,.85)'); if (h > 5) rect(x, y + h * .5, w, .8, 'rgba(50,26,16,.85)');
     rect(x - 1.8, y + h + .8, w + 3.6, 1.2, mul(fr, .85));
     if (o.sh) for (const s of [x - w * .62 - 1.2, x + w + 1.2]) { rect(s, y - .5, w * .62, h + 1, T); rect(s, y + h * .45, w * .62, .7, 'rgba(30,14,20,.5)'); g.strokeStyle = INK; g.lineWidth = .5; g.strokeRect(s, y - .5, w * .62, h + 1); }
   }
+  function sash(x, y, w, h, o) { // a tall white window with small panes and a keystone
+    rect(x - 1.7, y - 2, w + 3.4, h + 3.4, INK); rect(x - 1.2, y - 1.5, w + 2.4, h + 2.6, TRIM); const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#8a5a2c'); q.addColorStop(.4, '#f2b956'); q.addColorStop(1, '#ffeaa6'); g.fillStyle = o.dark ? '#33303c' : q; g.fillRect(x, y, w, h);
+    const nx = w > 5 ? 3 : w > 3 ? 2 : 1, ny = h > 12 ? 4 : h > 5 ? 3 : 2; for (let i = 1; i < nx; i++) rect(x + w * i / nx - .3, y, .6, h, TRIM); for (let i = 1; i < ny; i++) rect(x, y + h * i / ny - .3, w, .6, TRIM); rect(x, y + h * .5 - .5, w, 1, TRIM);
+    if (o.gilt) shape([[x + w / 2 - 1.6, y - 3], [x + w / 2 + 1.6, y - 3], [x + w / 2 + 1, y], [x + w / 2 - 1, y]], GOLD); rect(x - 2.2, y + h + .8, w + 4.4, 1.4, mul(TRIM, .84));
+    if (o.sh) for (const s of [x - w * .56 - 1.6, x + w + 1.6]) { rect(s, y - .5, w * .56, h + 1, T); for (let i = 1; i < 5; i++) rect(s, y + h * i / 5, w * .56, .5, 'rgba(30,14,20,.4)'); g.strokeStyle = INK; g.lineWidth = .5; g.strokeRect(s, y - .5, w * .56, h + 1); }
+  }
   function door(x, w, h, H, o) {
-    o = o || {}; const y = H - h, ar = A >= 3 || o.arch, fr = A >= 3 ? mul(A === 4 ? ST4 : ST3, 1.14) : DWOOD;
-    opening(x - 2, y - 2, w + 4, h + 2, ar); g.fillStyle = css(A === 4 && o.gilt ? GOLD : fr); g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke();
+    o = o || {}; const y = H - h, ar = A >= 3 || o.arch, fr = A >= 5 ? TRIM : A >= 3 ? mul(A >= 4 ? ST4 : ST3, 1.14) : DWOOD;
+    opening(x - 2, y - 2, w + 4, h + 2, ar); g.fillStyle = css(A >= 4 && o.gilt ? GOLD : fr); g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke();
     g.save(); opening(x, y, w, h, ar); g.clip();
     if (o.open) { rect(x, y, w, h, '#2a1816'); const q = g.createRadialGradient(x + w / 2, H, 1, x + w / 2, H, h); q.addColorStop(0, o.glow || 'rgba(255,170,70,.65)'); q.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = q; g.fillRect(x, y, w, h); }
     else { g.save(); g.translate(x, y); planks(o.team ? mix(T, [90, 50, 30], .35) : [122, 76, 42], 2.6)(w, h); g.restore(); rect(x, y + h * .35, w, 1, '#3a2a26'); rect(x, y + h * .75, w, 1, '#3a2a26'); disc(x + w * .78, y + h * .58, .8, .8, GOLD); if (w > 10) rect(x + w / 2 - .4, y, .8, h, '#2c1a14'); }
     g.restore();
   }
-  function banner(x, y, w, h) { rect(x - 1.5, y - 1.2, w + 3, 1.5, A === 4 ? GOLD : DWOOD); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h - w * .45); g.lineTo(x, y + h); g.closePath(); const q = g.createLinearGradient(x, 0, x + w, 0); q.addColorStop(0, css(mul(T, 1.2))); q.addColorStop(.5, css(T)); q.addColorStop(1, css(mul(T, .72))); g.fillStyle = q; g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke(); disc(x + w / 2, y + h * .38, w * .24, w * .24, [250, 236, 200]); disc(x + w / 2, y + h * .38, w * .11, w * .11, T); }
+  function banner(x, y, w, h) { rect(x - 1.5, y - 1.2, w + 3, 1.5, A >= 4 ? GOLD : DWOOD); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h - w * .45); g.lineTo(x, y + h); g.closePath(); const q = g.createLinearGradient(x, 0, x + w, 0); q.addColorStop(0, css(mul(T, 1.2))); q.addColorStop(.5, css(T)); q.addColorStop(1, css(mul(T, .72))); g.fillStyle = q; g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke(); disc(x + w / 2, y + h * .38, w * .24, w * .24, [250, 236, 200]); disc(x + w / 2, y + h * .38, w * .11, w * .11, T); }
   function shield(x, y, r, c) { disc(x, y, r, r, c || T, 1); disc(x, y, r * .62, r * .62, [240, 224, 186]); disc(x, y, r * .3, r * .3, A > 2 ? GOLD : [120, 110, 100], 1); }
 
   /* ---------- roofs ---------- */
-  function trim(pts) { line(pts, INK, 3.5); line(pts, T, 2.4); g.save(); g.translate(-.3, -.6); line(pts, A === 4 ? css(GOLD) : css(mix(T, [255, 255, 255], .45), .8), .8); g.restore(); }
+  function trim(pts) { line(pts, INK, 3.5); line(pts, T, 2.4); g.save(); g.translate(-.3, -.6); line(pts, A >= 4 ? css(GOLD) : css(mix(T, [255, 255, 255], .45), .8), .8); g.restore(); }
   function slope(pts, ridge, eaveDelta, u, W, sh) { // ridge = left end of ridge; eaveDelta = 3D vector to the eave
     const L = Math.hypot(eaveDelta[0] * 32, eaveDelta[1] * 32, eaveDelta[2] * ZH); surf(pts, ridge, u, eaveDelta.map(v => v / L), W, L, roofTex, sh);
   }
@@ -165,7 +177,7 @@
     slope([[x1, y1, z], [x1, y0, z], [b[0], a[1], t], [b[0], b[1], t]], [b[0], y1, t], [r, 0, -h], [0, -1 / 32, 0], d * 32, .32);
     trim([[x0, y1, z], [x1, y1, z], [x1, y0, z]]); line([[x1, y1, z], b], A === 4 ? GOLD : mul(ROOF[A][0], 1.15), 1.6); if (w !== d) trim([a, b]);
   }
-  function finial(x, y, z, k) { k = k || 1; at(x, y, z, () => { seg(0, 0, 0, -7 * k, A === 4 ? mul(GOLD, .8) : DWOOD, 1.6 * k); disc(0, -3 * k, 2 * k, 2 * k, A >= 3 ? GOLD : WOOD, 1); }); }
+  function finial(x, y, z, k) { k = k || 1; at(x, y, z, () => { seg(0, 0, 0, -7 * k, A >= 4 ? mul(GOLD, .8) : DWOOD, 1.6 * k); disc(0, -3 * k, 2 * k, 2 * k, A >= 3 ? GOLD : WOOD, 1); }); }
   function pole(x, y, z0, z1) { beam([x, y, z0], [x, y, z1], LWOOD, 1.5); const p = P(x, y, z1); disc(p[0], p[1], 1.5, 1.5, GOLD, 1); }
 
   /* ---------- surfaces of revolution: towers, cones, domes ---------- */
@@ -190,7 +202,7 @@
     g.restore();
   }
   function rows(r0, r1, z0, z1, h) { const n = Math.max(1, Math.round((z1 - z0) * ZH / h)), a = []; for (let i = 0; i <= n; i++) a.push([r0 + (r1 - r0) * i / n, z0 + (z1 - z0) * i / n]); return a; }
-  const stoneCol = () => A >= 4 ? ST4 : A === 3 ? ST3 : [160, 148, 130];
+  const stoneCol = () => A >= 5 ? ST5 : A === 4 ? ST4 : A === 3 ? ST3 : [160, 148, 130];
   function cyl(cx, cy, r, z0, z1, o) { o = o || {}; lathe(cx, cy, rows(r, o.r1 || r, z0, z1, o.h || 5), Object.assign({ c: stoneCol(), brick: 1, joint: 1, w: 9, j: A >= 4 ? .05 : .1 }, o)); }
   function ring(cx, cy, r, z, col) { const p = P(cx, cy, z), f = 32 * R2; disc(p[0], p[1], r * f, r * f / 2, col, 1); }
   function band(cx, cy, r, z, c, w) { const p = P(cx, cy, z), f = 32 * R2; for (const [cc, ww] of [[INK, w + 1.2], [css(c), w]]) { g.beginPath(); g.ellipse(p[0], p[1], r * f, r * f / 2, 0, 0, Math.PI); g.strokeStyle = cc; g.lineWidth = ww; g.lineCap = 'butt'; g.stroke(); } }
@@ -265,7 +277,7 @@
     for (let i = 0; i < sz * sz * 9; i++) { const p = P(rr(.1, sz - .1), rr(.1, sz - .1)); disc(p[0], p[1], rr(.6, 1.8), rr(.4, .9), css(rnd() < .5 ? [92, 70, 48] : [182, 156, 116], .6)); }
   }
   function yard(x0, y0, x1, y1, c) { // paved or trodden yard, better with each age
-    if (A >= 3) surf([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], [x0, y0, 0], [1 / 32, 0, 0], [0, 1 / 32, 0], (x1 - x0) * 32, (y1 - y0) * 32, stone(c || (A === 4 ? [198, 190, 174] : [176, 158, 130]), 8, 9, .09), 0, 'x'); else poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], css([176, 144, 98], .35), 0);
+    if (A >= 3) surf([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], [x0, y0, 0], [1 / 32, 0, 0], [0, 1 / 32, 0], (x1 - x0) * 32, (y1 - y0) * 32, stone(c || (A >= 4 ? [198, 190, 174] : [176, 158, 130]), 8, 9, .09), 0, 'x'); else poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], css([176, 144, 98], .35), 0);
   }
   function floorShade(x0, y0, x1, y1) { const o = .1; poly([[x0 - .03, y0], [x1 + o, y0], [x1 + o, y1 + o], [x0 - .03, y1 + o]], 'rgba(44,24,24,.28)', 0); }
   function scaffold(x0, y0, x1, y1, h) {
@@ -288,7 +300,7 @@
   function halfLow(x0, y0, x1, y1) { const s = stone([168, 156, 138], 4, 7, .12), t = .12, c = [184, 172, 152], o = { ao: 0 }; box(x0, y0, x1, y0 + t, 0, .1, s, c, 0, 0, o); box(x0, y0, x0 + t, y1, 0, .1, s, c, 0, 0, o); box(x1 - t, y0, x1, y1, 0, .1, s, c, 0, 0, o); box(x0, y1 - t, x1, y1, 0, .1, s, c, 0, 0, o); }
 
   const HUB = [1.0, 1.56, 1.42]; let noSails = false; const inks = {};
-  function sailInk() { return { cloth: [css([248, 236, 206]), css(mix(T, [255, 250, 235], .12))], hub: css(A === 4 ? GOLD : DWOOD), wood: css(WOOD), dark: css(DWOOD) }; }
+  function sailInk() { return { cloth: [css([248, 236, 206]), css(mix(T, [255, 250, 235], .12))], hub: css(A >= 4 ? GOLD : DWOOD), wood: css(WOOD), dark: css(DWOOD) }; }
   function drawSails(angle, k) { // origin = hub; the wheel turns in the plane of the lit wall
     g.save(); g.transform(1, .5, 0, 1, 0, 0); g.rotate(angle); const L = 33, ca = [1, 0, -1, 0], sa = [0, 1, 0, -1], pt = (i, x, y, m) => { const X = x * ca[i] - y * sa[i], Y = x * sa[i] + y * ca[i]; m ? g.moveTo(X, Y) : g.lineTo(X, Y); };
     const cloth = i => { pt(i, .9, -L + .5, 1); pt(i, 7.9, -L + .5); pt(i, 7.9, -7.5); pt(i, .9, -7.5); g.closePath(); };
@@ -296,7 +308,7 @@
     g.beginPath(); for (let i = 0; i < 4; i++) { cloth(i); for (let y = -L + 5.5; y < -9; y += 5) { pt(i, .9, y, 1); pt(i, 7.9, y); } } g.strokeStyle = k.dark; g.lineWidth = .8; g.stroke();
     g.beginPath(); g.moveTo(0, -L); g.lineTo(0, L); g.moveTo(-L, 0); g.lineTo(L, 0); g.lineCap = 'round'; g.strokeStyle = 'rgb(62,38,26)'; g.lineWidth = 2.9; g.stroke(); g.strokeStyle = k.wood; g.lineWidth = 1.7; g.stroke(); disc(0, 0, 3, 3, k.hub, 1); g.restore();
   }
-  function sails(ctx, x, y, angle, color, age) { const kg = g, a = Math.max(1, Math.min(4, age || 1)), key = color + a; let k = inks[key]; if (!k) { const kA = A, kT = T; A = a; T = hex(color || '#2f74d8'); k = inks[key] = sailInk(); A = kA; T = kT; } g = ctx; const p = P(HUB[0], HUB[1], HUB[2]); g.save(); g.translate(x + p[0], y + p[1]); drawSails(angle, k); g.restore(); g = kg; }
+  function sails(ctx, x, y, angle, color, age) { const kg = g, a = Math.max(1, Math.min(5, age || 1)), key = color + a; let k = inks[key]; if (!k) { const kA = A, kT = T; A = a; T = hex(color || '#2f74d8'); k = inks[key] = sailInk(); A = kA; T = kT; } g = ctx; const p = P(HUB[0], HUB[1], HUB[2]); g.save(); g.translate(x + p[0], y + p[1]); drawSails(angle, k); g.restore(); g = kg; }
 
   /* ---------- the buildings ---------- */
   const B = {
@@ -321,8 +333,8 @@
       for (const x of [.75, 1.85]) { box(x, 1.45, x + .38, 1.95, 1.4, 1.72, gableTex(), 0, (W, H) => win(W / 2 - 2.2, 1.6, 4.4, 5)); gable('y', x, 1.3, x + .38, 1.95, 1.72, .26, { ov: .05 }); }
       // bell tower
       floorShade(2.5, .45, 3.4, 1.35); box(2.5, .45, 3.4, 1.35, 0, 2.05, wallTex(), 0, (W, H) => { win(W / 2 - 2.5, 14, 5, 9); win(W / 2 - 2.5, 32, 5, 8); }, (W, H) => { door(W / 2 - 4, 8, 14, H); banner(W / 2 - 4, 10, 8, 20); });
-      box(2.44, .39, 3.46, 1.41, 2.05, 2.13, plain(A === 4 ? GOLD : A === 3 ? [214, 196, 164] : DWOOD), [120, 90, 64]);
-      const bell = (W, H) => { const w = 15, x = W / 2 - w / 2; opening(x - 1.6, 2, w + 3.2, H, 1); g.fillStyle = css(A === 4 ? GOLD : A === 3 ? mul(ST3, 1.14) : LWOOD); g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke(); opening(x, 3.8, w, H, 1); g.fillStyle = '#2c1a1c'; g.fill(); g.save(); g.translate(W / 2, H - 4); g.beginPath(); g.moveTo(-1.6, -10); g.bezierCurveTo(-4.6, -8, -3.6, -3, -6, 0); g.quadraticCurveTo(0, 2.4, 6, 0); g.bezierCurveTo(3.6, -3, 4.6, -8, 1.6, -10); g.closePath(); const q = g.createLinearGradient(-6, 0, 6, 0); q.addColorStop(0, '#ffe79c'); q.addColorStop(.5, '#dca03c'); q.addColorStop(1, '#8a561e'); g.fillStyle = q; g.fill(); g.strokeStyle = INK; g.lineWidth = .8; g.stroke(); disc(0, 1.6, 1.3, 1.3, '#4c2c16'); g.restore(); };
+      box(2.44, .39, 3.46, 1.41, 2.05, 2.13, plain(A >= 4 ? GOLD : A === 3 ? [214, 196, 164] : DWOOD), [120, 90, 64]);
+      const bell = (W, H) => { const w = 15, x = W / 2 - w / 2; opening(x - 1.6, 2, w + 3.2, H, 1); g.fillStyle = css(A >= 4 ? GOLD : A === 3 ? mul(ST3, 1.14) : LWOOD); g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke(); opening(x, 3.8, w, H, 1); g.fillStyle = '#2c1a1c'; g.fill(); g.save(); g.translate(W / 2, H - 4); g.beginPath(); g.moveTo(-1.6, -10); g.bezierCurveTo(-4.6, -8, -3.6, -3, -6, 0); g.quadraticCurveTo(0, 2.4, 6, 0); g.bezierCurveTo(3.6, -3, 4.6, -8, 1.6, -10); g.closePath(); const q = g.createLinearGradient(-6, 0, 6, 0); q.addColorStop(0, '#ffe79c'); q.addColorStop(.5, '#dca03c'); q.addColorStop(1, '#8a561e'); g.fillStyle = q; g.fill(); g.strokeStyle = INK; g.lineWidth = .8; g.stroke(); disc(0, 1.6, 1.3, 1.3, '#4c2c16'); g.restore(); };
       box(2.54, .49, 3.36, 1.31, 2.13, 2.88, gableTex(), 0, bell, bell);
       hip(2.5, .45, 3.4, 1.35, 2.88, .6, .08); pole(2.95, .9, 3.4, 3.95);
       // market yard
@@ -375,7 +387,7 @@
       { const p = P(b, b, .28); shape([[p[0], p[1]], [p[0] + 6, p[1] + 2], [p[0], p[1] + 4.4]], T); } g.restore();
     },
     barracks() {
-      yard(.3, 1.45, 2.75, 2.75, A === 4 ? [204, 188, 156] : 0); floorShade(.28, .28, 2.72, 1.35);
+      yard(.3, 1.45, 2.75, 2.75, A >= 4 ? [204, 188, 156] : 0); floorShade(.28, .28, 2.72, 1.35);
       box(.28, .28, 1.95, 1.3, 0, 1.0, wallTex(), 0, (W, H) => { door(W * .5 - 6, 12, 19, H, { arch: 1 }); win(6, 9, 5, 8); win(W - 11, 9, 5, 8); shield(W * .27, 13, 4.2); shield(W * .73, 13, 4.2); });
       gable('x', .28, .28, 1.95, 1.3, 1.0, .82, {});
       box(1.9, .25, 2.75, 1.42, 0, 1.45, wallTex(), 0, (W, H) => { banner(W / 2 - 4.5, 7, 9, 22); }, (W, H) => { win(W * .25, 9, 5, 8); win(W * .65, 9, 5, 8); door(W * .5 - 5, 9, 15, H); });
@@ -412,7 +424,7 @@
       // forge: massive masonry hearth with an arched glowing mouth
       const M = stone(A >= 4 ? ST4 : [156, 134, 118], 5, 8, .14); floorShade(1.72, .4, 2.65, 1.5); box(1.72, .4, 2.62, 1.5, 0, .95, M, 0, forgeMouth, forgeMouth);
       const lip = (a, b, z0, z1) => { const p = [[1.72 + a, 1.5 - a], [2.62 - a, 1.5 - a], [2.62 - a, .4 + a]], q = [[1.72 + b, 1.5 - b], [2.62 - b, 1.5 - b], [2.62 - b, .4 + b]]; surf([[...p[0], z0], [...p[1], z0], [...q[1], z1], [...q[0], z1]], [1.72, 1.5 - b, z1], [1 / 32, 0, 0], [0, (b - a) / 20, -(z1 - z0) / 20], 29, 20, M, 0); surf([[...p[1], z0], [...p[2], z0], [...q[2], z1], [...q[1], z1]], [2.62 - b, 1.5, z1], [0, -1 / 32, 0], [(b - a) / 20, 0, -(z1 - z0) / 20], 36, 20, M, SHR); };
-      lip(-.04, .24, .95, 1.45); box(1.96, .66, 2.38, 1.24, 1.45, 2.35, M, 0); box(1.91, .61, 2.43, 1.29, 2.35, 2.47, plain(A === 4 ? GOLD : T), 0); poly([[1.96, .66, 2.47], [2.38, .66, 2.47], [2.38, 1.24, 2.47], [1.96, 1.24, 2.47]], [44, 28, 28]);
+      lip(-.04, .24, .95, 1.45); box(1.96, .66, 2.38, 1.24, 1.45, 2.35, M, 0); box(1.91, .61, 2.43, 1.29, 2.35, 2.47, plain(A >= 4 ? GOLD : T), 0); poly([[1.96, .66, 2.47], [2.38, .66, 2.47], [2.38, 1.24, 2.47], [1.96, 1.24, 2.47]], [44, 28, 28]);
       { const p = P(2.17, 1.85); g.save(); g.translate(p[0], p[1]); g.scale(1, .5); const q = g.createRadialGradient(0, 0, 2, 0, 0, 34); q.addColorStop(0, 'rgba(255,150,50,.6)'); q.addColorStop(1, 'rgba(255,130,40,0)'); g.fillStyle = q; g.fillRect(-34, -34, 68, 68); g.restore(); }
       // anvil on a stump
       contact(1.75, 2.15, 13); cyl(1.75, 2.15, .19, 0, .26, { c: [134, 92, 56], h: 9, w: 4, brick: 0 }); ring(1.75, 2.15, .19, .26, [214, 170, 112]);
@@ -476,7 +488,7 @@
       // front curtain walls, gatehouse on the lit side
       box(b - .15, a, b + .15, b, 0, H, stoneTex(), mul(c, .8), 0, (W, H) => { for (const q of [.3, .5, .7]) win(W * q - 1.5, 12, 3, 9, { dark: 1 }); shield(W * .4, 26, 5); shield(W * .6, 26, 5); }); crenBox(b - .15, a, b + .15, b, H, .2, .3, c);
       box(a, b - .15, b, b + .15, 0, H, stoneTex(), mul(c, .8), W => { win(W * .2, 12, 3, 9, { dark: 1 }); win(W * .78, 12, 3, 9, { dark: 1 }); }); crenBox(a, b - .15, b, b + .15, H, .2, .3, c);
-      box(1.45, b - .1, 2.55, b + .32, 0, 1.95, stoneTex(), 0, (W, H) => { archPath(W / 2 - 10, H - 28, 20, 28); g.fillStyle = css(A === 4 ? GOLD : mul(c, 1.15)); g.fill(); g.strokeStyle = INK; g.stroke(); g.save(); archPath(W / 2 - 8, H - 25.5, 16, 26); g.fillStyle = '#1f1210'; g.fill(); g.clip(); for (let x = -7; x < 9; x += 3.2) rect(W / 2 + x, 0, 1.1, H - 7, '#7c7270'); for (let y = H - 24; y < H - 8; y += 4) rect(W / 2 - 8, y, 16, 1, '#7c7270'); g.restore(); shield(W / 2, 10, 5); banner(2, 9, 5.5, 18); banner(W - 7.5, 9, 5.5, 18); });
+      box(1.45, b - .1, 2.55, b + .32, 0, 1.95, stoneTex(), 0, (W, H) => { archPath(W / 2 - 10, H - 28, 20, 28); g.fillStyle = css(A >= 4 ? GOLD : mul(c, 1.15)); g.fill(); g.strokeStyle = INK; g.stroke(); g.save(); archPath(W / 2 - 8, H - 25.5, 16, 26); g.fillStyle = '#1f1210'; g.fill(); g.clip(); for (let x = -7; x < 9; x += 3.2) rect(W / 2 + x, 0, 1.1, H - 7, '#7c7270'); for (let y = H - 24; y < H - 8; y += 4) rect(W / 2 - 8, y, 16, 1, '#7c7270'); g.restore(); shield(W / 2, 10, 5); banner(2, 9, 5.5, 18); banner(W - 7.5, 9, 5.5, 18); });
       crenBox(1.41, b - .14, 2.59, b + .36, 1.95, .2, .24, c); poly([[1.7, b + .32, .02], [2.3, b + .32, .02], [2.3, 3.98, .0], [1.7, 3.98, .0]], [136, 92, 56]); for (let y = b + .36; y < 3.97; y += .055) line([[1.7, y, .01], [2.3, y, .01]], 'rgba(60,34,20,.6)', .7);
       tw(b, b);
     },
@@ -614,6 +626,94 @@
       box(2.2, 2.2, 2.5, 2.5, z0, z0 + .34, M, mul(m, 1.08)); at(2.35, 2.35, z0 + .34, () => { const y = -10; g.lineWidth = 3; for (const [c, w] of [[INK, 2.8], [css(GOLD), 1.6]]) { g.strokeStyle = c; g.lineWidth = w; for (const [a, b, r] of [[9, 9, 0], [9, 3, -.45], [3, 9, .35], [9, 3.4, .5]]) { g.beginPath(); g.ellipse(0, y, a, b, r, 0, 7); g.stroke(); } } disc(0, y, 2.7, 2.7, [90, 150, 190], 1); });
       pole(.42, 2.4, z0, 1.9); at(.42, 2.4, 1.86, () => shape([[0, 0], [11, 2.6], [7.4, 5.4], [11, 8.6], [0, 8]], T)); bush(2.5, .5, 6, [170, 128, 212]);
     },
+    /* ----- the Enlightenment: learning, iron, glass and music ----- */
+    university() {
+      const m = A >= 5 ? BRICK : [206, 150, 116], wall = brickWall(m), c = TRIM, cu = [104, 164, 142]; yard(.2, .2, 3.8, 3.8);
+      for (const [x, y, w, d] of [[1.55, 1.85, .95, .75], [2.75, 1.85, .85, .75], [1.55, 2.85, .95, .75], [2.75, 2.85, .85, .75]]) { poly([[x, y], [x + w, y], [x + w, y + d], [x, y + d]], [126, 152, 78], 0); flowers(x + .05, y + d - .1, x + w - .05, y + d - .02, 0, [[236, 104, 116], [246, 240, 228], [170, 128, 212]], 9); }
+      floorShade(.35, .35, 3.4, 1.55); const bays = (n, gap) => (W, H) => { rect(0, H * .5 - .8, W, 1.6, c); for (let i = 0; i < n; i++) { if (i === gap) continue; const x = W * (i + .5) / n - 2.8; win(x, 7, 5.6, 9.5); win(x, H * .5 + 5, 5.6, 9.5); } };
+      box(.35, .35, 3.4, 1.55, 0, 1.55, wall, 0, bays(8), bays(3)); hip(.35, .35, 3.4, 1.55, 1.55, .62, .1); for (const x of [.95, 2.75]) chimney(x, .95, .1, 1.9, 2.5);
+      // central block: pediment on columns, clock lantern in copper
+      box(1.4, .45, 2.4, 1.72, 0, 1.75, wall, mul(c, .9), (W, H) => { rect(0, H * .47, W, 1.6, c); for (const u of [.16, .74]) win(W * u - .5, 8, 4.6, 10, { gilt: 1 }); win(W / 2 - 2.8, 8, 5.6, 10, { gilt: 1 }); door(W / 2 - 5, 10, 18, H, { open: 1, arch: 1, glow: 'rgba(255,206,110,.95)' }); });
+      surf([[1.3, 1.86, 1.75], [2.5, 1.86, 1.75], [1.9, 1.86, 2.25]], [1.3, 1.86, 2.25], [1 / 32, 0, 0], [0, 0, -1 / ZH], 38.4, 13, (W, H) => { plain(c)(W, H); disc(W / 2, H * .66, 3.2, 3.2, T, 1); disc(W / 2, H * .66, 1.4, 1.4, GOLD); }, 0); poly([[2.5, 1.86, 1.75], [1.9, 1.86, 2.25], [1.9, .8, 2.25], [2.5, .8, 1.75]], mul(ROOF[A][0], .82)); poly([[1.3, 1.86, 1.75], [2.5, 1.86, 1.75], [2.5, 1.86, 1.64], [1.3, 1.86, 1.64]], mul(c, .94)); poly([[1.3, 1.72, 1.64], [2.5, 1.72, 1.64], [2.5, 1.86, 1.64], [1.3, 1.86, 1.64]], mul(c, .6), 0);
+      for (let i = 0; i < 3; i++) box(1.3 - i * .05, 1.72, 2.5 + i * .05, 2.0 - i * .05 + .1, 0, .12 - i * .04, plain(c), mul(c, .96), 0, 0, { ao: 0 }); for (const x of [1.36, 1.66, 2.14, 2.44]) column(x, 1.86, .1, 1.66, c, .05);
+      box(1.65, .7, 2.15, 1.2, 2.0, 2.75, plain(c), 0, (W, H) => { disc(W / 2, H * .48, 5.2, 5.2, GOLD, 1); disc(W / 2, H * .48, 4, 4, [255, 250, 232], 1); seg(W / 2, H * .48, W / 2 + 2, H * .48 - 1.4, INK, .8); seg(W / 2, H * .48, W / 2, H * .48 - 3, INK, .8); }, (W, H) => win(W / 2 - 2.4, H * .22, 4.8, 11, { arch: 1, gilt: 1 })); box(1.6, .65, 2.2, 1.25, 2.72, 2.82, plain(c), mul(c, .9));
+      cyl(1.9, .95, .24, 2.82, 3.12, { c, w: 5, h: 9, brick: 0 }); dome(1.9, .95, .28, 3.12, .5, cu, 5); finial(1.9, .95, 3.58, 1.2); pole(1.9, .95, 3.65, 4.5);
+      // west wing with a rooftop telescope terrace
+      floorShade(.35, 1.55, 1.3, 3.3); box(.35, 1.55, 1.3, 3.3, 0, 1.3, wall, 0, (W, H) => { door(W / 2 - 4, 8, 14, H, { team: 1 }); win(4, 7, 5, 9); win(W - 9, 7, 5, 9); win(W / 2 - 2.5, 7, 5, 9); }, bays(5)); hip(.35, 1.55, 1.3, 3.3, 1.3, .55, .1);
+      // on the lawn: a globe, an apple tree, a kite of brass instruments
+      box(2.48, 2.62, 2.78, 2.9, 0, .28, stone(ST5, 4, 10, .05), c); at(2.63, 2.76, .28, () => { seg(-6, 0, 6, 0, GOLD, 1.8); disc(0, -8, 6.4, 6.4, [92, 150, 190], 1); shape([[-4, -11], [0, -12.4], [1.4, -9], [-2, -7], [-5, -8]], [140, 172, 92], 0); shape([[2, -6], [5, -8], [4.6, -4.6], [2.4, -3.4]], [140, 172, 92], 0); g.beginPath(); g.ellipse(0, -8, 8, 8, 0, -1.9, 1.4); g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke(); g.strokeStyle = css(GOLD); g.lineWidth = 1.5; g.stroke(); });
+      tree(3.35, 2.15, 0, 13, [220, 64, 52]); tree(1.95, 3.2, 0, 11, [220, 64, 52]); bush(3.6, 3.55, 6, [246, 240, 228]); bush(1.45, 3.65, 5, [236, 104, 116]);
+    },
+    foundry() {
+      const b = A >= 5 ? BRICK : [176, 112, 88], wall = brickWall(b), iron = [70, 72, 82]; ground(3, .6, [92, 78, 66]); yard(.25, 1.7, 2.8, 2.8, [162, 146, 126]); floorShade(.3, .3, 2.7, 1.75);
+      box(1.95, .35, 2.7, 1.2, 0, 1.25, brick(b), mul(b, .7), (W, H) => forgeMouth(W, H), (W, H) => { rect(0, 6, W, 2, iron); rect(0, H * .5, W, 2, iron); forgeMouth(W, H); });
+      box(2.12, .42, 2.52, .82, 1.25, 3.15, brick(b), 0, (W, H) => { for (const y of [10, 30, 50]) rect(0, y, W, 1.6, iron); }, (W, H) => { for (const y of [10, 30, 50]) rect(0, y, W, 1.6, iron); }); box(2.06, .36, 2.58, .88, 3.15, 3.27, plain(TRIM), [48, 38, 40]);
+      cyl(2.12, 1.05, .1, 1.25, 1.95, { c: iron, h: 9, w: 5, brick: 0 }); band(2.12, 1.05, .11, 1.95, mul(iron, 1.6), 2);
+      box(.3, .3, 1.95, 1.75, 0, 1.1, wall, 0, (W, H) => { archPath(W / 2 - 13, H - 29, 26, 30); g.fillStyle = css(TRIM); g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke(); archPath(W / 2 - 11, H - 26.6, 22, 28); const q = g.createRadialGradient(W / 2 + 3, H - 7, 1, W / 2, H - 8, 22); q.addColorStop(0, '#ffe08a'); q.addColorStop(.35, '#f0862c'); q.addColorStop(1, '#2a1614'); g.fillStyle = q; g.fill(); shape([[W / 2 - 1, H - 13], [W / 2 + 8, H - 13], [W / 2 + 6, H - 5], [W / 2 + 1, H - 5]], iron); rect(W / 2 - 1, H - 14, 9, 1.8, '#ffd070'); win(4, 9, 5, 9); win(W - 9, 9, 5, 9); }, (W, H) => { for (const u of [.2, .55]) win(W * u, 9, 6, 11); });
+      gable('x', .3, .3, 1.95, 1.75, 1.1, .7, { gtex: brick(b), deco: (W, H) => win(W / 2 - 3, H * .4, 6, 8) }); box(.7, .9, 1.5, 1.15, 1.72, 1.98, planks(DWOOD, 3), mul(ROOF[A][0], .9)); // smoke louvre on the ridge
+      // the yard: a finished barrel on trestles, moulds, shot and pig iron
+      lightPool(1.1, 2.0, 34, [255, 150, 60], .45); const gun = (x, y, z, k) => at(x, y, z, () => { g.scale(k, k); g.rotate(.46); const q = g.createLinearGradient(0, -5, 0, 5); q.addColorStop(0, '#f4cf80'); q.addColorStop(.45, '#bf8534'); q.addColorStop(1, '#6d4419'); shape([[-15, -4.6], [13, -3], [14, -4], [17, -4], [17, 3.6], [14, 3.6], [13, 2.6], [-15, 4.4]], q); disc(-17, 0, 2.2, 2.2, [190, 134, 54], 1); for (const u of [-9, 2]) rect(u, -4.6, 1.8, 9, 'rgba(70,40,16,.55)'); disc(17, -.2, 1.5, 3.4, [44, 30, 28], 1); });
+      contact(.95, 2.32, 22, 9); for (const x of [.72, 1.2]) { beam([x, 2.18, 0], [x, 2.48, .24], DWOOD, 1.9); beam([x, 2.48, 0], [x, 2.18, .24], DWOOD, 1.9); } gun(.96, 2.33, .4, 1);
+      const L = []; for (let l = 0; l < 3; l++) for (let i = 0; i < 3 - l; i++) for (let j = 0; j < 3 - l; j++) L.push([1.75 + (i + l * .5) * .11, 2.2 + (j + l * .5) * .11, l * .085]); contact(1.87, 2.33, 12); for (const [x, y, z] of L) { const p = P(x, y, z); disc(p[0], p[1] - 2, 2.6, 2.6, [58, 60, 70], 1); disc(p[0] - .8, p[1] - 2.9, .8, .7, 'rgba(230,236,250,.6)'); }
+      wheel(0, 2.65, 1.75, .2, 7); wheel(1, 2.4, 2.66, .2, 7); rocks(2.35, 1.6, 9, .15, [56, 52, 58], 4); for (let i = 0; i < 4; i++) box(.4, 2.55 + i * .06, .8, 2.6 + i * .06, 0, .07, plain(iron), mul(iron, 1.5), 0, 0, { ao: 0 }); barrel(1.35, 2.68); barrel(1.52, 2.72, 0, .9); banner2(1.96, 1.76, 1.1);
+    },
+    bastion() {
+      const c = ST5, M = stone(c, 5.4, 11, .06), a = .1, b = 1.9, H = .82, t = .2; poly([[0, 0], [2, 0], [2, 2], [0, 2]], css([118, 128, 74], .5), 0); floorShade(a, a, b, b);
+      // sloped lower wall, then a string course and the parapet with gun openings
+      const ba = .16, sl = (p, q, u, W) => surf([[...p[0], 0], [...p[1], 0], [...q[1], H], [...q[0], H]], [...q[0], H], u, [(p[0][0] - q[0][0]) / 22, (p[0][1] - q[0][1]) / 22, -H / 22], W, 22, M, u[1] ? SHR : 0);
+      const o = [[a, b], [b, b], [b, a]], n = [[a + ba, b - ba], [b - ba, b - ba], [b - ba, a + ba]]; sl([o[0], o[1]], [n[0], n[1]], [1 / 32, 0, 0], 58); sl([o[1], o[2]], [n[1], n[2]], [0, -1 / 32, 0], 58);
+      const i0 = a + ba, i1 = b - ba; poly([[i0, i0, H], [i1, i0, H], [i1, i1, H], [i0, i1, H]], [172, 160, 138]); trim([[i0, i1, H], [i1, i1, H], [i1, i0, H]]);
+      const para = (x0, y0, x1, y1) => box(x0, y0, x1, y1, H, H + .3, M, mul(c, 1.06), 0, 0, { ao: 0 });
+      para(i0, i0, i1, i0 + .16); para(i0, i0 + .16, i0 + .16, i1);
+      // sentry house, magazine and the guns
+      const gun = (x, y, dx, dy) => { const A0 = [x - dx * .3, y - dy * .3, H + .17], B0 = [x + dx * .24, y + dy * .24, H + .2]; line([A0, B0], INK, 8.4); line([A0, B0], [66, 70, 84], 6.8); g.save(); g.translate(-.8, -1.4); line([A0, B0], 'rgba(206,214,232,.55)', 1.6); g.restore(); const p = P(...B0), q = P(x + dx * .16, y + dy * .16, H + .194); disc(q[0], q[1], 4, 4.4, [84, 88, 102], 1); disc(p[0] + (dx ? 2.4 : -2.4), p[1] + 1.2, 3.4, 3.9, [66, 70, 84], 1); disc(p[0] + (dx ? 3 : -3), p[1] + 1.5, 1.9, 2.3, '#101018'); };
+      box(.72, .72, 1.28, 1.28, H, H + .62, brickWall(), 0, (W, Hh) => door(W / 2 - 3, 6, 10.5, Hh, { team: 1 }), (W, Hh) => win(W / 2 - 1.8, 5, 3.6, 5)); hip(.72, .72, 1.28, 1.28, H + .62, .42, .07); pole(1, 1, H + 1.0, 2.6);
+      { const p = P(1.36, 1.36, H); for (const [x, y] of [[-3, 0], [3, 0], [0, 1.6], [0, -2.6]]) disc(p[0] + x, p[1] + y - 1, 2.4, 2.4, [58, 60, 70], 1); }
+      const front = (ax) => { const s = (i1 - i0) / 3, w = .1; for (let i = 0; i < 3; i++) { const p = i0 + s * i + (i ? w : 0), q = i0 + s * (i + 1) - (i < 2 ? w : 0); ax ? para(p, i1 - .16, q, i1) : para(i1 - .16, p, i1, q); } }; front(0); front(1); const s3 = (i1 - i0) / 3; for (const k of [1, 2]) { gun(i1, i0 + s3 * k, 1, 0); gun(i0 + s3 * k, i1, 0, 1); }
+      onL(.86, b - .03, .56, () => { g.transform(1, 0, 0, 1, 0, 0); door(-4, 8.6, 15, 14, { arch: 1 }); }); onR(b - .05, 1.24, .62, () => banner(0, 0, 7, 14));
+    },
+    coffee() {
+      const c = TRIM, wall = brickWall([188, 108, 80]); yard(.12, 1.28, 1.9, 1.9, [198, 180, 152]); floorShade(.32, .3, 1.68, 1.3);
+      box(.32, .3, 1.68, 1.3, 0, 1.42, wall, 0, (W, H) => { rect(0, H * .48, W, 5, mul(T, .8)); g.strokeStyle = INK; g.lineWidth = .5; g.strokeRect(0, H * .48, W, 5); for (let i = 0; i < 6; i++) rect(8 + i * 5 + (i > 2 ? 2 : 0), H * .48 + 1.6, 3, 1.8, GOLD); // the sign board
+        for (const x of [5, W / 2 - 2.6, W - 10.2]) win(x, 5.5, 5.2, 9.5); const y = H * .48 + 6.6; rect(3, y, 13, H - y - 4, c); rect(4.2, y + 1, 10.6, H - y - 6.4, '#ffd584'); for (let i = 1; i < 4; i++) rect(4.2 + i * 2.65, y + 1, .7, H - y - 6.4, c); rect(4.2, y + 5, 10.6, .7, c); for (const x of [7, 11.4]) { disc(x, H - 8.4, 1.4, 1.6, '#5a3426'); rect(x - 1.7, H - 7.2, 3.4, 2, '#5a3426'); } rect(W - 16, y, 13, H - y - 4, c); rect(W - 14.8, y + 1, 10.6, H - y - 6.4, '#ffd584'); for (let i = 1; i < 4; i++) rect(W - 14.8 + i * 2.65, y + 1, .7, H - y - 6.4, c); door(W / 2 - 4, 8, 14, H, { open: 1, glow: 'rgba(255,206,110,.95)' }); }, (W, H) => { for (const u of [.2, .62]) { win(W * u, 5.5, 5.2, 9.5); win(W * u, H * .5 + 6, 5.2, 9); } });
+      hip(.32, .3, 1.68, 1.3, 1.42, .62, .1); chimney(.62, .72, .1, 1.6, 2.42); for (const x of [.72, 1.2]) { box(x - .12, 1.0, x + .12, 1.24, 1.56, 1.82, plain(c), 0, W => win(W / 2 - 1.7, 2, 3.4, 5)); gable('y', x - .13, .98, x + .13, 1.25, 1.82, .16, { ov: .04, gtex: plain(c) }); }
+      // hanging sign: a steaming cup
+      beam([1.68, 1.2, .95], [1.95, 1.2, .95], DWOOD, 1.5); onL(1.7, 1.21, .9, () => { rect(0, 0, 9, 9, INK); rect(.7, .7, 7.6, 7.6, [250, 236, 200]); shape([[2, 4], [6, 4], [5.4, 7], [2.6, 7]], [120, 66, 40]); disc(6.6, 5.2, 1, 1, [120, 66, 40]); seg(3.4, 3, 3.8, 1.8, '#8a6a58', .6); seg(4.8, 3, 5.2, 1.8, '#8a6a58', .6); });
+      // tables, guests and a newspaper seller's stand
+      const top = awning(.28, 1.32, .98, 1.66, .74, .56, T, [250, 240, 214], 'x'); const guest = (x, y, col, hair) => at(x, y, .1, () => { shape([[-2.8, 0], [-2.4, -6], [2.4, -6], [2.8, 0]], col); disc(0, -8, 2, 2.2, [232, 190, 150], 1); disc(0, -9.2, 2.1, 1.3, hair); }); const tab = (x, y) => { contact(x, y, 7); beam([x, y, 0], [x, y, .22], DWOOD, 1.8); const p = P(x, y, .24); disc(p[0], p[1], 6, 3, [244, 236, 214], 1); disc(p[0] - 2, p[1] - .8, 1.2, .9, [120, 66, 40], 1); disc(p[0] + 2.2, p[1] + .2, 1.2, .9, [120, 66, 40], 1); };
+      guest(.42, 1.5, [96, 118, 168], [240, 236, 226]); tab(.6, 1.56); guest(.82, 1.52, [168, 72, 70], [96, 62, 42]); top(); guest(1.36, 1.56, [92, 132, 96], [240, 236, 226]); tab(1.52, 1.66); guest(1.72, 1.62, [196, 146, 70], [70, 46, 40]);
+      pot(.2, 1.36, [198, 112, 66], .8); bush(.2, 1.3, 4, [236, 104, 116]); bush(1.84, 1.36, 4.5, [246, 214, 110]);
+    },
+    glasshouse() {
+      const iron = [240, 244, 238], ir = [128, 164, 150], base = ST5; poly([[.12, .12], [3.88, .12], [3.88, 3.88], [.12, 3.88]], [128, 154, 80], 0); yard(1.65, 3.3, 2.35, 3.92, [208, 196, 170]); yard(3.3, 1.65, 3.92, 2.35, [208, 196, 170]); floorShade(.45, .45, 3.55, 3.55);
+      const leaf = [[70, 118, 62], [112, 152, 70], [58, 100, 70], [146, 168, 84]], fl = [[236, 104, 116], [246, 200, 90], [226, 130, 190], [250, 240, 226]];
+      // glass: greenery shows through pale panes, with white iron ribs over it
+      const glass = (n, rows, tall) => (W, H) => { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#d2ece8'); q.addColorStop(.6, '#a6d0c2'); q.addColorStop(1, '#6f9f7e'); g.fillStyle = q; g.fillRect(0, 0, W, H); for (let i = 0; i < W * tall; i++) { const x = rnd() * W, k = rnd(), h = (.15 + .75 * k * k) * H * tall; seg(x, H, x + rr(-2, 2), H - h, 'rgba(70,84,50,.5)', .9); disc(x, H - h, rr(2, 4), rr(1.6, 3), css(leaf[rnd() * 4 | 0], .8)); if (rnd() < .3) disc(x + 1, H - h, 1.2, 1.2, fl[rnd() * 4 | 0]); } g.fillStyle = 'rgba(226,246,246,.26)'; g.fillRect(0, 0, W, H); g.save(); g.beginPath(); g.moveTo(W * .1, 0); g.lineTo(W * .3, 0); g.lineTo(W * .12, H); g.lineTo(0, H); g.lineTo(0, H * .5); g.closePath(); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); g.restore(); for (let i = 0; i <= n; i++) rect(W * i / n - .6, 0, 1.2, H, iron); for (let i = 0; i <= rows; i++) rect(0, Math.min(H - 1.2, H * i / rows), W, 1.2, iron); };
+      const roofG = (x0, y0, x1, y1, z, h, r) => { const a = [x0 + r, y0 + r, z + h], b = [x1 - r, y1 - r, z + h], len = Math.hypot(r * 16, r * 16, h * ZH) + 4; poly([[x0, y0, z], [x1, y0, z], [b[0], a[1], z + h], a], [150, 196, 186]); poly([[x0, y0, z], [x0, y1, z], [a[0], b[1], z + h], a], [168, 210, 198]); surf([[x0, y1, z], [x1, y1, z], b, [a[0], b[1], z + h]], [x0, b[1], z + h], [1 / 32, 0, 0], [0, r / len, -h / len], (x1 - x0) * 32, len, glass(Math.round((x1 - x0) * 5), 3, .3), 0); surf([[x1, y1, z], [x1, y0, z], [b[0], a[1], z + h], b], [b[0], y1, z + h], [0, -1 / 32, 0], [r / len, 0, -h / len], (y1 - y0) * 32, len, glass(Math.round((y1 - y0) * 5), 3, .3), .16); line([b, [x1, y1, z]], INK, 3); line([b, [x1, y1, z]], iron, 1.8); for (const L of [[[x0, y1, z], [x1, y1, z], [x1, y0, z]], [[a[0], b[1], z + h], b, [b[0], a[1], z + h]]]) { line(L, INK, 3.4); line(L, iron, 2.2); } };
+      const wallG = (x0, y0, x1, y1, z0, z1, k) => { const n = Math.round((x1 - x0) * 5), m = Math.round((y1 - y0) * 5); wallL(x0, x1, y1, z0, z1, glass(n, k, .75), 0, { ao: 0 }); wallR(y0, y1, x1, z0, z1, glass(m, k, .75), 0, { ao: 0, sh: .16 }); };
+      const bs = stone(base, 5, 12, .05); box(.45, .45, 3.55, 3.55, 0, .24, bs, mul(base, .9)); wallG(.5, .5, 3.5, 3.5, .24, .95, 2); roofG(.5, .5, 3.5, 3.5, .95, .62, .62);
+      wallG(1.12, 1.12, 2.88, 2.88, 1.5, 2.15, 2); roofG(1.12, 1.12, 2.88, 2.88, 2.15, .34, .34); // the raised palm house, and its dome
+      const cx = 2, cy = 2, pr = []; for (let i = 0; i <= 10; i++) { const t = i / 10 * Math.PI / 2; pr.push([.72 * Math.cos(t) + .01, 2.62 + .95 * Math.sin(t)]); } cyl(cx, cy, .72, 2.42, 2.62, { c: iron, w: 6, h: 9, brick: 0 }); lathe(cx, cy, pr, { c: [170, 214, 204], cols: [[182, 222, 212], [150, 200, 180], [132, 180, 150], [198, 232, 226]], w: 7, joint: 1, j: .05, ribs: 9, ribc: iron }); { const p = P(cx, cy, 3.2); g.beginPath(); g.ellipse(p[0] - 13, p[1] - 2, 3.4, 12, .5, 0, 7); g.fillStyle = 'rgba(255,255,255,.32)'; g.fill(); } cyl(cx, cy, .13, 3.52, 3.72, { c: iron, w: 5, h: 8, brick: 0 }); dome(cx, cy, .15, 3.72, .2, GOLD, 3); finial(cx, cy, 3.9, 1.2);
+      // two gabled porches
+      const porch = L => { const f = (W, H) => { rect(0, 0, W, H, iron); archPath(3, 3, W - 6, H); const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#bfe2da'); q.addColorStop(1, '#ffe6a6'); g.fillStyle = q; g.fill(); g.strokeStyle = css(ir); g.lineWidth = .8; g.stroke(); rect(W / 2 - .5, 3, 1, H, iron); rect(3, H * .45, W - 6, 1, iron); }; if (L) { box(1.68, 3.5, 2.32, 3.68, 0, .98, plain(iron), 0, f, 0, { ao: 0 }); surf([[1.62, 3.69, .98], [2.38, 3.69, .98], [2, 3.69, 1.34]], [1.62, 3.69, 1.34], [1 / 32, 0, 0], [0, 0, -1 / ZH], 24.4, 9.4, (W, H) => { rect(0, 0, W, H, iron); disc(W / 2, H * .66, 2, 2, T, 1); }, 0); } else { box(3.5, 1.68, 3.68, 2.32, 0, .98, plain(iron), 0, 0, f, { ao: 0, sh: .2 }); surf([[3.69, 2.38, .98], [3.69, 1.62, .98], [3.69, 2, 1.34]], [3.69, 2.38, 1.34], [0, -1 / 32, 0], [0, 0, -1 / ZH], 24.4, 9.4, (W, H) => { rect(0, 0, W, H, iron); disc(W / 2, H * .66, 2, 2, T, 1); }, .2); } }; porch(0); porch(1);
+      for (const [x0, x1] of [[.5, 1.45], [2.55, 3.45]]) { bed(x0, 3.62, x1, 3.82, fl); bed(3.62, x0, 3.82, x1, fl); } for (const [x, y] of [[.24, 3.7], [3.7, .24]]) tree(x, y, 0, 9, [246, 200, 90]); for (const [x, y] of [[1.52, 3.8], [2.48, 3.8], [3.8, 2.48]]) pot(x, y, [92, 128, 150], .9);
+    },
+    opera() {
+      const c = [240, 226, 200], M = stone(c, 7, 15, .035), cu = [96, 160, 142], red = [150, 40, 52]; steps(.16, .16, 3.84, 3.2, 2, .1, c); yard(.3, 3.1, 3.7, 3.85, [208, 192, 166]); const z0 = .2; floorShade(.4, .4, 3.5, 2.75);
+      const gl = (pts, w) => { line(pts, INK, w + 1.2); line(pts, GOLD, w); };
+      const front = (W, H) => { rect(0, H * .4, W, 2, GOLD); for (let i = 0; i < 7; i++) { const x = W * (i + .5) / 7 - 4.4; archPath(x, H - 24, 8.8, 25); g.fillStyle = css(mul(c, 1.06)); g.fill(); g.strokeStyle = INK; g.lineWidth = .6; g.stroke(); archPath(x + 1.3, H - 22, 6.2, 23); const q = g.createLinearGradient(0, H - 22, 0, H); q.addColorStop(0, css(red)); q.addColorStop(1, '#ffd67c'); g.fillStyle = q; g.fill(); win(x + 1.7, 7, 5.4, 10, { arch: 1, gilt: 1 }); disc(x + 4.4, 3.6, 1.6, 1.6, GOLD, 1); } };
+      const side = (W, H) => { rect(0, H * .4, W, 2, GOLD); for (let i = 0; i < 5; i++) { const x = W * (i + .5) / 5 - 2.8; win(x, 7, 5.6, 10, { arch: 1, gilt: 1 }); win(x, H - 21, 5.6, 14, { arch: 1 }); } };
+      box(.4, .4, 3.5, 2.75, z0, 1.85, M, mul(c, .9), front, side); box(.34, .34, 3.56, 2.81, 1.85, 1.97, plain(TRIM), mul(c, .94)); gl([[.34, 2.81, 1.97], [3.56, 2.81, 1.97], [3.56, .34, 1.97]], 1.8);
+      // stage tower and auditorium dome
+      box(1.0, .6, 3.0, 2.2, 1.97, 2.6, M, 0, (W, H) => { for (let i = 0; i < 6; i++) { disc(W * (i + .5) / 6, H / 2, 3.2, 3.2, GOLD, 1); disc(W * (i + .5) / 6, H / 2, 2, 2, [255, 226, 150]); } }, (W, H) => { for (let i = 0; i < 5; i++) { disc(W * (i + .5) / 5, H / 2, 3.2, 3.2, GOLD, 1); disc(W * (i + .5) / 5, H / 2, 2, 2, [255, 226, 150]); } }); poly([[1, .6, 2.6], [3, .6, 2.6], [3, 2.2, 2.6], [1, 2.2, 2.6]], mul(c, .92)); gl([[1, 2.2, 2.6], [3, 2.2, 2.6], [3, .6, 2.6]], 1.8);
+      cyl(1.98, 1.42, .78, 2.6, 2.8, { c, w: 9, h: 9, brick: 0 }); band(1.98, 1.42, .79, 2.8, GOLD, 2); dome(1.98, 1.42, .8, 2.81, .95, cu, 9); cyl(1.98, 1.42, .16, 3.72, 3.94, { c, w: 5, h: 9, brick: 0 }); dome(1.98, 1.42, .18, 3.94, .24, GOLD, 3); pole(1.98, 1.42, 4.15, 4.8);
+      // grand portico: paired columns, pediment with a lyre
+      box(1.05, 2.75, 2.85, 3.22, 0, z0, plain(c), mul(c, .97), 0, 0, { ao: 0 }); for (const x of [1.14, 1.28, 1.68, 1.82, 2.08, 2.22, 2.62, 2.76]) column(x, 3.06, z0, 1.72, TRIM, .045); box(1.02, 2.75, 2.88, 3.18, 1.7, 1.9, plain(TRIM), mul(c, .9), (W, H) => { rect(0, 0, W, 1, GOLD); for (let x = 5; x < W; x += 6) disc(x, H * .55, 1, 1, GOLD); }, 0, { ao: 0 });
+      surf([[.98, 3.2, 1.9], [2.92, 3.2, 1.9], [1.95, 3.2, 2.5]], [.98, 3.2, 2.5], [1 / 32, 0, 0], [0, 0, -1 / ZH], 62, 15.6, (W, H) => { plain(mul(c, .9))(W, H); g.save(); g.translate(W / 2, H * .62); g.strokeStyle = css(GOLD); g.lineWidth = 1.5; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(0, 4); g.bezierCurveTo(d * 5, 3, d * 2, -2, d * 4.6, -5); g.stroke(); } seg(-3.6, -3.4, 3.6, -3.4, GOLD, 1.1); for (const d of [-1.2, 0, 1.2]) seg(d, -3, d, 3.4, GOLD, .5); g.restore(); for (const d of [-1, 1]) for (let i = 0; i < 4; i++) disc(W / 2 + d * (9 + i * 4), H * .8 - (3 - i) * .6, 1.8, 1.5, mul(TRIM, .96), 1); }, 0); poly([[2.92, 3.2, 1.9], [1.95, 3.2, 2.5], [1.95, 2.6, 2.5], [2.92, 2.6, 1.9]], mul(cu, .8)); gl([[.94, 3.2, 1.9], [1.95, 3.2, 2.52], [2.96, 3.2, 1.9]], 1.8);
+      // roof statues, team banners, red carpet, lamps
+      for (const [x, y] of [[.5, 2.7], [3.4, 2.7], [3.45, .5]]) at(x, y, 1.97, () => { shape([[-2.4, 0], [-1.8, -8], [1.8, -8], [2.4, 0]], GOLD); disc(0, -10, 1.8, 2, GOLD, 1); seg(1.4, -7, 4.4, -12, GOLD, 1.4); }); onL(.56, 2.76, 1.5, () => banner(0, 0, 6, 20)); onL(3.1, 2.76, 1.5, () => banner(0, 0, 6, 20));
+      poly([[1.76, 3.22, .02], [2.14, 3.22, .02], [2.14, 3.9, .02], [1.76, 3.9, .02]], red); for (const x of [1.76, 2.14]) line([[x, 3.24, .02], [x, 3.9, .02]], GOLD, 1); for (const x of [.6, 1.4, 2.5, 3.3]) { contact(x, 3.55, 4); beam([x, 3.55, 0], [x, 3.55, .62], [60, 62, 70], 1.6); at(x, 3.55, .62, () => { const q = g.createRadialGradient(0, -3, 0, 0, -3, 10); q.addColorStop(0, 'rgba(255,224,140,.85)'); q.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = q; g.fillRect(-10, -13, 20, 20); disc(0, -3, 2.6, 3, [255, 236, 170], 1); }); } bush(.35, 3.4, 5, [236, 104, 116]); bush(3.65, 3.4, 5, [236, 104, 116]);
+    },
   });
   // The realm's own emblem: a hearth flame inside a rayed sun.
   function sun(x, y, r, c) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39; seg(x + Math.cos(a) * r * .7, y + Math.sin(a) * r * .7, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, INK, r * .42); } for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39; seg(x + Math.cos(a) * r * .7, y + Math.sin(a) * r * .7, x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2, c, r * .24); } disc(x, y, r * .72, r * .72, c, 1); g.beginPath(); g.moveTo(x, y - r * .55); g.quadraticCurveTo(x + r * .55, y + r * .1, x, y + r * .48); g.quadraticCurveTo(x - r * .55, y + r * .1, x, y - r * .55); g.fillStyle = '#c8431f'; g.fill(); }
@@ -658,7 +758,7 @@
   }
   function gate(nb, k) {
     const L = !(nb & 12) || (nb & 3) === 3, H = 1.55 * k, c = stoneCol(), p = .17, q = .83, full = k >= 1; contactRun(L ? 3 : 12);
-    const deco = (W, h) => { const w = 19, x = W / 2 - w / 2, y = h - 25; archPath(x - 2.6, y - 2.6, w + 5.2, 28); g.fillStyle = css(A === 4 ? GOLD : mul(c, 1.16)); g.fill(); g.strokeStyle = INK; g.lineWidth = .8; g.stroke(); g.save(); archPath(x, y, w, 25); g.clip(); g.save(); g.translate(x, y); planks([132, 84, 48], 3.2)(w, 25); g.restore(); for (const v of [7, 17]) rect(x, y + v, w, 1.7, '#4a4040'); rect(x + w / 2 - .5, y, 1, 25, '#24140f'); disc(x + w / 2 - 2.4, y + 14, 1, 1, GOLD); disc(x + w / 2 + 2.4, y + 14, 1, 1, GOLD); const s = g.createLinearGradient(0, y, 0, y + 12); s.addColorStop(0, 'rgba(20,8,10,.7)'); s.addColorStop(1, 'rgba(20,8,10,0)'); g.fillStyle = s; g.fillRect(x, y, w, 25); g.restore(); if (full) shield(W / 2, 6.6, 4); };
+    const deco = (W, h) => { const w = 19, x = W / 2 - w / 2, y = h - 25; archPath(x - 2.6, y - 2.6, w + 5.2, 28); g.fillStyle = css(A >= 4 ? GOLD : mul(c, 1.16)); g.fill(); g.strokeStyle = INK; g.lineWidth = .8; g.stroke(); g.save(); archPath(x, y, w, 25); g.clip(); g.save(); g.translate(x, y); planks([132, 84, 48], 3.2)(w, 25); g.restore(); for (const v of [7, 17]) rect(x, y + v, w, 1.7, '#4a4040'); rect(x + w / 2 - .5, y, 1, 25, '#24140f'); disc(x + w / 2 - 2.4, y + 14, 1, 1, GOLD); disc(x + w / 2 + 2.4, y + 14, 1, 1, GOLD); const s = g.createLinearGradient(0, y, 0, y + 12); s.addColorStop(0, 'rgba(20,8,10,.7)'); s.addColorStop(1, 'rgba(20,8,10,0)'); g.fillStyle = s; g.fillRect(x, y, w, 25); g.restore(); if (full) shield(W / 2, 6.6, 4); };
     L ? box(0, p, 1, q, 0, H, wtex(0), mul(c, .85), k > .8 ? deco : 0) : box(p, 0, q, 1, 0, H, wtex(0), mul(c, .85), 0, k > .8 ? deco : 0);
     if (full) { L ? trim([[0, q, H], [1, q, H], [1, p, H]]) : trim([[p, 1, H], [q, 1, H], [q, 0, H]]); L ? crenBox(0, p, 1, q, H, .2, .25, c) : crenBox(p, 0, q, 1, H, .2, .25, c); }
   }
@@ -689,11 +789,17 @@
     archive: { h: 5.6, mass: [[.4, .4, 3.6, 3.6, .8], [.85, .85, 3.15, 3.15, 2]], sh: 3 },
     orchard: { h: 4.6, mass: [[.2, .2, 3.8, 3.8, .72], [.66, .66, 3.2, 3.2, 1.46]], sh: 2.4 },
     exchange: { h: 5.6, mass: [[.4, .4, 3.0, 2.4, 1.75], [2.55, 2.1, 3.35, 2.9, 2.6]], sh: 2.6 },
+    university: { h: 4.6, mass: [[.35, .35, 3.4, 1.55, 1.5], [.35, 1.55, 1.3, 3.3, 1.35]], flag: [[1.9, .95, 4.5]], sh: 2.2 },
+    foundry: { h: 3.6, mass: [[.3, .3, 1.95, 1.75, 1.15], [1.95, .35, 2.7, 1.2, 1.1]], smoke: [[2.32, .62, 3.4], [2.12, 1.05, 2.2]], sh: 1.7 },
+    bastion: { h: 2.6, mass: [[.2, .2, 1.8, 1.8, .85]], flag: [[1, 1, 2.6]], sh: 1.3 },
+    coffee: { h: 2.6, mass: [[.32, .3, 1.68, 1.3, 1.35]], smoke: [[.62, .72, 2.5]], sh: 1.5 },
+    glasshouse: { h: 4.2, mass: [[.45, .45, 3.55, 3.55, .5], [1.1, 1.1, 2.9, 2.9, 1.7]], sh: 2.3 },
+    opera: { h: 4.8, mass: [[.4, .4, 3.5, 2.75, 1.75], [1.1, .7, 2.9, 2.2, 2.6]], flag: [[1.98, 1.42, 4.8]], sh: 2.8 },
     observatory: { h: 5.8, mass: [[.5, .5, 2.4, 2.4, .95], [.9, .9, 1.95, 1.95, 3]], sh: 3.4 },
     wonder: { h: 7.1, mass: [[.6, .6, 4.4, 4.4, 1.2], [1.0, 1.0, 4.0, 4.0, 2.4]], sh: 4.6 },
   };
-  const NEST = new Set(['castle', 'wonder', 'archive', 'orchard', 'observatory']); // drawn as one mass inside another
-  const MIN_AGE = { tower: 2, wall: 2, gate: 2, castle: 3, wonder: 4, siege: 3, range: 2, stable: 2, smithy: 2, market: 2, fountain: 2, library: 2, statue: 3, archive: 3, orchard: 3, exchange: 3, observatory: 4 };
+  const NEST = new Set(['castle', 'wonder', 'archive', 'orchard', 'observatory', 'glasshouse', 'opera']); // drawn as one mass inside another
+  const MIN_AGE = { tower: 2, wall: 2, gate: 2, castle: 3, wonder: 4, siege: 3, range: 2, stable: 2, smithy: 2, market: 2, fountain: 2, library: 2, statue: 3, archive: 3, orchard: 3, exchange: 3, observatory: 4, university: 4, foundry: 4, bastion: 5, coffee: 5, glasshouse: 5, opera: 5 };
   const SZ = { tc: 4, castle: 4, wonder: 5, house: 2, mill: 2, lumber: 2, mine: 2, tower: 1, palisade: 1, wall: 1, gate: 1 };
   const sizeOf = t => (typeof DATA !== 'undefined' && DATA.BUILDINGS[t] ? DATA.BUILDINGS[t].sz : SZ[t]) || 3;
   const cache = new Map();
@@ -714,7 +820,7 @@
   const warmList = age => { const L = []; for (const t of ['house', 'tc', 'mill', 'lumber', 'mine', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'tower', 'siege', 'castle']) { if ((MIN_AGE[t] || 1) > age) continue; if (t === 'house') for (let i = 0; i < 3; i++) L.push([t, { seed: i }]); else L.push([t, t === 'mill' ? { nosails: 1 } : {}]); } for (let i = 6; i >= 0; i--) L.push(['farm', { food: i / 6 }]); for (const t of age > 1 ? ['palisade', 'wall'] : ['palisade']) for (const nb of [3, 12, 1, 2, 4, 8, 5, 6, 9, 10, 0, 7, 11, 13, 14, 15]) L.push([t, { nb }]); if (age > 1) for (const nb of [3, 12]) L.push(['gate', { nb }]); return L; };
   function warm(color, age, ms) { const t0 = performance.now(); for (const [t, o] of warmList(age || 1)) { fresh = false; const s = get(t, color, age, o); if (!fresh) continue; if (root.createImageBitmap) createImageBitmap(s.c, 0, 0, 1, 1).then(b => b.close(), () => {}); /* paints it without waiting for the graphics chip */ if (performance.now() - t0 >= (ms || 8)) return false; } return true; }
   function get(type, color, age, o) {
-    o = o || {}; if (!META[type]) type = 'house'; color = color || '#2f74d8'; const a = Math.max(MIN_AGE[type] || 1, Math.min(4, age || 1)), prog = o.prog === undefined ? 1 : o.prog, stage = prog >= 1 ? 3 : prog < .33 ? 0 : prog < .66 ? 1 : 2;
+    o = o || {}; if (!META[type]) type = 'house'; color = color || '#2f74d8'; const a = Math.max(MIN_AGE[type] || 1, Math.min(5, age || 1)), prog = o.prog === undefined ? 1 : o.prog, stage = prog >= 1 ? 3 : prog < .33 ? 0 : prog < .66 ? 1 : 2;
     const farm = type === 'farm', wl = type === 'palisade' || type === 'wall' || type === 'gate', v = type === 'house' ? Math.abs(o.seed | 0) % 3 : 0, food = farm ? Math.round(Math.max(0, Math.min(1, o.food === undefined ? 1 : o.food)) * 6) : 0;
     const nb = wl ? (o.nb === undefined || o.nb === null ? (o.icon ? 3 : 0) : o.nb & 15) : 0, key = [type, color, farm || type === 'palisade' ? 1 : a, stage, v, food, nb, o.icon ? 1 : 0, type === 'mill' && o.nosails ? 1 : 0].join('|'); let s = cache.get(key); if (s) { cache.delete(key); cache.set(key, s); return s; }
     fresh = true; stamps = {}; noSails = !!o.nosails; const keep = g; s = begin(sizeOf(type), META[type].h); A = a; T = hex(color); bare = false; rnd = rng(strHash(type) + v * 977); paint(type, stage, v, food / 6, nb, o.icon); finish(s); if (o.icon) s = crop(s); g = keep; cache.set(key, s);

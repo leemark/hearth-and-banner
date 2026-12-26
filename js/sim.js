@@ -5,7 +5,7 @@
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
   const { UNITS, BUILDINGS, TECHS, NODES, PEOPLES, LEVELS, SPELLS, HERO_XP } = D, { hyp, sin, cos, atan2 } = D.EXACT;
-  const DT = .05, REACH = .8;
+  const DT = .05, REACH = .8, SPEED = { rock: 7, ball: 16, bullet: 26 }; // tiles a second; arrows and javelins 12
   const getMapgen = () => root.MAPGEN || (inNode ? require('./mapgen.js') : null);
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
@@ -225,7 +225,7 @@
       const k = p + t; if (this.uc[k]) return this.uc[k];
       const s = Object.assign({}, UNITS[t]);
       if (this.players) {
-        const f = this.fx(p).filter(m => m.u && (m.u === t || s.cls.includes(m.u)));
+        const f = this.fx(p).filter(m => m.u && (m.u === t || s.cls.includes(m.u)) && (!m.has || s[m.has]));
         for (const m of f) if (m.vs) s.bonus = Object.assign({}, s.bonus, { [m.vs]: (s.bonus && s.bonus[m.vs] || 0) + m.a }); else if (m.a) s[m.k] += m.a;
         for (const m of f) if (m.x) s[m.k] *= m.x;
         if (t === 'hero') { const l = (this.players[p].heroLv || 1) - 1; s.hp += 30 * l; s.atk += 2.5 * l; for (const k of this.players[p].perks || []) { const q = D.PERKS[k]; if (q && q.fx) for (const n in q.fx) s[n] += q.fx[n]; } }
@@ -239,6 +239,7 @@
       return this.uc[k] = s;
     }
     eco(p, r) { const k = p + 'e' + r; if (this.uc[k]) return this.uc[k]; let x = 1; for (const m of this.fx(p)) if (m.g === r) x *= m.x; const L = this.players[p].level; if (L) x *= LEVELS[L].rate; return this.uc[k] = x; }
+    hands(p) { const k = p + 'h'; if (this.uc[k]) return this.uc[k]; let x = 1; for (const m of this.fx(p)) if (m.build) x *= m.build; return this.uc[k] = x; } // how fast builders work
     cap(p) { let c = 10; for (const m of this.fx(p)) if (m.carry) c += m.carry; return c; }
     farmFood(p) { let c = BUILDINGS.farm.food; for (const m of this.fx(p)) if (m.farm) c += m.farm; return c; }
     costOf(k, id) { return (k === 'u' ? UNITS : k === 'b' ? BUILDINGS : k === 'w' ? D.BOOKS : TECHS)[id].cost; }
@@ -599,7 +600,7 @@
           if (r < 0) { this.next(u); break; } if (!r) break;
           const m = this.mid(b); u.f = atan2(m[1] - u.y, m[0] - u.x); u.st = 'work'; u.wk = 'build'; b.nb++;
           if ((this.tick + u.id * 3) % 16 === 0) this.emit('hammer', { x: u.x, y: u.y, p: u.p });
-          const f = (this.peace ? getPeace().mul(this, u.p, 'build') : 1) * (b.nbl > 1 ? (1 + .65 * (b.nbl - 1)) / b.nbl : 1);
+          const f = this.hands(u.p) * (b.nbl > 1 ? (1 + .65 * (b.nbl - 1)) / b.nbl : 1);
           if (!b.done) { const d = DT * f / BUILDINGS[b.t].time; b.prog += d; b.hp = Math.min(mx, b.hp + d * mx * .95); if (b.prog >= 1) this.finish(b); }
           else { const h = Math.min(mx - b.hp, mx * DT * f / (BUILDINGS[b.t].time * 1.5 + 10)), c = BUILDINGS[b.t].cost, k = h / mx * .4; if (this.afford(u.p, Object.fromEntries(Object.keys(c).map(q => [q, 1])))) { b.hp += h; this.pay(u.p, c, -k); } else this.afterBuild(u, o, b); }
           break;
@@ -717,22 +718,22 @@
     }
     strike(u, s, e) {
       if (s.rng) {
-        const m = this.mid(e), k = u.t === 'catapult' ? 'rock' : u.t === 'skirmisher' ? 'javelin' : 'arrow';
+        const m = this.mid(e), k = s.shell || (u.t === 'skirmisher' ? 'javelin' : 'arrow');
         this.shoot(k, u.x, u.y, m[0], m[1], u, s, e);
       } else { this.hurt(e, s, u.p, u); if (s.cls.includes('siege')) this.emit('hit', { x: u.x, y: u.y, p: e.p, k: 'siege', b: true }); }
     }
     shoot(k, x, y, tx, ty, src, s, e) {
       const dist = Math.max(.5, hyp(tx - x, ty - y));
-      this.proj.push({ x, y, sx: x, sy: y, tx, ty, k, t: 0, dist, p: src.p, src: src.id, id: k === 'rock' ? 0 : e.id, s: { atk: s.atk, ty: k === 'rock' ? 'm' : 'p', bonus: s.bonus || null, area: s.area || 0, cls: s.cls || [] }, h: src.k === 'b' ? 1 : 0 });
+      this.proj.push({ x, y, sx: x, sy: y, tx, ty, k, t: 0, dist, p: src.p, src: src.id, id: s.area ? 0 : e.id, s: { atk: s.atk, ty: s.area ? 'm' : 'p', bonus: s.bonus || null, area: s.area || 0, cls: s.cls || [] }, h: src.k === 'b' ? 1 : 0 });
       this.emit('shot', { x, y, k, p: src.p });
     }
     projectiles() {
       let dead = false;
       for (const a of this.proj) {
         const e = a.id && this.ents.get(a.id); if (e && !e.dead) [a.tx, a.ty] = this.mid(e);
-        a.t += (a.k === 'rock' ? 7 : 12) * DT / a.dist; a.x = a.sx + (a.tx - a.sx) * a.t; a.y = a.sy + (a.ty - a.sy) * a.t;
+        a.t += (SPEED[a.k] || 12) * DT / a.dist; a.x = a.sx + (a.tx - a.sx) * a.t; a.y = a.sy + (a.ty - a.sy) * a.t;
         if (a.t < 1) continue; dead = a.dead = true; const src = this.ents.get(a.src);
-        if (a.k === 'rock') {
+        if (a.s.area) {
           this.emit('impact', { x: a.tx, y: a.ty });
           this.around(a.tx, a.ty, a.s.area, u => { const d = hyp(u.x - a.tx, u.y - a.ty); if (d <= a.s.area && (u.p === a.p || this.foe(a.p, u.p))) this.hurt(u, a.s, a.p, src, 1 - .5 * d / a.s.area); });
           for (const b of this.blds) if (!b.dead && this.foe(a.p, b.p) && this.dist(b, a.tx, a.ty) < .4) this.hurt(b, a.s, a.p, src);
@@ -755,7 +756,7 @@
       if (e.k === 'u' && src && !src.dead && src.p !== e.p && !e.ord && !UNITS[e.t].heal && !UNITS[e.t].trade && !(e.hold && UNITS[src.t] && UNITS[src.t].rng) && UNITS[e.t].only !== 'b' && src.k === 'u') this.setOrd(e, { t: 'attack', id: src.id, auto: 1, hx: e.x, hy: e.y });
     }
     killU(u, p) { if (u.dead) return; if (u.t === 'hero') { const P = this.players[u.p]; P.heroAt = this.tick + ((P.perks || []).includes('oath') ? 25 : D.HERO_BACK) * 20; P.heroId = 0; this.emit('herodown', { x: u.x, y: u.y, p: u.p }); }
-      if (p >= 0 && p !== u.p) this.learnXp(p, u.t === 'hero' ? 40 : u.t === 'wolf' ? 5 : u.t === 'villager' ? 3 : ['knight', 'ram', 'catapult', 'guard'].includes(u.t) ? 12 : 8, u.x, u.y);
+      if (p >= 0 && p !== u.p) this.learnXp(p, u.t === 'hero' ? 40 : u.t === 'wolf' ? 5 : u.t === 'villager' ? 3 : ['knight', 'dragoon', 'ram', 'catapult', 'cannon', 'guard'].includes(u.t) ? 12 : 8, u.x, u.y);
       this.drop(u); this.players[u.p].stats.lost++; if (p >= 0 && p !== u.p) this.players[p].stats.kills++; this.emit('death', { t: u.t, x: u.x, y: u.y, p: u.p, f: u.f }); }
     killB(b, p) {
       if (b.dead) return; if (p >= 0 && p !== b.p) this.learnXp(p, BUILDINGS[b.t].wall ? 1 : 15, b.x, b.y); this.stampB(b, false); this.drop(b); while (b.gar && b.gar.length) this.leave(b, 0, true); if (p >= 0 && p !== b.p) this.players[p].stats.razed++;
@@ -772,14 +773,14 @@
         else if ((this.tick + b.id) % 4 === 0) {
           const c = b.sz / 2; let e = null, bd = 1e9; const r = B.rng + c;
           this.around(b.x + c, b.y + c, r, u => { if (!this.foe(b.p, u.p)) return; let d = hyp(u.x - b.x - c, u.y - b.y - c); if (d > r) return; if (UNITS[u.t].cls.includes('siege')) d += 20; if (d < bd) { bd = d; e = u; } });
-          if (e) { const n = b.gar ? Math.min(5, b.gar.reduce((k, u) => k + (u.t === 'villager' || UNITS[u.t].cls.includes('arc') ? 1 : 0), 0)) : 0; b.cd = B.cd / (1 + .6 * n); this.shoot('arrow', b.x + c, b.y + c, e.x, e.y, b, B, e); }
+          if (e) { const n = b.gar ? Math.min(5, b.gar.reduce((k, u) => k + (u.t === 'villager' || UNITS[u.t].cls.includes('arc') ? 1 : 0), 0)) : 0; b.cd = B.cd / (1 + .6 * n); this.shoot(B.shell || 'arrow', b.x + c, b.y + c, e.x, e.y, b, B, e); }
         }
       }
       if (b.wonderT != null) { b.wonderT -= DT; if (b.wonderT <= 0 && !this.over) this.end(b.p, 'wonder'); }
       const q = b.queue[0]; if (!q) return;
       const P = this.players[b.p];
       if (q.k === 'u' && P.pop >= P.cap) { if (!q.nr || this.tick - q.nr > 400) { q.nr = this.tick; this.emit('noroom', { p: b.p }); } return; }
-      q.left -= q.k === 'w' ? DT * b.gar.length : DT; if (q.left > 0) return; b.queue.shift(); // books take as many hands as sit inside
+      q.left -= q.k === 'w' ? DT * b.gar.length * (P.disc.press ? D.DISC.press.books : 1) : DT; if (q.left > 0) return; b.queue.shift(); // books take as many hands as sit inside
       if (q.k === 'w') return getPeace().wrote(this, b.p, q.id, b);
       if (q.k === 't') return this.learn(b.p, q.id, b);
       const ry = b.rally, c = b.sz / 2, tx = ry ? ry.x : b.x + c + 1, ty = ry ? ry.y : b.y + b.sz + 4; let best = null, bd = 1e9;
