@@ -189,7 +189,7 @@
   const mine = es => es.length && es.every(e => e.k !== 'r' && e.p === ME);
   function unitStats(t, own) {
     const s = sim && own !== false && sim.us ? sim.us(own || 0, t) : D.UNITS[t], u = D.UNITS[t];
-    const bon = u.bonus ? Object.entries(u.bonus).map(([k, v]) => `+${v} vs ${({ bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers', inf: 'infantry', vil: 'villagers', siege: 'siege' })[k]}`).join(', ') : '';
+    const bon = s.bonus ? Object.entries(s.bonus).map(([k, v]) => `+${v} vs ${({ bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers', inf: 'infantry', vil: 'villagers', siege: 'siege' })[k]}`).join(', ') : '';
     return `Health ${num(s.hp)} · ${u.heal ? `Heals ${num(s.heal || u.heal)} a second` : 'Attack ' + num(s.atk)}${s.rng ? ' · Range ' + num(s.rng) : ''} · Armour ${num(s.ma)}/${num(s.pa)} · Speed ${num(s.spd)}${bon ? '<br>' + bon : ''}`;
   }
   function place(t) {

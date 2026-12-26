@@ -23,6 +23,8 @@
   const BASE = [null, { f: .62, w: .38, g: 0, s: 0 }, { f: .49, w: .34, g: .14, s: .03 }, { f: .46, w: .27, g: .21, s: .06 }, { f: .45, w: .26, g: .24, s: .05 }];
   const SOFT = [0, 450, 520, 650, 800];
   const TECH_ORDER = ['axes', 'plough', 'carts', 'picks', 'blades', 'fletching', 'mail', 'saws', 'rotation', 'shafts', 'steel', 'bodkin', 'veterans', 'longbows', 'plate', 'destriers', 'cloth', 'masonry'];
+  // After those, for rivals above Easy in ordinary games: [upgrade, soldiers that use it, how many make it worth buying].
+  const WAR_TECHS = [['shields', 'inf', 8], ['padding', 'arc', 6], ['horseshoes', 'cav', 5], ['drill', 'inf', 10], ['barding', 'cav', 5], ['towershields', 'inf', 10], ['brigandine', 'arc', 8], ['pikes', 'spear', 6], ['masterwork', 'inf', 10], ['broadheads', 'arc', 8], ['platebarding', 'cav', 6], ['javelins', 'skirmisher', 6], ['muster', 'inf', 12], ['armoury', 'guard', 4], ['frames', 'siege', 3], ['counterweights', 'catapult', 2], ['remedies', 'healer', 2]];
 
   const CACHE = new WeakMap();
   const cx = b => b.x + b.sz / 2, cy = b => b.y + b.sz / 2;
@@ -483,6 +485,12 @@
       if (can(S, c)) sim.cmd(p, { c: 'research', b: b.id, id });
       else if (eco[id] && S.vils.length > 15 && n < 1) hold(S, c, .6);
       if (++n >= 3) return;
+    }
+    if (n || pl.level === 'easy' || sim.mission || sim.peace) return;
+    for (const [id, who, least] of WAR_TECHS) {
+      const T = TECHS[id]; if (S.q[id] || sim.lock(p, 't', id) || S.army.filter(u => u.t === who || UNITS[u.t].cls.includes(who)).length < least) continue;
+      const b = (S.by[T.at] || []).find(b => b.done && !b.queue.length); if (!b) continue;
+      if (can(S, sim.costOf('t', id))) sim.cmd(p, { c: 'research', b: b.id, id }); return;
     }
   }
 

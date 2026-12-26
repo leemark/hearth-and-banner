@@ -101,7 +101,7 @@
   const BUILD_MENU = ['house', 'mill', 'lumber', 'mine', 'farm', 'barracks', 'range', 'stable', 'smithy', 'market', 'chapel', 'siege', 'tc', 'wonder'];
   const WALL_MENU = ['palisade', 'wall', 'gate', 'tower', 'castle'];
 
-  // Effects. u: unit type or class, k: stat, a: add, x: multiply. g: gather multiplier. b: building stat.
+  // Effects. u: unit type or class, k: stat, a: add, x: multiply. vs: class that a counts as extra damage against. g: gather multiplier. b: building stat.
   const TECHS = {
     age2: { n: 'Village Age', at: 'tc', age: 1, to: 2, cost: { f: 400 }, time: 45, d: 'Unlocks archers, cavalry, the smithy, market and stone defences.' },
     age3: { n: 'Kingdom Age', at: 'tc', age: 2, to: 3, cost: { f: 700, g: 200 }, time: 60, d: 'Unlocks knights, siege, castles and extra town centres.' },
@@ -120,9 +120,27 @@
     bodkin: { n: 'Bodkin points', at: 'smithy', age: 3, req: 'fletching', cost: { f: 200, g: 100 }, time: 34, ic: 'bow', d: 'More damage and range for everything that shoots.', fx: [{ u: 'arc', k: 'atk', a: 1 }, { u: 'arc', k: 'rng', a: .5 }, { shot: 1 }] },
     mail: { n: 'Chain mail', at: 'smithy', age: 2, cost: { f: 130 }, time: 28, ic: 'armor', d: 'Soldiers gain 1 armour.', fx: ['inf', 'cav', 'arc'].flatMap(u => [{ u, k: 'ma', a: 1 }, { u, k: 'pa', a: 1 }]) },
     plate: { n: 'Plate armour', at: 'smithy', age: 4, req: 'mail', cost: { f: 280, g: 200 }, time: 42, ic: 'armor', d: 'Soldiers gain 2 more armour.', fx: ['inf', 'cav', 'arc'].flatMap(u => [{ u, k: 'ma', a: 2 }, { u, k: 'pa', a: 1 }]) },
+    masterwork: { n: 'Master-forged blades', at: 'smithy', age: 4, req: 'steel', cost: { f: 320, g: 240 }, time: 46, ic: 'sword', d: 'Infantry and cavalry deal another 2 damage.', fx: [{ u: 'inf', k: 'atk', a: 2 }, { u: 'cav', k: 'atk', a: 2 }] },
+    broadheads: { n: 'Steel broadheads', at: 'smithy', age: 4, req: 'bodkin', cost: { w: 260, g: 220 }, time: 44, ic: 'bow', d: 'Archers and skirmishers deal 2 more damage.', fx: [{ u: 'arc', k: 'atk', a: 2 }] },
+    shields: { n: 'Iron-bound shields', at: 'smithy', age: 2, cost: { f: 90, w: 60 }, time: 26, ic: 'shield', d: 'Infantry gain 1 armour against arrows.', fx: [{ u: 'inf', k: 'pa', a: 1 }] },
+    towershields: { n: 'Tower shields', at: 'smithy', age: 3, req: 'shields', cost: { f: 180, w: 140 }, time: 36, ic: 'shield', d: 'Infantry gain 2 more armour against arrows.', fx: [{ u: 'inf', k: 'pa', a: 2 }] },
+    padding: { n: 'Padded jackets', at: 'smithy', age: 2, cost: { f: 80, w: 60 }, time: 26, ic: 'armor', d: 'Archers and skirmishers gain 6 health and 1 armour against arrows.', fx: [{ u: 'arc', k: 'hp', a: 6 }, { u: 'arc', k: 'pa', a: 1 }] },
+    brigandine: { n: 'Brigandine coats', at: 'smithy', age: 3, req: 'padding', cost: { f: 160, g: 90 }, time: 34, ic: 'armor', d: 'Archers and skirmishers gain 6 more health and 1 armour.', fx: [{ u: 'arc', k: 'hp', a: 6 }, { u: 'arc', k: 'ma', a: 1 }, { u: 'arc', k: 'pa', a: 1 }] },
+    barding: { n: 'Horse armour', at: 'smithy', age: 3, cost: { f: 180, g: 80 }, time: 34, ic: 'horse', d: 'Cavalry gain 1 armour.', fx: [{ u: 'cav', k: 'ma', a: 1 }, { u: 'cav', k: 'pa', a: 1 }] },
+    platebarding: { n: 'Plate barding', at: 'smithy', age: 4, req: 'barding', cost: { f: 300, g: 200 }, time: 44, ic: 'horse', d: 'Cavalry gain 1 more armour against blades and 2 against arrows.', fx: [{ u: 'cav', k: 'ma', a: 1 }, { u: 'cav', k: 'pa', a: 2 }] },
+    drill: { n: 'Marching drill', at: 'barracks', age: 2, cost: { f: 120 }, time: 26, ic: 'men', d: 'Infantry, and your Captain, walk 10% faster.', fx: [{ u: 'inf', k: 'spd', x: 1.1 }] },
+    pikes: { n: 'Long pikes', at: 'barracks', age: 3, cost: { f: 140, w: 140 }, time: 32, ic: 'sword', d: 'Spearmen deal 8 more damage to cavalry.', fx: [{ u: 'spearman', vs: 'cav', a: 8 }] },
+    muster: { n: 'Muster rolls', at: 'barracks', age: 3, cost: { f: 200, g: 100 }, time: 34, ic: 'scroll', d: 'Infantry, archers and cavalry are trained 20% faster.', fx: ['inf', 'arc', 'cav'].map(u => ({ u, k: 'time', x: .8 })) },
     veterans: { n: 'Veteran infantry', at: 'barracks', age: 3, cost: { f: 200, g: 80 }, time: 34, ic: 'shield', d: 'Footmen and spearmen gain 20 health and 2 attack.', fx: ['footman', 'spearman'].flatMap(u => [{ u, k: 'hp', a: 20 }, { u, k: 'atk', a: 2 }]) },
     longbows: { n: 'Longbows', at: 'range', age: 3, cost: { w: 150, g: 120 }, time: 34, ic: 'bow', d: 'Archers gain 10 health, 1 attack and range.', fx: [{ u: 'archer', k: 'hp', a: 10 }, { u: 'archer', k: 'atk', a: 1 }, { u: 'archer', k: 'rng', a: 1 }] },
+    javelins: { n: 'Barbed javelins', at: 'range', age: 3, cost: { f: 130, w: 130 }, time: 32, ic: 'bow', d: 'Skirmishers gain 8 health, 1 attack and half a tile of range.', fx: [{ u: 'skirmisher', k: 'hp', a: 8 }, { u: 'skirmisher', k: 'atk', a: 1 }, { u: 'skirmisher', k: 'rng', a: .5 }] },
+    horseshoes: { n: 'Iron horseshoes', at: 'stable', age: 2, cost: { f: 130, g: 40 }, time: 28, ic: 'horse', d: 'Cavalry ride 10% faster.', fx: [{ u: 'cav', k: 'spd', x: 1.1 }] },
+    outriders: { n: 'Outriders', at: 'stable', age: 3, cost: { f: 180, g: 60 }, time: 32, ic: 'horse', d: 'Scout riders gain 25 health and 3 attack.', fx: [{ u: 'scout', k: 'hp', a: 25 }, { u: 'scout', k: 'atk', a: 3 }] },
     destriers: { n: 'Destriers', at: 'stable', age: 4, cost: { f: 300, g: 200 }, time: 42, ic: 'horse', d: 'Knights gain 35 health and 3 attack.', fx: [{ u: 'knight', k: 'hp', a: 35 }, { u: 'knight', k: 'atk', a: 3 }] },
+    frames: { n: 'Iron-shod frames', at: 'siege', age: 3, cost: { w: 200, g: 100 }, time: 36, ic: 'shield', d: 'Rams and catapults have 30% more health.', fx: [{ u: 'siege', k: 'hp', x: 1.3 }] },
+    counterweights: { n: 'Counterweights', at: 'siege', age: 4, cost: { w: 250, g: 200 }, time: 42, ic: 'tower', d: 'Catapults reach 1 tile further and deal 20 more damage to buildings.', fx: [{ u: 'catapult', k: 'rng', a: 1 }, { u: 'catapult', vs: 'bld', a: 20 }] },
+    remedies: { n: 'Field remedies', at: 'chapel', age: 3, cost: { f: 120, g: 120 }, time: 32, ic: 'heal', d: 'Healers mend wounds 50% faster and gain 10 health.', fx: [{ u: 'healer', k: 'heal', x: 1.5 }, { u: 'healer', k: 'hp', a: 10 }] },
+    armoury: { n: 'Royal armoury', at: 'castle', age: 4, cost: { f: 300, g: 250 }, time: 44, ic: 'crown', d: 'Royal guards gain 20 health, 3 attack and 1 armour.', fx: [{ u: 'guard', k: 'hp', a: 20 }, { u: 'guard', k: 'atk', a: 3 }, { u: 'guard', k: 'ma', a: 1 }, { u: 'guard', k: 'pa', a: 1 }] },
     masonry: { n: 'Masonry', at: 'castle', age: 3, cost: { f: 150, s: 150 }, time: 34, ic: 'tower', d: 'All buildings have 25% more health.', fx: [{ b: 'hp', x: 1.25 }] },
   };
 
