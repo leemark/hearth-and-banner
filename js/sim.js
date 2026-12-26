@@ -218,7 +218,7 @@
     fx(p) {
       const P = this.players[p]; let out = PEOPLES[P.people].fx.slice();
       for (const t in P.techs) if (TECHS[t] && TECHS[t].fx) out = out.concat(TECHS[t].fx);
-      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } }
+      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } }
       return out;
     }
     us(p, t) {
@@ -241,7 +241,7 @@
     eco(p, r) { const k = p + 'e' + r; if (this.uc[k]) return this.uc[k]; let x = 1; for (const m of this.fx(p)) if (m.g === r) x *= m.x; const L = this.players[p].level; if (L) x *= LEVELS[L].rate; return this.uc[k] = x; }
     cap(p) { let c = 10; for (const m of this.fx(p)) if (m.carry) c += m.carry; return c; }
     farmFood(p) { let c = BUILDINGS.farm.food; for (const m of this.fx(p)) if (m.farm) c += m.farm; return c; }
-    costOf(k, id) { return (k === 'u' ? UNITS : k === 'b' ? BUILDINGS : TECHS)[id].cost; }
+    costOf(k, id) { return (k === 'u' ? UNITS : k === 'b' ? BUILDINGS : k === 'w' ? D.BOOKS : TECHS)[id].cost; }
     missing(p, c) { const r = this.players[p].res; for (const k in c) if (r[k] < c[k]) return k; return null; }
     afford(p, c) { return !this.missing(p, c); }
     pay(p, c, m = -1) { const r = this.players[p].res; for (const k in c) r[k] += c[k] * m; }
@@ -496,11 +496,16 @@
         case 'drop': for (const u of vil) if (u.carry) this.give(u, { t: 'drop', prev: this.prevJob(u) }, o.q); return true;
         case 'cast': return this.cast(p, this.ents.get(o.id) || this.heroOf(p), o.a);
         case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
-        case 'route': case 'send': case 'gift': case 'ask': case 'study': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
+        case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'patrol': for (const u of U) { const f = this.nearFree(o.x, o.y, p) || [u.x, u.y]; this.give(u, { t: 'patrol', x: f[0], y: f[1], x2: u.x, y2: u.y }, o.q); } return true;
         case 'hold': for (const u of U) { u.hold = !!o.on; if (o.on && u.ord && u.ord.t !== 'attack') this.give(u, null); } return true;
         case 'garrison': {
           const b = this.ents.get(o.id); if (!b || b.p !== p || !b.gar) return 'Nobody can shelter there'; if (!b.done) return 'It is not finished yet';
+          if (b.t === 'library') { // scholars: only as many as there are desks, the nearest first. The rest carry on with their work
+            const room = BUILDINGS.library.gar - b.gar.length - this.units.filter(u => u.p === p && !U.includes(u) && u.ord && u.ord.t === 'garrison' && u.ord.id === b.id).length;
+            if (!vil.length) return 'Only villagers can study there'; if (room <= 0) return 'All four desks are taken';
+            const near = vil.map(u => [this.dist(b, u.x, u.y), u]).sort((a, c) => a[0] - c[0] || a[1].id - c[1].id).slice(0, room); for (const [, u] of near) this.give(u, { t: 'garrison', id: b.id, prev: this.prevJob(u) }, o.q); return true;
+          }
           const ok = U.filter(u => !UNITS[u.t].cls.includes('siege')); if (!ok.length) return 'Siege engines cannot shelter'; if (b.gar.length >= BUILDINGS[b.t].gar) return 'It is full';
           for (const u of ok) this.give(u, { t: 'garrison', id: b.id, prev: this.prevJob(u) }, o.q); return true;
         }
@@ -665,7 +670,7 @@
       const f = this.nearFree(b.x + c + cos(a) * (c + .7), b.y + c + sin(a) * (c + .7), u.p, 20) || [b.x + c, b.y + c];
       delete u.dead; u.x = u.px = f[0]; u.y = u.py = f[1]; u.st = 'idle'; this.ents.set(u.id, u); if (!this.units.includes(u)) this.units.push(u); this.setOrd(u, work ? u.back || null : null); u.q = []; u.back = null;
     }
-    shelters(p) { return this.blds.filter(b => b.p === p && b.gar && b.done && !b.dead); }
+    shelters(p) { return this.blds.filter(b => b.p === p && b.gar && b.done && !b.dead && b.t !== 'library'); }
 
     /* ---------- fighting ---------- */
     acquire(u, s, r, ex, unitsOnly) {
@@ -768,7 +773,8 @@
       const q = b.queue[0]; if (!q) return;
       const P = this.players[b.p];
       if (q.k === 'u' && P.pop >= P.cap) { if (!q.nr || this.tick - q.nr > 400) { q.nr = this.tick; this.emit('noroom', { p: b.p }); } return; }
-      q.left -= DT; if (q.left > 0) return; b.queue.shift();
+      q.left -= q.k === 'w' ? DT * b.gar.length : DT; if (q.left > 0) return; b.queue.shift(); // books take as many hands as sit inside
+      if (q.k === 'w') return getPeace().wrote(this, b.p, q.id, b);
       if (q.k === 't') return this.learn(b.p, q.id, b);
       const ry = b.rally, c = b.sz / 2, tx = ry ? ry.x : b.x + c + 1, ty = ry ? ry.y : b.y + b.sz + 4; let best = null, bd = 1e9;
       for (let j = -1; j <= b.sz; j++) for (let i = -1; i <= b.sz; i++) if (i < 0 || j < 0 || i === b.sz || j === b.sz) { const x = b.x + i + .5, y = b.y + j + .5; if (x < 0 || y < 0 || !this.free(x, y, b.p)) continue; const d = hyp(x - tx, y - ty) + this.rand() * .8; if (d < bd) { bd = d; best = [x, y]; } }
@@ -778,6 +784,7 @@
         const e = ry.id && this.ents.get(ry.id);
         if (e && u.t === 'villager' && (e.k === 'r' || (e.k === 'b' && e.t === 'farm' && e.p === b.p))) this.cmd(b.p, { c: 'gather', ids: [u.id], id: e.id });
         else if (e && u.t === 'villager' && e.k === 'b' && e.p === b.p && !e.done) this.cmd(b.p, { c: 'help', ids: [u.id], id: e.id });
+        else if (e && u.t === 'villager' && e.t === 'library' && e.p === b.p && this.cmd(b.p, { c: 'garrison', ids: [u.id], id: e.id }) === true) ; // straight to the books
         else if (!e && ry.id && u.t === 'villager' && ry.r) { const n = this.nearestNode(ry.r, ry.x, ry.y, 9, 0, b.p); if (n) this.cmd(b.p, { c: 'gather', ids: [u.id], id: n.id }); else this.cmd(b.p, { c: 'move', ids: [u.id], x: ry.x, y: ry.y }); }
         else this.cmd(b.p, { c: 'move', ids: [u.id], x: ry.x + this.rand() - .5, y: ry.y + this.rand() - .5 });
         if (e && e.k === 'r') ry.r = NODES[e.t].r;
@@ -910,7 +917,8 @@
       for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'units', 'blds']) s[k] = j[k];
       s.terr = Uint8Array.from(j.terr, Number); s.me = 0; s.fogs = [Uint8Array.from(j.fog, Number)]; for (const p in j.fogs || {}) s.fogs[p] = Uint8Array.from(j.fogs[p], Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids();
       s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
-      for (const b of s.blds) s.stampB(b, true); for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);
+      for (const b of s.blds) { s.stampB(b, true); if (BUILDINGS[b.t].gar && !b.gar) b.gar = []; } // libraries in older saves had no desks
+      for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);
       s.dirty = true; s.flush(); return s;
     }
   }

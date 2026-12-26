@@ -8,7 +8,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, DISC } = D, { hyp, atan2 } = D.EXACT;
+  const { UNITS, BUILDINGS, DISC, BOOKS } = D, { hyp, atan2 } = D.EXACT;
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
   const STEPS = [0, 20, 50, 85], RANK = ['Strangers', 'Good neighbours', 'Friends', 'Allies'];
   const WHO = { 'Lady Ysolde': 'ysolde', 'Baron Hask': 'hask', 'Queen Maerwen': 'maerwen' };
@@ -106,10 +106,26 @@
     if (of(s, p)) { const next = P.study.plan && P.study.plan.find(k => !lock(s, p, k)); if (next) { P.study.cur = next; P.study.plan = P.study.plan.filter(k => k !== next); } }
     s.emit('found', { id, p, x: h ? h.x + 2 : null, y: h ? h.y + 2 : null });
   }
+  /* ---------- scholars and books ---------- */
+  // Villagers inside a library study, or write the first book in its queue (an ordinary queue entry with k 'w').
+  const writing = b => !!b.queue.length && b.queue[0].k === 'w';
+  const scholars = (s, p) => Math.min(D.SCHOLARS_MAX, s.blds.reduce((n, b) => n + (b.p === p && b.t === 'library' && b.done && !b.dead && b.gar && !writing(b) ? b.gar.length : 0), 0));
+  function bookLock(s, p, id) {
+    const T = BOOKS[id], P = s.players[p], B = P.books || {}; if (!T.again && B[id]) return 'Already written';
+    if (s.blds.some(b => b.p === p && !b.dead && b.queue.some(q => q.k === 'w' && q.id === id))) return 'Being written';
+    if (T.warm) { if (!Object.keys(B).length) return 'Write another book first'; if (!others(s, p).some(q => knows(s, p, q))) return 'You have not met a neighbour yet'; }
+    return null;
+  }
+  function wrote(s, p, id, b) {
+    const T = BOOKS[id], P = s.players[p]; if (!T.again) { (P.books = P.books || {})[id] = s.tick || 1; s.uc = {}; }
+    fame(s, p, D.BOOK_FAME + (T.fame || 0)); if (T.warm) for (const q of others(s, p)) if (knows(s, p, q)) warm(s, p, q, T.warm);
+    s.emit('book', { id, p, x: b.x + b.sz / 2, y: b.y + b.sz / 2, b: b.id });
+  }
+
   // knowledge a minute, with the parts the panel lists
   function sources(s, p) {
     const P = s.players[p], has = t => s.own(p, t, true), L = [['Your people', 3 + P.pop * .12]], add = (n, v) => { if (v) L.push([n, v]); };
-    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1);
+    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1);
     add('Friendships', others(s, p).reduce((n, q) => n + rank(s, p, q) * 1.5, 0)); const k = mul(s, p, 'knowx'); if (k > 1) add('Wonders and philosophy', L.reduce((n, l) => n + l[1], 0) * (k - 1)); return L;
   }
   const study = (s, p, dt) => {
@@ -169,6 +185,11 @@
       const t = b.t === 'market' && b.done ? b : town(s, b.p); if (!t) return 'They have nowhere to trade'; for (const u of l) send(s, u, t, o.shift); return true;
     }
     if (o.c === 'study') { const T = DISC[o.id]; if (!T) return 'Unknown discovery'; const why = lock(s, p, o.id); if (why && !/^Needs [^,]*$/.test(why)) return why; if (why === 'Already known') return why; plan(s, p, o.id); return true; }
+    if (o.c === 'write') {
+      const b = s.ents.get(o.b), T = Object.prototype.hasOwnProperty.call(BOOKS, o.id) && BOOKS[o.id]; if (!b || b.p !== p || b.t !== 'library' || !b.done || !T) return 'Books are written in a library';
+      const why = bookLock(s, p, o.id) || (b.queue.length >= 6 ? 'The queue is full' : null); if (why) return why; const m = s.missing(p, T.cost); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
+      s.pay(p, T.cost); b.queue.push({ k: 'w', id: o.id, left: T.work, total: T.work }); return true;
+    }
     if (!E || !others(s, p).includes(q) || !E.met[q]) return 'You have not met them yet';
     if (o.c === 'send') { const w = E.want[q]; if (!w) return 'They need nothing just now'; if (P.res[w.r] < w.n) return 'Not enough ' + D.RES_NAME[w.r].toLowerCase(); P.res[w.r] -= w.n; s.players[q].res[w.r] += w.n; delete E.want[q]; fame(s, p, 10); if (of(s, q)) s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${w.n} ${D.RES_NAME[w.r].toLowerCase()}` }); s.emit('thanks', { q, p, text: s.players[q].name + ' thanks you for your help' }); warm(s, p, q, 8); return true; }
     if (Q.human || !Q.level) { // the neighbour is a person: share anything, and ask for anything
@@ -185,6 +206,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
+  const PEACE = { scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);

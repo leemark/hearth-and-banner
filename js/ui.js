@@ -337,6 +337,10 @@
         });
       }
       if (sim.peace && t === 'market') { const n = done.reduce((a, b) => a + b.queue.length, 0); put(3, { kind: 'make', art: ['u', 'trader', color, Math.max(2, age)], name: 'Train trader', cost: sim.costOf('u', 'trader'), lock: sim.lock(ME, 'u', 'trader'), desc: D.UNITS.trader.d + ' Sets out by itself for a town you have met.', stats: `Health ${D.UNITS.trader.hp}`, badge: n ? String(n) : '', act: sh => train(done, 'trader', sh ? 5 : 1) }); }
+      if (sim.peace && t === 'library') {
+        order(0, 'men', 'Send a villager to study', `Calls the nearest villager inside, idle ones first. Each scholar brings ${D.SCHOLAR} knowledge a minute, or helps to write. Four fit in one library.`, () => sendScholar(done), { lock: done.every(b => (b.gar || []).length >= B.gar) ? 'All four desks are taken' : null });
+        Object.keys(D.BOOKS).forEach((id, i) => { const T = D.BOOKS[id]; put(5 + i, { kind: 'tech', icon: T.ic, name: T.n, cost: T.cost, lock: PC().bookLock(sim, ME, id), desc: T.d, stats: `Takes four scholars ${T.work / 240 === 1 ? 'a minute' : T.work / 240 + ' minutes'}, fewer take longer. Brings ${D.BOOK_FAME} renown.`, act: () => { if (cmd({ c: 'write', b: shortest(done).id, id }) === true) snd('click'); } }); });
+      }
       for (const id of sim.techsAt(ME, t)) {
         const T = D.TECHS[id]; let i = slot;
         const inq = done.some(b => b.queue.some(q => q.id === id));
@@ -346,7 +350,7 @@
         put(i, { kind: 'tech', icon: T.to ? 'crown' : T.ic, name: T.to ? 'Advance to the ' + T.n : T.n, cost: sim.costOf('t', id), lock: inq ? 'Under way' : sim.lock(ME, 't', id), desc: T.d, stats: `Takes ${T.time} seconds`, big: !!T.to, act: () => { if (cmd({ c: 'research', b: shortest(done).id, id }) === true) snd('click'); } });
       }
     }
-    if (es.some(e => D.BUILDINGS[e.t].gar)) order(12, 'out', 'Everyone out', 'Sends everyone inside back to what they were doing.', () => { for (const b of es) if ((b.gar || []).length && cmd({ c: 'ungarrison', b: b.id }) !== true) break; snd('order'); }, { lock: es.some(e => (e.gar || []).length) ? null : 'Nobody is inside' });
+    if (es.some(e => D.BUILDINGS[e.t].gar)) order(12, 'out', same && t === 'library' ? 'Back to work' : 'Everyone out', 'Sends everyone inside back to what they were doing.', () => { for (const b of es) if ((b.gar || []).length && cmd({ c: 'ungarrison', b: b.id }) !== true) break; snd('order'); }, { lock: es.some(e => (e.gar || []).length) ? null : 'Nobody is inside' });
     if (same && t === 'tc') order(9, 'bell', me().bell ? 'Town bell: ringing' : 'Town bell', me().bell ? 'Sounds the all clear. Villagers go back to work.' : 'Calls every villager into the nearest shelter.', bell, { on: !!me().bell });
     if (es.every(e => D.BUILDINGS[e.t].trains)) order(13, 'rally', 'Gather point', 'Choose where new units go. Pick a resource and new villagers start work there.', () => { snd('click'); setMode({ m: 'rally' }); });
     return out;
@@ -408,11 +412,19 @@
     for (let i = 0; i < 15; i++) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.hidden = true; b.innerHTML = '<canvas width="72" height="72"></canvas><span class="svg"></span><i></i>';
       press(b, () => { const e = selEnts()[0]; if (e && e.queue && e.queue[i]) { cmd({ c: 'cancel', b: e.id, i }); snd('click'); refresh(); } });
-      tipOn(b, () => { const e = sim && selEnts()[0], q = e && e.queue && e.queue[i]; return q ? `<h3>${esc((D.UNITS[q.id] || D.TECHS[q.id]).n)}</h3><p>${touch() ? 'Tap' : 'Click'} to cancel and get the cost back.</p>` : ''; });
+      tipOn(b, () => { const e = sim && selEnts()[0], q = e && e.queue && e.queue[i]; return q ? `<h3>${esc(item(q).n)}</h3><p>${touch() ? 'Tap' : 'Click'} to cancel and get the cost back.</p>` : ''; });
       $('#queue').append(b); qb.push(b);
     }
   }
   const occ = [];
+  const item = q => (q.k === 'w' ? D.BOOKS : q.k === 't' ? D.TECHS : D.UNITS)[q.id]; // what a queue entry makes
+  // A library: villagers go in as scholars, and study or write.
+  const studied = e => { const n = (e.gar || []).length, P = PC(); if (!P) return ''; return !n ? 'Nobody is studying here' : `${n} scholar${n > 1 ? 's' : ''}, ` + (P.writing(e) ? 'writing' : `+${num(n * D.SCHOLAR)} knowledge a minute`); };
+  function sendScholar(bs) { // the nearest villager with nothing to do, or else the nearest at work
+    const b = bs.reduce((a, c) => ((c.gar || []).length < (a.gar || []).length ? c : a)), far = u => Math.hypot(u.x - b.x - 1.5, u.y - b.y - 1.5) + (u.ord ? 1000 : 0);
+    const u = sim.units.filter(u => u.p === ME && u.t === 'villager' && !(u.ord && ['garrison', 'build'].includes(u.ord.t))).sort((a, c) => far(a) - far(c))[0];
+    if (!u) return err('No villager is free to come'); if (cmd({ c: 'garrison', ids: [u.id], id: b.id }) === true) snd('order');
+  }
   function drawOcc(e) {
     const cap = D.BUILDINGS[e.t].gar, box = $('#occ'), list = e.gar || []; set(box, 'hidden', !cap || !e.done); if (!cap || !e.done) return;
     set(box, 'cls', list.length ? '' : 'none'); set(box.firstElementChild, 'html', ic('shelter') + list.length + ' / ' + cap);
@@ -478,20 +490,20 @@
       set(one.work, 'hidden', true); return;
     }
     const s = sim.bs(e.p, e.t), B = D.BUILDINGS[e.t];
-    set(one.h, 'text', B.n); set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? happy(e) || 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : '') : 'Under construction'));
+    set(one.h, 'text', B.n); set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? happy(e) || 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : e.t === 'library' ? studied(e) : '') : 'Under construction'));
     set(one.stats, 'html', (B.atk ? stat('bow', num(s.atk || B.atk), 'Attack') + stat('tower', num(s.rng || B.rng), 'Range') : '') + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour'));
     set(one.work, 'hidden', !own); if (!own) return;
     const Q = (e.done && e.queue) || [], q = Q[0];
     set(one.prog, 'hidden', e.done && !q);
     const pr = !e.done ? e.prog : q ? 1 - q.left / q.total : 0;
-    set(one.prog.firstChild, 'w', Math.round(pr * 1000) / 10 + '%'); set(one.prog.lastChild, 'text', !e.done ? `Building ${Math.floor(pr * 100)}%` : q ? `${(D.UNITS[q.id] || D.TECHS[q.id]).n} ${Math.floor(pr * 100)}%` : '');
+    set(one.prog.firstChild, 'w', Math.round(pr * 1000) / 10 + '%'); set(one.prog.lastChild, 'text', !e.done ? `Building ${Math.floor(pr * 100)}%` : q ? `${item(q).n} ${Math.floor(pr * 100)}%` : '');
     qb.forEach((b, i) => {
       const it = Q[i]; set(b, 'hidden', !it); if (!it) return;
-      const k = it.k + it.id + me().age; if (b._k !== k) { b._k = k; const u = it.k === 'u'; b.children[0].hidden = !u; if (u) paint(b.children[0], 'u', it.id, me().color, me().age); b.children[1].innerHTML = u ? '' : ic(D.TECHS[it.id].to ? 'crown' : D.TECHS[it.id].ic); b.setAttribute('aria-label', 'Cancel ' + (D.UNITS[it.id] || D.TECHS[it.id]).n); }
+      const k = it.k + it.id + me().age; if (b._k !== k) { b._k = k; const u = it.k === 'u'; b.children[0].hidden = !u; if (u) paint(b.children[0], 'u', it.id, me().color, me().age); b.children[1].innerHTML = u ? '' : ic(item(it).to ? 'crown' : item(it).ic); b.setAttribute('aria-label', 'Cancel ' + item(it).n); }
       set(b.children[2], 'w', i ? '0%' : Math.round(pr * 100) + '%');
     });
     drawOcc(e);
-    set(one.hint, 'text', !e.done ? 'Send more villagers to finish it faster.' : B.trains && !Q.length ? (e.rally ? 'Gather point is set.' : touch() ? 'Use Gather point to choose where new units go.' : 'Right-click the map to set where new units go.') : '');
+    set(one.hint, 'text', !e.done ? 'Send more villagers to finish it faster.' : e.t === 'library' ? ((e.gar || []).length ? '' : q ? 'The book waits for scholars. Send villagers inside.' : `Select villagers and ${touch() ? 'tap' : 'right-click'} the library to send them in to study.`) : B.trains && !Q.length ? (e.rally ? 'Gather point is set.' : touch() ? 'Use Gather point to choose where new units go.' : 'Right-click the map to set where new units go.') : '');
   }
   function refresh() {
     if (!sim || G().demo) return;
@@ -569,6 +581,7 @@
     ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
     ['Send out a trader', 'Build a market and train a trader there. It finds its own way to a neighbour.', () => sim.peace.earned[ME] > 0 || sim.units.some(u => u.p === ME && u.t === 'trader')],
     ['Build a library', 'Discover Writing first. Libraries bring new discoveries sooner.', () => own(['library'], 1) > 0],
+    ['Send scholars to the library', 'Select a villager or two and % the library. They study there, or write a book you choose.', () => Object.keys(me().books || {}).length > 0 || sim.blds.some(b => b.p === ME && b.t === 'library' && (b.gar || []).length)],
   ];
   function drawGoals() {
     const el = $('#adviser'), M = CAMPAIGN.byId(sim.mission.id), L = CAMPAIGN.goals(sim), cur = L.find(g => !g.ok && !g.opt && !g.end) || L.find(g => !g.ok && !g.end), small = UI._advSmall;
@@ -968,6 +981,7 @@
         case 'wave': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.n >= ev.total ? 'The last wave is coming' : `Wave ${ev.n} is coming`, touch() ? '' : 'Press Space to see where', 'bad'); break;
         case 'say': talk.push(ev); break;
         case 'found': if (mineEv) { const T = D.DISC[ev.id]; UI.banner(T.n, T.d, 'good'); if (!me().study.cur && Object.keys(me().disc).length < Object.keys(D.DISC).length) UI.toast('What should your people study next?' + (touch() ? '' : ' Press K to choose.'), 'gold'); } break;
+        case 'book': if (mineEv) UI.banner(D.BOOKS[ev.id].n + (ev.id === 'copies' ? ' sent' : ' finished'), D.BOOKS[ev.id].warm ? 'Your neighbours will read them by the fire.' : D.BOOKS[ev.id].d, 'good'); break;
         case 'marvel': if (mineEv) UI.banner(D.BUILDINGS[ev.t].n, 'Your wonder stands, and people travel far to see it.', 'good'); else if (my().met[ev.p]) UI.toast(`${names(ev.p)} has finished a wonder: ${D.BUILDINGS[ev.t].n}`, 'gold'); break;
         case 'met': if (ev.x != null) lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); break;
         case 'friends': UI.banner(ev.text, ev.gift, 'good'); break;

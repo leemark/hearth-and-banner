@@ -73,6 +73,24 @@ const T = {
     const t = SIM.load(JSON.stringify(s)); assert.strictEqual(JSON.stringify(t.peace), JSON.stringify(s.peace)); assert(t.players[0].disc.tally != null); run(t, 5); run(s, 5); assert.strictEqual(JSON.stringify(t.peace), JSON.stringify(s.peace), 'plays on the same after loading');
     s.peace.f['0-1'] = 100; run(s, 3); assert(s.peace.won.friends != null, 'alliances win'); assert(!s.over, 'and the game goes on');
   },
+  library() { // villagers study inside, write books that last, and go back to work
+    const P = require('../js/peace.js'), D = require('../js/data.js'), s = new SIM.Sim({ map: 'green', size: 'small', seed: 5, level: 'normal', mode: 'peace', tame: true, players: [{ people: 'thornwick', level: null, name: 'Ann' }, { people: 'eshar', level: null, name: 'Ben', human: true }] });
+    const me = s.players[0], tc = s.blds.find(b => b.p === 0 && b.t === 'tc'); let lib = null; for (let r = 4; r < 14 && !lib; r++) for (let i = -r; i <= r && !lib; i++) for (let j = -r; j <= r && !lib; j++) if (s.canPlace(0, 'library', tc.x + i, tc.y + j)) lib = s.addBld('library', 0, tc.x + i, tc.y + j, true);
+    for (let i = 0; i < 3; i++) s.addUnit('villager', 0, tc.x - .5, tc.y + i + .5); const V = s.units.filter(u => u.p === 0 && u.t === 'villager'), ids = V.map(u => u.id), n = s.nearestNode('w', tc.x, tc.y, 40, 0, 0);
+    assert.strictEqual(V.length, 7); if (n) s.cmd(0, { c: 'gather', ids, id: n.id }); run(s, 2); const pop = me.pop, before = s.peace.rate[0], food = s.eco(0, 'f');
+    assert.strictEqual(typeof s.cmd(0, { c: 'garrison', ids: [s.heroOf(0).id], id: lib.id }), 'string', 'only villagers study'); assert.strictEqual(typeof s.cmd(1, { c: 'write', b: lib.id, id: 'fields' }), 'string', 'not in somebody else’s library'); assert.strictEqual(typeof s.cmd(0, { c: 'write', b: lib.id, id: 'constructor' }), 'string');
+    assert.strictEqual(s.cmd(0, { c: 'garrison', ids, id: lib.id }), true); assert.strictEqual(typeof s.cmd(0, { c: 'garrison', ids: [ids.find(i => s.ents.get(i).ord.t !== 'garrison')], id: lib.id }), 'string', 'the desks are spoken for'); run(s, 40);
+    assert.strictEqual(lib.gar.length, 4); assert.strictEqual(me.pop, pop, 'scholars still count as people'); assert(Math.abs(s.peace.rate[0] - before - 4 * D.SCHOLAR) < .01, 'four scholars bring knowledge');
+    assert.strictEqual(s.cmd(0, { c: 'bell' }), true); run(s, 1); s.cmd(0, { c: 'bell' }); assert.strictEqual(lib.gar.length, 4, 'the bell leaves scholars alone');
+    me.res.g = 1000; assert.strictEqual(typeof s.cmd(0, { c: 'write', b: lib.id, id: 'copies' }), 'string', 'nothing to copy yet'); assert.strictEqual(s.cmd(0, { c: 'write', b: lib.id, id: 'fields' }), true); assert.strictEqual(me.res.g, 940); assert.strictEqual(typeof s.cmd(0, { c: 'write', b: lib.id, id: 'fields' }), 'string', 'once is enough');
+    run(s, 60); assert(Math.abs(s.peace.rate[0] - before) < .3, 'writers do not study'); const t = SIM.load(JSON.stringify(s)), t2 = SIM.load(JSON.stringify(s)); for (const x of [s, t, t2]) { run(x, 61); assert(x.players[0].books.fields, 'written in two minutes'); assert(Math.abs(x.eco(0, 'f') / food - 1.1) < 1e-9, 'and food comes faster'); } assert.strictEqual(JSON.stringify(t.toJSON()), JSON.stringify(t2.toJSON()), 'the same in two browsers');
+    s.peace.met[1] = 1; const f = P.friend(s, 0, 1); assert.strictEqual(s.cmd(0, { c: 'write', b: lib.id, id: 'copies' }), true); run(s, 61); assert.strictEqual(P.friend(s, 0, 1), f + 5); assert.strictEqual(P.bookLock(s, 0, 'copies'), null, 'copies can be sent again');
+    s.cmd(0, { c: 'write', b: lib.id, id: 'crafts' }); assert.strictEqual(s.cmd(0, { c: 'ungarrison', b: lib.id }), true); const left = lib.queue[0].left; run(s, 5); assert.strictEqual(lib.queue[0].left, left, 'nobody writes, nothing happens'); assert(!n || s.units.filter(u => u.t === 'villager' && u.p === 0 && u.ord && u.ord.t === 'gather').length >= 6, 'back to work');
+    const g = me.res.g; s.cmd(0, { c: 'cancel', b: lib.id, i: 0 }); assert(me.res.g >= g + 80, 'gold back');
+    s.cmd(0, { c: 'rally', ids: [tc.id], x: lib.x, y: lib.y, id: lib.id }); me.res.f = 500; s.cmd(0, { c: 'train', b: tc.id, id: 'villager' }); run(s, 40); assert.strictEqual(lib.gar.length, 1, 'a gather point on the library makes scholars');
+    const old = s.toJSON(), o = JSON.parse(JSON.stringify(old)); delete o.blds.find(b => b.t === 'library').gar; delete o.players[0].books; const w = SIM.load(o); assert.deepStrictEqual(w.ents.get(lib.id).gar, []); run(w, 3);
+    s.killB(lib, -1); assert(s.units.filter(u => u.p === 0 && u.t === 'villager').length === 8, 'nobody is lost with the building');
+  },
   campaign() {
     const C = require('../js/campaign.js');
     for (const M of C.MISSIONS) for (const level of ['easy', 'normal', 'hard']) {
