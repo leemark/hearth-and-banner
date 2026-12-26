@@ -6,7 +6,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, HERO_XP, CHARMS, BOOKS } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
   /* ---------- words made from the data ---------- */
   const low = s => s.toLowerCase();
@@ -68,7 +68,7 @@ Each mission lists its goals at the top left. See [[campaign|the story campaign]
     { id: 'modes', g: 'start', n: 'Kinds of game and settings', k: 'mode peaceful conquest last stand difficulty easy normal hard brutal map size opponents neighbours starting stores rich title screen', t: `
 Choose these on the title screen before you start.
 - **Peaceful:** nobody attacks you. Discover, trade, build and make friends. See [[peace|how a peaceful game works]].
-- **Conquest:** you against one to three rivals.
+- **Conquest:** you against one to three rivals. [[cheats|Cheats]] are there if you want them.
 - **Last stand:** one town against [[stand|12 waves of raiders]].
 - **Story campaign:** [[campaign|six linked missions]].
 - **Play with a friend:** [[friend|two towns in one peaceful world]].
@@ -198,6 +198,12 @@ Upgrades are bought once and help everyone you have, now and later. Select the b
 ${[...new Set(Object.values(TECHS).filter(t => !t.to).map(t => t.at))].map(b => `- ${B(b)}: ${and(Object.keys(TECHS).filter(t => TECHS[t].at === b && !TECHS[t].to).map(T))}`).join('\n')}
 A good first set is ${T('axes')}, ${T('plough')} and ${T('carts')}.
 Upgrades are different from [[discoveries|discoveries]], which belong to peaceful games and cost knowledge instead of resources. [[ruins|Ruins]] and [[friends|friends]] can give you an upgrade for free.` },
+    { id: 'cheats', g: 'town', n: 'Cheats: free resources', ask: 'Are there cheats?', k: 'cheat code codes free extra unlimited resources give myself food wood gold stone conquest sandbox', t: `
+In a conquest game you can give yourself resources whenever you like.
+- Open the menu (the button at the top right, or \`Esc\` with nothing selected) and press **Cheats**.
+- Each press adds ${CHEAT.toLocaleString('en')} food, wood, gold or stone. **Of everything** adds that much of all four. Press as often as you want.
+- Your rivals get nothing, and what you take does not count as gathered on the end screen.
+Cheats are only for conquest games against rivals, not for peaceful games, [[stand|Last stand]] or the [[campaign|story campaign]].` },
     { id: 'market', g: 'town', n: 'Buying and selling at the market', k: 'exchange buy sell price prices convert trade resources gold need stone', t: `
 Select a [[b-market|market]] (${AGES[2]}, ${bc('market')}) to swap goods in lots of 100.
 - Food and wood start at 115 gold to buy and bring 80 when you sell. Stone starts at 150 to buy and brings 104.
