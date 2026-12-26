@@ -733,7 +733,7 @@
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>Game paused</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
       <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="load" ${G().hasSave && G().hasSave() ? '' : 'disabled'}>Load</button></div>
-      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
+      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div>${sim.canCheat() ? '<button type="button" data-a="cheats">Cheats</button>' : ''}${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       ${sim.peace ? '<button type="button" data-a="doquit">Save and go to the title</button>' : '<div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div>'}</div><p class="note" role="status"></p>`); wireMenu();
@@ -753,6 +753,15 @@
     openDialog('controls', `<h2>Map controls</h2>${CAM.map(row).join('')}<p class="dimp">Automatic lets a touchpad move the map with two fingers and a mouse wheel zoom. Pinching always zooms. You can also hold the right button and drag, use the arrow keys, or drag on the small map.</p><button type="button" class="big" data-first data-a="menu">Done</button>`);
     const d = $('#dialog'); d.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { P[b.dataset.k] = CAM.find(c => c[0] === b.dataset.k)[2][+b.dataset.i][0]; store.set('cam', P); d.querySelectorAll(`[data-k=${b.dataset.k}]`).forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
   }
+  function cheats() {
+    const n = D.CHEAT.toLocaleString('en'), have = r => Math.floor(me().res[r]).toLocaleString('en');
+    openDialog('cheats', `<h2>Cheats</h2><p class="lead">Help yourself, as often as you like. Your rivals get nothing.</p><div class="col"><div class="two">${D.RES.map(r => `<button type="button" class="cheat" data-r="${r}">${ic(r)}<span>+${n} ${D.RES_NAME[r].toLowerCase()}<small>You have <b>${have(r)}</b></small></span></button>`).join('')}</div>
+      <button type="button" data-r="">+${n} of everything</button><button type="button" class="big" data-first data-a="resume">Back to the game</button><button type="button" data-a="menu">Menu</button></div>`);
+    const d = $('#dialog'); d.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
+      if (G().cmd({ c: 'cheat', r: b.dataset.r || undefined }) !== true) return; snd('click');
+      d.querySelectorAll('.cheat').forEach(x => { x.querySelector('small b').textContent = have(x.dataset.r); }); drawTop();
+    }));
+  }
   const confirmBox = (h, p, yes, a) => openDialog('confirm', `<h2>${h}</h2><p>${p}</p><div class="two"><button type="button" data-first data-a="menu">Go back</button><button type="button" class="red" data-a="${a}">${yes}</button></div>`, 'narrow');
   function resume() { closeDialog(); if (G().pause) G().pause(false); refresh(); }
   function act(a) {
@@ -761,7 +770,7 @@
     else if (a === 'save') { const ok = G().save && G().save(); note(ok ? 'Game saved.' : 'This browser does not allow saving here.'); const l = $('[data-a=load]'); if (ok && l) l.disabled = false; }
     else if (a === 'load') { closeDialog(); if (G().load && G().load()) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
     else if (a === 'invite') invite(); else if (a === 'join') knock(); else if (a === 'hold') { G().pause(!G().paused, true); netMenu(); } else if (a === 'leave') { closeDialog(); G().quit(); }
-    else if (a === 'help') guide(); else if (a === 'controls') controls();
+    else if (a === 'help') guide(); else if (a === 'controls') controls(); else if (a === 'cheats') cheats();
     else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
     else if (a === 'resign') confirmBox('Give up the fight?', sim.mission ? 'The mission ends here. You can start it again from the campaign.' : 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
     else if (a === 'quit') confirmBox('Leave this game?', sim.over ? 'The battle is already decided.' : 'It is saved first, so you can continue from the title screen.', 'Quit to title', 'doquit');

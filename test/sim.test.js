@@ -91,6 +91,13 @@ const T = {
     const old = s.toJSON(), o = JSON.parse(JSON.stringify(old)); delete o.blds.find(b => b.t === 'library').gar; delete o.players[0].books; const w = SIM.load(o); assert.deepStrictEqual(w.ents.get(lib.id).gar, []); run(w, 3);
     s.killB(lib, -1); assert(s.units.filter(u => u.p === 0 && u.t === 'villager').length === 8, 'nobody is lost with the building');
   },
+  cheats() {
+    const s = mk(2), P = s.players[0], was = Object.assign({}, P.res), foe = Object.assign({}, s.players[1].res);
+    assert.strictEqual(s.cmd(0, { c: 'cheat', r: 'g' }), true); assert.deepStrictEqual(P.res, Object.assign({}, was, { g: was.g + D.CHEAT })); assert.strictEqual(s.cmd(0, { c: 'cheat' }), true); for (const r of D.RES) assert.strictEqual(P.res[r], was[r] + D.CHEAT * (r === 'g' ? 2 : 1));
+    assert.deepStrictEqual(s.players[1].res, foe, 'rivals get nothing'); assert.strictEqual(P.stats.gathered.g, 0); assert.strictEqual(typeof s.cmd(0, { c: 'cheat', r: 'x' }), 'string'); assert(SIM.load(JSON.stringify(s)).canCheat(), 'still there in a loaded game');
+    const no = [require('../js/campaign.js').create({ id: 'embers', level: 'normal' })]; for (const mode of ['peace', 'stand']) no.push(new SIM.Sim({ map: 'green', size: 'small', seed: 5, mode, players: [{}, { level: 'easy' }] }));
+    for (const x of no) { const g = x.players[0].res.g; assert.strictEqual(x.cmd(0, { c: 'cheat' }), 'Only in conquest games'); assert.strictEqual(x.players[0].res.g, g); }
+  },
   campaign() {
     const C = require('../js/campaign.js');
     for (const M of C.MISSIONS) for (const level of ['easy', 'normal', 'hard']) {

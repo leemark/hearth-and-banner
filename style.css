@@ -171,6 +171,7 @@ fieldset { min-width: 0; margin: 0 0 11px; padding: 0; border: 0; } legend { pad
 #dialog h2 { font: 700 36px/1 var(--title); color: var(--brass-hi); text-align: center; margin-bottom: 14px; } #dialog h3 { font: 700 23px/1.1 var(--title); color: var(--brass-hi); margin: 0 0 5px; }
 #dialog h1 { font: 700 78px/.9 var(--title); text-align: center; color: var(--brass-hi); text-shadow: 0 4px 0 #14070f; } #dialog h1.lost { color: #ff9479; } .lead { text-align: center; font-size: 18px; margin: 10px 0 14px !important; }
 #dialog button { min-height: 42px; padding: 7px 14px; font-weight: 700; font-size: 17px; } #dialog button:disabled { opacity: .45; cursor: default; filter: none; } #dialog .big { width: 100%; font: 700 27px/1 var(--title); } #dialog .red { background: linear-gradient(#e2543a, #9c2a18); }
+#dialog .cheat { display: flex; align-items: center; gap: 9px; text-align: left; } .cheat .ic { width: 30px; height: 30px; flex: none; } .cheat small { display: block; font-size: 14px; font-weight: 500; color: var(--dim); }
 .col { display: grid; gap: 9px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; } .narrow p { margin-bottom: 16px; text-align: center; font-size: 17px; }
 .vol { display: grid; grid-template-columns: 60px 1fr; align-items: center; font-weight: 700; } .vol input { accent-color: var(--brass); width: 100%; height: 30px; }
 .speeds { display: flex; gap: 4px; } .speeds button { flex: 1; } .speeds [aria-pressed=true] { background: var(--brass) !important; color: #2a1010 !important; }

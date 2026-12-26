@@ -435,6 +435,9 @@
     next(u) { u.ord = u.q.shift() || null; u.path = null; u.fail = 0; u.rt = 0; u.sw = 0; }
     setOrd(u, o) { u.ord = o; u.path = null; u.fail = 0; u.rt = 0; u.sw = 0; }
 
+    /* Cheats belong to a battle against rivals: not to peace, Last stand or the campaign. */
+    canCheat() { return !this.peace && !this.wave && !this.mission && !this.over; }
+
     cmd(p, o) {
       const P = this.players[p]; if (!P || P.out || this.over) return 'The game is over';
       const U = (o.ids || []).map(i => this.ents.get(i)).filter(e => e && !e.dead && e.p === p && e.k === 'u'), vil = U.filter(u => u.t === 'villager');
@@ -495,6 +498,9 @@
         }
         case 'drop': for (const u of vil) if (u.carry) this.give(u, { t: 'drop', prev: this.prevJob(u) }, o.q); return true;
         case 'cast': return this.cast(p, this.ents.get(o.id) || this.heroOf(p), o.a);
+        case 'cheat': // not counted as gathered, so the end screen stays honest
+          if (!this.canCheat()) return 'Only in conquest games'; if (o.r && !D.RES.includes(o.r)) return 'No such resource';
+          for (const r of o.r ? [o.r] : D.RES) P.res[r] += D.CHEAT; return true;
         case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
         case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'patrol': for (const u of U) { const f = this.nearFree(o.x, o.y, p) || [u.x, u.y]; this.give(u, { t: 'patrol', x: f[0], y: f[1], x2: u.x, y2: u.y }, o.q); } return true;
