@@ -1,0 +1,651 @@
+'use strict';
+/* The guide: every help page, and the search through them. No DOM.
+   Pages about one unit, building, upgrade or discovery are written from js/data.js, so their numbers follow the balance.
+   Page text is a small markup: "## heading", "- point", "1. step", "| table | row |", **bold**, `key`, [[page|link text]].
+   {rc} is "right-click" with a mouse and "tap" by touch. test/guide.js checks links, coverage, numbers and searches. */
+(function (root) {
+  const inNode = typeof module !== 'undefined';
+  const D = root.DATA || require('./data.js');
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, HERO_XP, CHARMS, BOOKS } = D; // BOOKS: what scholars write in libraries, in versions that have them
+
+  /* ---------- words made from the data ---------- */
+  const low = s => s.toLowerCase();
+  const cost = c => RES.filter(r => c && c[r]).map(r => c[r].toLocaleString('en') + ' ' + low(RES_NAME[r])).join(', ') || 'nothing';
+  const and = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+  const or = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1]);
+  const link = (id, n) => `[[${id}|${n}]]`;
+  const B = t => link('b-' + t, BUILDINGS[t].n), U = t => link('u-' + t, UNITS[t].n), T = t => link('t-' + t, TECHS[t].n), X = t => link('d-' + t, DISC[t].n);
+  const bc = t => cost(BUILDINGS[t].cost), uc = t => cost(UNITS[t].cost);
+  const row = (...c) => '| ' + c.join(' | ') + ' |';
+  // Everything that has to be discovered on the way to one discovery, itself included, in a workable order.
+  function path(id, seen = []) { DISC[id].need.forEach(k => path(k, seen)); if (!seen.includes(id)) seen.push(id); return seen; }
+  const pathCost = id => path(id).reduce((n, k) => n + DISC[k].cost, 0);
+  // Buildings that count toward the next age. Same rule as ageReq in sim.js.
+  const COUNTS = a => Object.keys(BUILDINGS).filter(t => BUILDINGS[t].age === a && !['tc', 'house', 'farm', 'palisade', 'wall', 'gate', 'garden', 'fountain'].includes(t));
+  const MARVELS = Object.keys(BUILDINGS).filter(t => BUILDINGS[t].marvel);
+  const XP = { ruin: 45, camp: 30, shrine: 25, chest: 15, soldier: 8, strong: 12, hero: 40, wolf: 5, trade: 1 }; // experience, as given in sim.js and peace.js
+  const isPeace = t => !!BUILDINGS[t].disc;
+
+  const GROUPS = [['start', 'Getting started'], ['play', 'Controls and screen'], ['town', 'Your town'], ['peace', 'Peaceful games'], ['captain', 'Captain and exploring'], ['war', 'Fighting'], ['more', 'Story, friends and saving'], ['fix', 'When something is unclear'], ['ref', 'Everything in the game']];
+
+  /* ---------- pages written by hand ---------- */
+  // id, group, title, search words, text; ask: how it reads as a question on the first page; live: what the window shows about the game being played
+  const PAGES = [
+    { id: 'first', g: 'start', n: 'Your first ten minutes', ask: 'How do I start a town?', k: 'begin beginner tutorial new game opening basics build order what do i do first how to play', t: `
+You begin with a town centre, four villagers, a scout and your Captain.
+1. Select your villagers and {rc} the berries or sheep near the town centre. See [[gather|gathering]].
+2. Select the town centre and train villagers. Each costs ${uc('villager')}. Keep it busy: around twenty villagers is a sound start.
+3. Build a [[b-house|house]] before you run out of room. Each one makes room for ${BUILDINGS.house.pop} more people.
+4. Send three or four villagers to the trees for wood.
+5. Press \`Y\` for your Captain and [[explore|explore]] near home. Treasure chests are free food, wood and gold.
+6. Put a [[b-mill|mill]] beside the food and a [[b-lumber|lumber camp]] beside the trees, so nobody walks far.
+7. Save ${cost(TECHS.age2.cost)} and [[ages|move to the Village Age]].
+In a peaceful game, also press \`K\` early and [[discoveries|choose a discovery]]. Your people think about it while they work.
+The adviser at the top left follows the same steps and ticks them off.` },
+    { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom era level up town 2 different buildings', t: `
+A new age opens new buildings, people, upgrades and discoveries. There are four: ${AGES.slice(1).join(', ')}.
+1. Finish **two different** buildings of the age you are in now. Two of the same kind count once.
+2. Save up the cost.
+3. Select the [[b-tc|town centre]] and press the crown button (\`T\`).
+| To reach | Cost | Build two different ones of these |
+${[2, 3, 4].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 1).map(t => low(BUILDINGS[t].n)).concat(a === 4 ? 'a second town centre' : [])))).join('\n')}
+Houses, farms, walls, gates, gardens and fountains do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange'].map(t => BUILDINGS[t].n))} belong to peaceful games only.
+While the town centre is working on the new age it does not train villagers, unless you have a second one.` },
+    { id: 'win', g: 'start', n: 'Ways to win', ask: 'How do I win?', k: 'victory goal objective finish end game conquest wonder', t: `
+## Peaceful games
+Reach any one of these five. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
+- **A golden age:** work through the [[discoveries|discoveries]] to the last one.
+- **City of wonders:** finish three of the five [[wonders|wonders]].
+- **One table:** become [[friends|allies]] with every neighbour.
+- **Merchant town:** earn 3,000 gold from [[trade|trade routes]].
+- **A town of renown:** reach 800 [[renown|renown]].
+## Conquest
+Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too.
+## Last stand
+Outlive 12 waves of raiders. See [[stand|Last stand]].
+## Story campaign
+Each mission lists its goals at the top left. See [[campaign|the story campaign]].` },
+    { id: 'modes', g: 'start', n: 'Kinds of game and settings', k: 'mode peaceful conquest last stand difficulty easy normal hard brutal map size opponents neighbours starting stores rich title screen', t: `
+Choose these on the title screen before you start.
+- **Peaceful:** nobody attacks you. Discover, trade, build and make friends. See [[peace|how a peaceful game works]].
+- **Conquest:** you against one to three rivals.
+- **Last stand:** one town against [[stand|12 waves of raiders]].
+- **Story campaign:** [[campaign|six linked missions]].
+- **Play with a friend:** [[friend|two towns in one peaceful world]].
+## Other choices
+- **Map size:** on a small map neighbours are close and there is less to explore. On a large one trade routes are longer and pay more.
+- **Starting stores:** Rich begins with 800 food, 800 wood, 500 gold and 500 stone, in place of 200, 200, 100 and 150.
+- **Difficulty** is for Conquest and Last stand. On Easy, rivals leave you alone while you are still in the ${AGES[1]}, for up to 25 minutes, and their first attacks are small.
+- **Land and people:** see [[lands|lands]] and [[peoples|peoples]].` },
+
+    { id: 'select', g: 'play', n: 'Selecting people and buildings', k: 'click drag box double click shift add remove select all same kind group control groups number', t: `
+- **One:** click it.
+- **Several:** drag a box around them. If soldiers and villagers are both in the box, it picks the soldiers.
+- **All of one kind on screen:** double-click one of them, or hold \`Ctrl\` and click.
+- **Add or remove one:** hold \`Shift\` and click.
+- **Clear the selection:** click empty ground or press \`Esc\`.
+## Groups
+Press \`Ctrl\` and a number from \`1\` to \`9\` to remember who is selected. Press the number to select them again, and press it twice to jump to them.
+## Finding people
+- \`.\` jumps to the next idle villager and \`,\` to the next idle soldier.
+- \`H\` selects your town centre, and \`Y\` your Captain.` },
+    { id: 'orders', g: 'play', n: 'Giving orders', k: 'right click move command queue shift stop rally send tell how do i move', t: `
+Select someone, then **right-click** where they should go or what they should do. On a touchpad, tap with two fingers. On a touch screen, just tap the target.
+| Order on | What happens |
+| Open ground | They walk there |
+| Food, trees, gold, stone, your farm | Villagers gather it |
+| Your unfinished or damaged building | Villagers build or repair it |
+| A neighbour’s town | Traders start a [[trade|trade route]] |
+| An enemy | Soldiers attack |
+| A treasure, ruin, camp or shrine | They go there, ready to fight |
+- Hold \`Shift\` to line up several orders, one after the other.
+- The buttons at the bottom left do more. Point at one to read what it does; on a touch screen, hold it.
+- The letter on a button is its key. The rows are \`Q\` \`W\` \`E\` \`R\` \`T\`, then \`A\` \`S\` \`D\` \`F\` \`G\`, then \`Z\` \`X\` \`C\` \`V\` \`B\`.` },
+    { id: 'mapmove', g: 'play', n: 'Moving and zooming the map', ask: 'How do I move the map on a touchpad?', k: 'scroll pan camera touchpad trackpad two fingers pinch wheel mouse arrow keys edge minimap zoom in out speed controls settings', t: `
+- **Touchpad:** slide two fingers to move the map, and pinch to zoom.
+- **Mouse:** hold the right button and drag to move. The wheel zooms.
+- **Keyboard:** the arrow keys move, \`+\` and \`−\` zoom.
+- **Screen edge:** rest the pointer against an edge of the window.
+- **Small map:** click or drag on it at the bottom right to jump there.
+- **Touch screen:** drag to move, pinch to zoom, and hold before you drag to draw a selection box.
+\`Space\` jumps to the last thing that needed your attention.
+## Changing how it feels
+Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fingers or the wheel do, how fast the map moves, and whether the screen edge moves it.` },
+    { id: 'keys', g: 'play', n: 'All keys', k: 'keyboard shortcuts hotkeys buttons list', t: `
+| Key | What it does |
+| \`?\` or \`F1\` | Opens this guide |
+| \`Y\` | Selects your Captain; twice jumps there |
+| \`U\` \`I\` \`O\` | War cry, Earthbreaker, Hearthlight |
+| \`K\` | Discoveries, in a peaceful game |
+| \`N\` | Your realm: neighbours, renown, ways to win |
+| \`.\` and \`,\` | Next idle villager, next idle soldier |
+| \`H\` | Town centre |
+| \`G\` | Town bell, unless a button on show uses G |
+| \`Space\` | Jumps to the last alert |
+| \`P\` | Pause |
+| \`M\` | Sound on or off |
+| \`+\` \`−\` and arrows | Zoom and move the map |
+| \`Ctrl\` + \`1\` to \`9\` | Remembers a group; the number recalls it |
+| \`Delete\` | Destroys what you have selected of your own; press twice |
+| \`Esc\` | Goes back, clears the selection, or opens the menu |
+| \`Enter\` | Talks, in a game with a friend |
+With something selected, the letters on its buttons work first.` },
+    { id: 'screen', g: 'play', n: 'What is on the screen', k: 'interface hud top bar numbers small number icons minimap diamonds dashed line adviser population clock colours', t: `
+- **Top left:** your food, wood, gold and stone. The small number beside each is how many villagers are gathering it.
+- **House icon:** people you have, and room for them.
+- **Age and clock:** which age you are in, and how long you have played.
+- **Person with a Z:** villagers with nothing to do. Press it to find them.
+- **1×:** game speed. Press it to go faster.
+- **Top right:** your Captain with the three skills. The thin line is experience toward the next level.
+- **Under the Captain, in a peaceful game:** the discovery being studied, your renown, and each neighbour you have met.
+- **Bottom left:** buttons for whatever is selected, and its details.
+- **Bottom right:** the small map. Gold diamonds are treasure and ruins, orange ones bandit camps, and white ones shrines that nobody holds. Dashed lines are trade routes.
+- **Top left panel:** the adviser. If you dismissed it, bring it back from the menu.` },
+
+    { id: 'gather', g: 'town', n: 'Gathering food, wood, gold and stone', ask: 'How do I get more gold, wood or food?', k: 'resources resource collect harvest mine chop berries sheep deer hunt fish trees economy faster more money gold wood food stone villager idle drop off', t: `
+Select villagers and {rc} what they should gather. They carry it to the nearest drop-off and go back by themselves.
+| What | Where it comes from | Drop-off |
+| Food | Berries, sheep, deer, then [[farms|farms]] | ${B('mill')} |
+| Wood | Trees | ${B('lumber')} |
+| Gold | Gold veins | ${B('mine')} |
+| Stone | Stone outcrops | ${B('mine')} |
+The town centre takes everything.
+## Getting more
+- Build the drop-off right beside what you gather. Short walks matter most.
+- Train more villagers.
+- Research upgrades at the mill, lumber camp and mining camp once you are in the ${AGES[2]}.
+- In peaceful games, several [[ref-discs|discoveries]] speed up gathering.
+## Gold without mining
+[[trade|Trade routes]], [[shrines|hearth shrines]], [[comforts|happy homes]], treasure, and [[market|selling at the market]].` },
+    { id: 'farms', g: 'town', n: 'Farms', k: 'food farm field replant bare fallow harvest farmer no more berries', t: `
+A farm costs ${bc('farm')} and feeds one villager’s work for good.
+- Build it next to a [[b-mill|mill]] or the town centre. The villager who builds it starts farming.
+- One villager to a farm. Send several and they spread over free farms nearby.
+- When a farm runs out it replants itself for 60 wood. If you see **A farm lies bare**, you had less than 60 wood; it recovers when you have it.
+- ${T('plough')}, ${T('rotation')} and ${X('irrigation')} make farms last longer and food come faster.
+Plan for farms early. Berries and animals run out.` },
+    { id: 'houses', g: 'town', n: 'Houses and population', k: 'no room for more people population limit cap full house pop max 120 people', t: `
+Everyone except your Captain takes one place. The number beside the house icon shows people and room.
+- A [[b-house|house]] costs ${bc('house')} and has room for ${BUILDINGS.house.pop}.
+- A town centre has room for ${BUILDINGS.tc.pop}, and a castle for ${BUILDINGS.castle.pop}.
+- ${X('medicine')} makes room for one more in every house, in peaceful games.
+- The most you can have is ${D.POP_MAX}.
+**No room for more people** means training waits until you build a house.
+In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
+    { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several', t: `
+1. Select one or more villagers.
+2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders.
+3. Pick a building, then click the map. Green ground is fine, red is not.
+- **Faster:** send more villagers. Five build about three and a half times as fast as one.
+- **Several of the same:** hold \`Shift\` while you place them.
+- **Walls:** drag to draw a line.
+- **Repair:** select villagers and {rc} the damaged building, or press **Help build or repair** (\`E\`). Repairs cost a little of what it was built from.
+- **Remove:** select it and press **Delete** twice. You only get something back if it was not finished.
+## “Cannot build there”
+Something is in the way: water, trees, gold or stone, another building, a treasure site, an animal or somebody else’s people. You also cannot build where you have never been.` },
+    { id: 'training', g: 'town', n: 'Training people', k: 'train make create unit units soldiers villagers queue cancel gather point rally', t: `
+Select a finished building and press a unit’s button.
+- Hold \`Shift\` to train five at once.
+- Up to 12 can wait in line. Click one in the line to cancel it and get the cost back.
+- Several buildings of the same kind can be selected together, and they share the work.
+## Gather point
+With the building selected, {rc} the map to choose where new people go. Pick a tree, gold or berries, and new villagers start working there. On a touch screen, use the **Gather point** button.
+## Where to train
+${Object.keys(BUILDINGS).filter(t => BUILDINGS[t].trains).map(t => `- ${B(t)}: ${and(BUILDINGS[t].trains.map(U))}`).join('\n')}
+- ${B('market')}: ${U('trader')}, in peaceful games` },
+    { id: 'upgrades', g: 'town', n: 'Upgrades', k: 'research technology tech improve weapons armour smithy better tools', t: `
+Upgrades are bought once and help everyone you have, now and later. Select the building and press the button.
+${[...new Set(Object.values(TECHS).filter(t => !t.to).map(t => t.at))].map(b => `- ${B(b)}: ${and(Object.keys(TECHS).filter(t => TECHS[t].at === b && !TECHS[t].to).map(T))}`).join('\n')}
+A good first set is ${T('axes')}, ${T('plough')} and ${T('carts')}.
+Upgrades are different from [[discoveries|discoveries]], which belong to peaceful games and cost knowledge instead of resources. [[ruins|Ruins]] and [[friends|friends]] can give you an upgrade for free.` },
+    { id: 'market', g: 'town', n: 'Buying and selling at the market', k: 'exchange buy sell price prices convert trade resources gold need stone', t: `
+Select a [[b-market|market]] (${AGES[2]}, ${bc('market')}) to swap goods in lots of 100.
+- Food and wood start at 115 gold to buy and bring 80 when you sell. Stone starts at 150 to buy and brings 104.
+- Each purchase raises that price a little, and each sale lowers it.
+- Hold \`Shift\` to trade five lots at once.
+This is handy when one thing holds you up. To earn gold steadily, send [[trade|traders]] to a neighbour instead.` },
+
+    { id: 'peace', g: 'peace', n: 'How a peaceful game works', ask: 'What do I do in a peaceful game?', k: 'peaceful mode peace nobody attacks relax calm what to do', t: `
+Nobody attacks. The other towns are neighbours, and there is no hurry.
+A good order of things:
+1. Get food and wood coming in, as in [[first|your first ten minutes]].
+2. Press \`K\` and choose a [[discoveries|discovery]].
+3. Send your Captain to [[explore|explore]] and [[meet|meet the neighbours]].
+4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
+5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]].
+6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]].
+There are [[win|five ways to win]]. Pick the one you enjoy.
+Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
+    { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory three wonders city of wonders', t: `
+Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
+1. Reach the ${AGES[3]}. See [[ages|moving to the next age]].
+2. Learn the discovery the wonder needs. Press \`K\` and click it: your people study everything on the way there first.
+3. Save up the cost.
+4. Select a few villagers, press **Town** (\`R\`), choose the wonder and click the map.
+5. Send more villagers to help. ${BUILDINGS.archive.time} seconds of work for one villager takes five about half a minute.
+| Wonder | Age | Discover first | Cost |
+${MARVELS.map(t => row(B(t), AGES[BUILDINGS[t].age].replace(' Age', ''), BUILDINGS[t].disc ? X(BUILDINGS[t].disc) : 'Nothing', bc(t))).join('\n')}
+## What they do
+${MARVELS.map(t => `- **${BUILDINGS[t].n}:** ${t === 'wonder' ? 'It has no other effect, but it counts as one of the three.' : BUILDINGS[t].d.replace('A wonder. ', '')}`).join('\n')}
+Each finished wonder also brings 60 renown at once and 8 a minute, and pleases the homes around it. You can build one of each kind.
+## The quickest way to three
+${and(['archive', 'orchard', 'exchange'].map(B))} all belong to the ${AGES[3]}, so you do not need the ${AGES[4]}. ${X('architecture')} makes building 40% faster, but it does need the ${AGES[4]}.
+## In a conquest game
+There is one [[b-wonder|Wonder]], in the ${AGES[4]}. Finish it and hold it for four minutes to win. It is under **Build**, and rivals will come for it.` },
+    { id: 'discoveries', g: 'peace', n: 'Discoveries', ask: 'How do discoveries work?', k: 'discover research study learn tech tree technology science knowledge k key book idea golden age', live: 'learning', t: `
+Discoveries are the tree of ${Object.keys(DISC).length} ideas in a peaceful game. They cost knowledge, which comes in by itself.
+1. Press \`K\`, or the book at the top right.
+2. Click what you want. If it is far along, your people learn everything on the way first.
+3. Carry on playing. When one is done, the next in line starts.
+- Each column needs its age. You cannot study a ${AGES[3]} idea in the ${AGES[2]}.
+- You can change your mind at any time. Progress is kept.
+- If nothing is chosen, the book glows. A little knowledge is saved up while you decide.
+- The last one, ${X('golden')}, wins the game. It needs all four ideas of the ${AGES[4]}.
+See [[knowledge|getting knowledge faster]] and [[ref-discs|the full list]].` },
+    { id: 'knowledge', g: 'peace', n: 'Getting knowledge faster', k: 'knowledge a minute research speed faster discoveries slow library libraries science study quicker', t: `
+The number under the discovery tree (\`K\`) shows how much knowledge you get each minute, and from where.
+| Source | Knowledge a minute |
+| Your town | 3, plus about 1 for every 8 people |
+| ${B('library')} | 4 each, up to three |
+${BOOKS ? `| [[library|Scholars]] in libraries | ${D.SCHOLAR} each, up to ${D.SCHOLARS_MAX} |\n` : ''}| ${B('chapel')} | 1.5 each, up to two |
+| [[comforts|Happy homes]] | 0.1 for each comfort near each home |
+| [[friends|Friendships]] | 1.5 for each step with each neighbour |
+| ${X('tally')} | 2 |
+On top of that, ${X('philosophy')} adds 15%, the ${B('archive')} 40% and the ${B('observatory')} 25%.
+A good plan is ${X('tally')}, then ${X('writing')}, then three libraries.` },
+    { id: 'library', g: 'peace', n: 'What libraries do', ask: 'What do libraries do?', k: 'library libraries scholar scholars study book books write writing knowledge use purpose for inside', t: `
+A library makes discoveries come sooner. Learn ${X('writing')}, then find it under **Town** (${bc('library')}).
+- It brings **4 knowledge a minute** by itself, for up to three libraries.
+- It brings half a [[renown|renown]] a minute, also for up to three.
+- It is a [[comforts|comfort]] for the homes around it.
+- It counts as one of the two buildings you need for the ${AGES[3]}.${BOOKS ? `
+## Sending villagers to study
+Select villagers and {rc} a finished library, or select the library and press **Send a villager to study**. Up to ${BUILDINGS.library.gar} fit inside. You can also set the town centre’s gather point on a library.
+Each scholar brings ${D.SCHOLAR} knowledge a minute, for up to ${D.SCHOLARS_MAX} scholars in all your libraries together. **Back to work** sends them back to what they did before. The town bell does not call villagers into libraries.
+## Writing books
+Select the library and choose a book. The scholars inside write it instead of studying, and nothing happens while nobody is inside. Every book brings ${D.BOOK_FAME} renown as well.
+| Book | Cost | What it does | With four scholars |
+${Object.values(BOOKS).map(b => row(b.n, cost(b.cost), b.d, b.work / 240 === 1 ? '1 minute' : b.work / 240 + ' minutes')).join('\n')}
+Each is written once, except the copies. For those you need another finished book, and a neighbour you have met.` : ''}` },
+    { id: 'comforts', g: 'peace', n: 'Happy homes and comforts', ask: 'What does “No comforts near” mean?', k: 'comfort comforts no comforts near happiness happy home homes house pleases more home charm garden fountain beautiful town design layout place houses of 4', t: `
+In a peaceful game, houses like to be close to pleasant places. Each kind of pleasant place near a house is one **comfort**, and a house can have up to four.
+When you place a house, the label tells you what that spot offers:
+- **No comforts near** means there is nothing pleasant close by yet. You can still build there. The house works as usual and holds as many people.
+- **2 of 4 comforts near** means it will have two from the start.
+When you place a garden or another pleasant building, the homes it would please light up, and the label says **Pleases 3 more homes**.
+## What counts as a comfort
+| Kind | Any one of these |
+${Object.keys(CHARMS).map(c => row(CHARMS[c][0].toUpperCase() + CHARMS[c].slice(1), or(Object.keys(BUILDINGS).filter(t => BUILDINGS[t].charm === c).map(B)))).join('\n')}
+They have to be **different kinds**. Two gardens count once. They reach about eight tiles, measured from the middle of one building to the middle of the other.
+## What you get
+Every comfort of every house brings 0.4 gold, 0.1 knowledge and 0.1 renown a minute. Ten houses with four comforts each bring 16 gold, 4 knowledge and 4 renown.
+## A simple plan
+Learn ${X('pottery')} for gardens and ${X('stonecraft')} for fountains. Put a garden, a fountain, a chapel and a market in the middle and build houses around them. Houses you already have become happier as soon as something pleasant is finished nearby.
+Select a house to see which comforts it has.` },
+    { id: 'meet', g: 'peace', n: 'Finding and meeting neighbours', k: 'find neighbour neighbor town other civilization civilisations explore met not met anybody yet where are they contact', t: `
+You have to meet a neighbour before you can trade or make friends. It happens by itself as soon as one of your people sees their town or one of their people, or when a trader of theirs reaches you.
+1. Select your scout, or press \`Y\` for your Captain.
+2. {rc} far away on the dark part of the map. Hold \`Shift\` to line up several places.
+3. Towns are far apart, so try the opposite side of the map first.
+When you meet, the neighbour greets you and appears at the top right. ${X('astronomy')} shows the whole map and introduces you to everyone, but that is late in the game.
+Next: [[friends|making friends]] and [[trade|trade routes]].` },
+    { id: 'friends', g: 'peace', n: 'Friendship, gifts and allies', ask: 'How do I become allies with a neighbour?', live: 'friends', k: 'ally allies alliance diplomacy friend friends gift send it neighbour neighbor relations lady ysolde baron hask queen maerwen asks for request', t: `
+Every neighbour you have met has a friendship bar at the top right, from 0 to 100. Press \`N\` to see them all.
+| What you do | Friendship |
+| Send what they ask for (**Send it**) | 8 |
+| **Gift** of 100 gold, once a minute each | 4 |
+| Each visit by a trader, yours or theirs | 0.6 |
+${X('envoys')} makes all of this grow half again as fast.
+| Step | At | What they do for you |
+| Good neighbours | 20 | Show you their town on the map |
+| Friends | 50 | Teach you an upgrade, or send 200 gold |
+| Allies | 85 | Send 250 of everything |
+Every step also makes trade with them pay 15% more, and brings 1.5 knowledge and 1 renown a minute.
+A request stays open for four minutes, so help when you see one. Being allies with **every** neighbour wins the game, and friendship never fades.` },
+    { id: 'trade', g: 'peace', n: 'Trade routes', ask: 'How do I set up a trade route?', live: 'trade', k: 'trade route routes trader traders caravan cart merchant market neighbour establish start set up gold income trader not moving idle merchant town 3000', t: `
+A trader walks to a neighbour’s town and brings back gold, again and again, without more orders.
+1. Reach the ${AGES[2]} and build a [[b-market|market]] (${bc('market')}).
+2. [[meet|Meet a neighbour]]. You need to have found somebody to trade with.
+3. Select the market and press **Train trader** (\`R\`, ${uc('trader')}).
+4. That is all. The trader sets out alone and keeps going back and forth. Dashed lines on the small map show your routes.
+## Choosing where they go
+Select a trader and press **Trade with** and the neighbour’s name. The number on the button is what one round trip brings. You can also {rc} the neighbour’s town.
+## Earning more
+- **Distance pays.** A town twice as far brings twice as much a trip. Put the market on the side of your town that faces away from the neighbour, if there is room.
+- **Friendship pays.** Each step, from strangers to allies, adds 15%.
+- ${X('coinage')} and ${X('caravans')} add 25% each, and the ${B('exchange')} 40%.
+- ${X('roads')} makes traders 15% faster.
+- **More traders.** Each takes one place in your population.
+The neighbour earns about a third as much from each visit, and you earn the same way when their traders visit you. Both count toward the 3,000 gold that wins the game.
+## If a trader stands still
+- You have not met anybody yet. It leaves by itself once you do.
+- You pressed Stop. Give it a **Trade with** order.
+- You are looking at another town’s trader. Yours has your colour.
+Bandits and wolves leave traders alone in peaceful games.` },
+    { id: 'renown', g: 'peace', n: 'Renown', k: 'fame renown score points reach 800 reputation', live: 'renown', t: `
+Renown is how well known your town is. **800 renown wins** a peaceful game. It never goes down.
+| Every minute | Renown |
+| Each [[wonders|wonder]] | 8 |
+| Each [[shrines|shrine]] you hold | 2 |
+| Each ${B('statue')}, up to four | 1 |
+| Each step of [[friends|friendship]] | 1 |
+| Each ${B('library')}, up to three | 0.5 |
+| Each comfort of each [[comforts|happy home]] | 0.1 |
+| Each age after the first | 1 |
+## All at once
+| Deed | Renown |
+| Finishing a wonder | 60 |
+| A new step of friendship | 15, 30, then 45 |
+| Meeting a neighbour | 15 |
+| A discovery | 5 to 25, more for later ones |
+${BOOKS ? `| Finishing a [[library|book]] | ${D.BOOK_FAME}, and ${BOOKS.chronicle.fame} more for the chronicle |\n` : ''}| Sending what a neighbour asks for | 10 |
+| Treasure, camp or ruin | 8 |
+| Each trader arriving | 1 |
+Wonders are the strongest source. Press \`N\` to see what you earn now.` },
+
+    { id: 'captain', g: 'captain', n: 'Your Captain', k: 'hero captain skills abilities spells war cry earthbreaker hearthlight fallen dead died returns respawn heal health', live: 'captain', t: `
+Every game starts with one Captain, your best fighter and explorer. Press \`Y\` to select them, twice to jump there.
+| Skill | Key | From level | What it does |
+${Object.values(SPELLS).map((s, i) => row(`**${s.n}**`, '`' + 'UIO'[i] + '`', s.lv, `${s.d} Ready again after ${s.cd} seconds.`)).join('\n')}
+- The Captain mends by themselves whenever they are not fighting, about 2 health a second.
+- **If they fall,** they come back to your town centre after ${D.HERO_BACK} seconds at the same level. You lose nothing else.
+- They do not take a place in your population and cannot be trained.
+- Only the Captain can search [[ruins|ruins]].
+See [[levels|how your Captain levels up]].` },
+    { id: 'levels', g: 'captain', n: 'How your Captain levels up', ask: 'How does my Captain level up?', live: 'captain', k: 'level levels leveling levelling experience xp hero captain stronger peaceful mode gain earn max level 5', t: `
+The Captain earns experience from exploring and fighting. In a peaceful game **exploring is the main way**.
+| What | Experience |
+| Searching a [[ruins|ruin]] | ${XP.ruin} |
+| Clearing a [[camps|bandit camp]] | ${XP.camp} |
+| Claiming a [[shrines|shrine]] | ${XP.shrine} |
+| Picking up [[treasure|treasure]] | ${XP.chest} |
+| Each bandit or ordinary soldier beaten | ${XP.soldier} |
+| Each wolf beaten | ${XP.wolf} |
+| Each time a trader of yours reaches a neighbour | ${XP.trade} |
+**The Captain has to be close by,** within about ten tiles, but does not have to do it alone. Anything your scout or soldiers do far away from the Captain teaches nothing. Trade is the exception: it counts wherever the Captain is.
+| Level | Experience in all | New |
+${[2, 3, 4, 5].map(l => { const s = Object.values(SPELLS).find(q => q.lv === l); return row(l, HERO_XP[l], s ? s.n : 'Stronger'); }).join('\n')}
+Every level adds 30 health and 2.5 attack. The level is the number on the portrait at the top right, and the thin line is progress to the next one.
+## In a peaceful game
+1. Begin with treasure near home, then the ruins with two guards.
+2. Bring four or five soldiers for bandit camps and shrines. You can train them even in a peaceful game.
+3. Go early. Neighbours’ Captains look for the same places in the first ten minutes or so.
+4. On a small map there is not quite enough out there for level 5. The rest comes from [[trade|trade]].
+## In a battle
+Enemy soldiers bring ${XP.soldier}, knights, guards and siege engines ${XP.strong}, an enemy Captain ${XP.hero}, and each enemy building 15.
+In the story campaign the Captain keeps levels from mission to mission, and each mission has a highest level.` },
+    { id: 'explore', g: 'captain', n: 'Exploring and what you can find', ask: 'What is out there to explore?', k: 'explore exploring scout fog dark map treasure site sites secrets diamonds rewards wilderness', t: `
+Send the Captain with \`Y\`, then {rc} the dark part of the map. The scout is faster and sees far, but cannot search ruins.
+| Place | Guarded by | What you get |
+| [[treasure|Lost treasure]] | Nobody, or wolves | 90 to 150 food, wood or gold |
+| [[camps|Bandit camp]] | Five bandits | 150 gold and 120 food or wood |
+| [[ruins|Ancient ruin]] | Two or three bandits | A surprise. Captain only |
+| [[shrines|Hearth shrine]] | Three bandits | About 36 gold a minute for as long as you hold it |
+Places you have found show as diamonds on the small map. Villagers cannot claim any of them.` },
+    { id: 'treasure', g: 'captain', n: 'Lost treasure', k: 'chest treasure loot wolves', t: `
+${SITES.chest.d} Any soldier or scout will do, but the Captain earns ${XP.chest} experience for being there.
+- There are two near every town. One is free to take, and two wolves guard the other.
+- More lie further out, with three wolves.
+- You get 90 to 150 food, wood or gold.` },
+    { id: 'camps', g: 'captain', n: 'Bandit camps', k: 'bandits bandit camp fight hoard tents orange diamond dangerous too strong', t: `
+Five bandits guard each camp. Beat them all and the hoard is yours: 150 gold and 120 food or wood.
+- Early on five is too many for the Captain alone. Bring four or five [[u-footman|footmen]] or wait for level 2.
+- Select everyone, press **Attack-move** (\`Q\`) and click the camp, so they all fight together.
+- Use War cry (\`U\`) when they meet, and Earthbreaker (\`I\`) with bandits all around you.
+- Step back if it goes badly. Bandits mend too, so come back stronger.
+In a peaceful game bandits never leave to attack your town.` },
+    { id: 'ruins', g: 'captain', n: 'Ancient ruins', k: 'ruin ruins explore search ancient writings free technology five seconds', t: `
+Only the Captain can search a ruin. Beat the two or three bandits, then keep the Captain beside it for about five seconds.
+You get one of these, and ${XP.ruin} experience:
+- a free [[upgrades|upgrade]]
+- three soldiers who join you
+- 130 gold and 100 stone
+- a map of the lands around, and 60 gold
+If nothing happens, a guard is still alive or somebody else’s soldiers are standing there too.` },
+    { id: 'shrines', g: 'captain', n: 'Hearth shrines', k: 'shrine shrines hold claim capture gold income flow keep white diamond', t: `
+A shrine pays its keeper about 36 gold a minute, and 2 renown a minute in peaceful games.
+1. Beat the three bandits.
+2. Keep the Captain or a soldier beside it for about five seconds.
+It stays yours after you leave, until somebody else claims it the same way. Other Captains do go looking, so leave a soldier or two there if you want to be sure. With people from two towns beside it, nobody can claim it.` },
+
+    { id: 'fight', g: 'war', n: 'Fighting basics', ask: 'Which soldiers beat which?', k: 'combat battle attack war army soldiers counter counters beats strong against rock paper scissors attack-move patrol hold ground formation', t: `
+| Soldier | Good against | Fears |
+| ${U('spearman')} | Cavalry | Archers, footmen |
+| ${U('footman')} | Spearmen, buildings | Archers, knights |
+| ${U('archer')} | Infantry | Skirmishers, cavalry |
+| ${U('skirmisher')} | Archers | Cavalry, footmen |
+| ${U('knight')} | Nearly everything | Spearmen |
+| ${U('ram')} | Buildings only | Soldiers on foot |
+| ${U('catapult')} | Buildings and crowds | Anything that gets close |
+## Orders for soldiers
+- **Attack-move** (\`Q\`, then click): march and fight everything on the way. Use this for armies. A plain move walks past enemies.
+- **Patrol** (\`E\`): walk back and forth between two places and fight on the way.
+- **Hold ground** (\`A\`): fight only what is in reach and never chase.
+## Good habits
+- Mix spearmen in front with archers behind.
+- Buy upgrades at the [[b-smithy|smithy]]. They help every soldier you have.
+- Bring a [[u-healer|healer]] or two and keep them behind the line.
+- A catapult’s rocks hurt your own people as well.` },
+    { id: 'defend', g: 'war', n: 'Defending your town', k: 'defend defence defense wall walls gate tower castle town bell shelter garrison raid under attack protect villagers', t: `
+- **Town bell** (\`G\`, or the button at the town centre): every villager runs to the nearest shelter. Ring it again to send them back to work.
+- **Shelter** (\`Z\`): send people into a town centre (${BUILDINGS.tc.gar} places), watchtower (${BUILDINGS.tower.gar}) or castle (${BUILDINGS.castle.gar}). They heal inside, and villagers and archers add arrows. \`Alt\` and right-click does the same.
+- **Walls:** a [[b-palisade|palisade]] costs ${bc('palisade')} a piece, a [[b-wall|stone wall]] ${bc('wall')}. Drag to draw a line, and put a [[b-gate|gate]] in it.
+- **Watchtowers** shoot from range. A [[b-castle|castle]] does much more.
+- Keep spearmen by the gate. Early raids often come on horseback.
+\`Space\` jumps to where you are being attacked.` },
+    { id: 'siege', g: 'war', n: 'Attacking a town', k: 'destroy enemy buildings castle walls siege ram catapult conquest beat rival', t: `
+- Soldiers barely scratch stone. Bring [[u-ram|battering rams]] from the ${AGES[3]}, or [[u-catapult|catapults]] from the ${AGES[4]}.
+- Rams hit only buildings, and swords kill them quickly. Keep soldiers beside them.
+- Take down towers and the castle first, then buildings that train soldiers.
+- Heal between fights. A [[u-healer|healer]] or Hearthlight (\`O\`) does it in the field.
+A rival is beaten when nothing is left that can carry on. You do not have to hunt down the last villager.` },
+    { id: 'stand', g: 'war', n: 'Last stand', k: 'waves raiders survive 12 waves twelve hold out', t: `
+One town against 12 waves of raiders.
+- The first wave comes after five minutes, then one about every two minutes. The time is shown at the top right.
+- Archers and skirmishers join from wave 3, riders from wave 5, and knights and rams from wave 7. From wave 6 they come from two sides.
+- \`Space\` shows where a wave is coming from.
+- You win when the last wave is beaten.
+Start walls and a barracks early, and see [[defend|defending your town]].` },
+
+    { id: 'campaign', g: 'more', n: 'Story campaign', k: 'campaign story missions captain’s road mission goals keepsake replay', t: `
+**The Captain’s Road** is six linked missions, from rebuilding a burned village to Baron Hask’s last stronghold. Open it with **Story campaign** on the title screen.
+- Goals are at the top left. Click one to see where it is. Goals under **If you can** are extra.
+- Choose Easy, Normal or Hard before each mission. You can change it every time.
+- Your Captain keeps levels from one mission to the next, and gets at least one level from every mission won.
+- After most missions you choose one of two [[ref-perks|keepsakes]].
+- You can replay any mission you have won.` },
+    { id: 'friend', g: 'more', n: 'Playing with a friend', ask: 'How do I play with a friend?', k: 'multiplayer two players online invite link join co-op coop together connect connection internet talk chat share', t: `
+Two people, each with a town of their own, in one peaceful world.
+1. Choose **Play with a friend** on the title screen and make an invite link.
+2. Send the link to your friend and keep the page open.
+3. When they open it and press Join, you both start.
+Find each other’s town first. Then you can trade, become allies, and give or ask for 100 of anything (\`N\`). Press \`Enter\` to talk. Pause and speed are shared.
+## Coming back later
+The world is saved in both browsers. Either of you can reopen it from the title screen or the link, and it waits for the other. You can also carry on alone for a while.
+## If it does not connect
+Both of you should refresh the page, so you have the same version. Some office and mobile networks block direct connections; try another network. Joining lets each of you see the other’s internet address.` },
+    { id: 'saving', g: 'more', n: 'Saving, pausing and speed', k: 'save load continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
+- The game saves itself every minute and when you leave the page. **Continue saved game** on the title screen brings it back.
+- To save now, open the menu (\`Esc\`) and press **Save**.
+- There is one saved game, kept in this browser. Starting a new game replaces it. Campaign progress and worlds shared with a friend are kept apart.
+- Pause with \`P\`. This guide, the discoveries and your realm pause the game too, except in a game with a friend.
+- Change the speed with the **1×** button at the top, up to three times as fast.
+- Sound and music have their own sliders in the menu. \`M\` turns both on or off.` },
+
+    { id: 'messages', g: 'fix', n: 'What the game’s messages mean', k: 'message error warning needs not enough locked greyed out grey lock red cannot why can’t i', t: `
+| Message | What it means |
+| No comforts near | Nothing pleasant is close to where you are placing a house. You can still build. See [[comforts|happy homes]] |
+| Pleases 2 more homes | Two houses would gain a new [[comforts|comfort]] from this building |
+| Needs the discovery … | Press \`K\` and study it. See [[discoveries|discoveries]] |
+| Needs Village Age (or another) | [[ages|Move to that age]] first |
+| Needs 2 different … buildings (1 of 2) | One more kind of building before the [[ages|next age]] |
+| No room for more people | Build a [[houses|house]] |
+| Not enough wood (or another) | [[gather|Gather]] or [[market|buy]] more |
+| Cannot build there | Something is in the way, or you have not explored there. See [[building|building]] |
+| A farm lies bare | You had less than 60 wood to replant. See [[farms|farms]] |
+| You already have one | Only one of each [[wonders|wonder]] |
+| You have not met them yet | [[meet|Find their town]] first |
+| They are still enjoying your last gift | One [[friends|gift]] a minute for each neighbour |
+| Not ready yet | The Captain’s [[captain|skill]] is still recovering |
+| Choose a discovery | Your people are studying nothing. Press \`K\` |
+| You are at peace | You cannot attack neighbours in a peaceful game |` },
+    { id: 'stuck', g: 'fix', n: 'If something is not working', k: 'stuck problem not working wrong bug help villagers idle nothing happens slow sound touchpad cannot', t: `
+- **A button has a lock:** point at it. The red line says what is missing.
+- **A cost is red:** you do not have enough of that yet.
+- **Villagers stand around:** what they were gathering ran out. Press \`.\` to find them.
+- **Nobody is being trained:** you are [[houses|out of room]], or something else is first in line.
+- **A trader stands still:** see [[trade|trade routes]].
+- **The Captain earns nothing:** they have to be close when it happens. See [[levels|levelling up]].
+- **Two fingers zoom instead of moving the map:** choose **Map controls** in the menu and set it to move.
+- **Letters do something else:** with a unit or building selected, its buttons use the letters first. Press \`Esc\` to clear the selection.
+- **No sound:** press \`M\`, or look at the sliders in the menu.
+- **The game looks old after an update:** refresh the page. Your game is saved.` },
+  ];
+
+  /* ---------- pages made from the data ---------- */
+  const CLS = { bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers and skirmishers', inf: 'infantry' };
+  const KIND = { u: 'Unit', b: 'Building', t: 'Upgrade', d: 'Discovery', s: 'Captain’s skill', p: 'Keepsake' };
+  // What each building is for, in more words than its button has room for.
+  const USES = {
+    tc: 'The heart of your town. It trains villagers, takes every kind of resource, moves you to the next age, and rings the bell that calls villagers to safety. A second one lets you train villagers twice as fast and settle near distant gold or wood.',
+    house: 'Gives your people somewhere to live. Without room, nobody new can be trained. In a peaceful game, houses near pleasant places also bring gold, knowledge and renown.',
+    mill: 'Villagers bring food here, so build it beside berries or animals and put your farms around it. It also has the farming upgrades.',
+    lumber: 'Villagers bring wood here. Build it right against the trees, and build another when the forest has moved away. It also has the woodcutting upgrades.',
+    mine: 'Villagers bring gold and stone here. Build it beside a gold vein or stone outcrop. It also has the mining upgrades.',
+    farm: 'Food that never runs out, for one villager each. You need farms once the berries and animals are gone.',
+    barracks: 'Trains soldiers on foot. In a peaceful game, a few footmen are enough to clear bandit camps with your Captain.',
+    range: 'Trains soldiers who fight from a distance.',
+    stable: 'Trains riders. Scout riders are the fastest way to explore, and knights are the strongest soldiers on open ground.',
+    smithy: 'Makes every soldier you have hit harder and last longer. It trains nobody, so one is enough.',
+    market: 'Swaps one resource for another. In a peaceful game it also trains traders, who bring gold from your neighbours, and it makes homes nearby happier.',
+    chapel: 'Trains healers. In a peaceful game it also brings 1.5 knowledge a minute, for up to two chapels, and makes homes nearby happier.',
+    tower: 'Watches a wide area and shoots at enemies. People can shelter inside, and villagers and archers in there add arrows.',
+    palisade: 'A quick wooden wall, to slow raiders down. Drag to draw a line.',
+    wall: 'A strong wall that only siege engines break quickly. Drag to draw a line.',
+    gate: 'Lets your own people through a wall and nobody else. In a peaceful game everybody may pass. You can place it over a wall you already have.',
+    siege: 'Builds the machines that break walls and castles. You only need it for war, but it counts toward the Crown Age.',
+    castle: 'A fortress that shoots, shelters 20 people, houses 15 and trains the Royal guard.',
+    garden: 'The first and cheapest way to make homes happier.',
+    fountain: 'Gives the homes around it fresh water, which makes them happier.',
+    library: 'Brings your town 4 knowledge a minute, so discoveries come sooner. It also brings half a renown a minute and makes homes nearby happier. The first three count for knowledge and renown; more than that only please the homes near them.',
+    statue: 'Brings 1 renown a minute, for up to four statues, and makes homes nearby happier.',
+  };
+  const facts = l => l.filter(Boolean).map(([a, b]) => row(a, b)).join('\n');
+  function unitPage(t) {
+    const u = UNITS[t], at = t === 'trader' ? ['market'] : Object.keys(BUILDINGS).filter(b => (BUILDINGS[b].trains || []).includes(t));
+    return { id: 'u-' + t, g: 'ref', kind: 'u', art: ['u', t], n: u.n, k: 'unit train ' + (t === 'hero' ? 'hero' : '') + (t === 'trader' ? 'caravan merchant cart' : ''), t: `
+${u.d}
+${facts([at.length && ['Trained at', and(at.map(B))], at.length && ['Cost', cost(u.cost)], at.length && ['From', AGES[u.age]], at.length && ['Training', u.time + ' seconds'], ['Health', u.hp], u.heal ? ['Heals', u.heal + ' a second'] : u.atk ? ['Attack', u.atk] : null, u.rng && ['Range', u.rng + ' tiles'], ['Armour', `${u.ma} against blades, ${u.pa} against arrows`], ['Speed', u.spd], u.bonus && ['Extra damage', and(Object.keys(u.bonus).map(k => `${u.bonus[k]} against ${CLS[k]}`))]])}
+${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]].', trader: 'Peaceful games only. See [[trade|trade routes]].', wolf: 'Wolves guard [[treasure|lost treasure]]. They stay where they are.', villager: 'See [[gather|gathering]] and [[building|building]].' }[t] || 'These are the numbers before upgrades. See [[fight|fighting basics]].'}` };
+  }
+  function bldPage(t) {
+    const b = BUILDINGS[t], techs = Object.keys(TECHS).filter(k => TECHS[k].at === t);
+    return { id: 'b-' + t, g: 'ref', kind: 'b', art: ['b', t], n: b.n, k: 'building build' + (b.marvel ? ' wonder marvel' : '') + (b.charm ? ' comfort' : ''), t: `
+${t === 'wonder' ? 'In a conquest game, finish it and hold it for four minutes to win. In a peaceful game it is one of the five wonders, and three of them win.' : USES[t] || b.d}
+${facts([['Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : D.CITY_MENU.includes(t) ? 'Town' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 4 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
+${b.disc ? 'Peaceful games only. ' : ''}${b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]] and [[comforts|happy homes]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
+  }
+  function techPage(t) {
+    const q = TECHS[t], next = Object.keys(TECHS).filter(k => TECHS[k].req === t);
+    return { id: 't-' + t, g: 'ref', kind: 't', icon: q.ic, n: q.n, k: 'upgrade research technology', t: `
+${q.d}
+${facts([['Researched at', B(q.at)], ['Cost', cost(q.cost)], ['From', AGES[q.age]], q.req && ['Needs', T(q.req)], ['Takes', q.time + ' seconds'], next.length && ['Leads to', and(next.map(T))]])}
+See [[upgrades|upgrades]].` };
+  }
+  function discPage(t) {
+    const q = DISC[t], way = path(t), next = Object.keys(DISC).filter(k => DISC[k].need.includes(t));
+    return { id: 'd-' + t, g: 'ref', kind: 'd', icon: q.ic, n: q.n, k: 'discovery discover study knowledge' + (q.opens ? ' ' + q.opens.map(b => BUILDINGS[b].n).join(' ') : ''), t: `
+${q.d}
+${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[4]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
+Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
+  }
+  const table = (head, l) => [row(...head)].concat(l).join('\n');
+  const LISTS = [
+    { id: 'ref-units', g: 'ref', n: 'All units', k: 'list table units soldiers cost people', t: '\n' + table(['Unit', 'Cost', 'Age'], Object.keys(UNITS).filter(t => !['hero', 'wolf'].includes(t)).map(t => row(U(t), uc(t), AGES[UNITS[t].age].replace(' Age', '')))) + `\nThe ${U('trader')} belongs to peaceful games. You also have your ${U('hero')}, and there are ${link('u-wolf', 'wolves')} in the wild.` },
+    { id: 'ref-blds', g: 'ref', n: 'All buildings', k: 'list table buildings cost structures', t: '\n' + table(['Building', 'Cost', 'Age'], Object.keys(BUILDINGS).filter(t => !isPeace(t)).map(t => row(B(t), bc(t), AGES[BUILDINGS[t].age].replace(' Age', '')))) + '\n## Peaceful games only\n' + table(['Building', 'Cost', 'Discover first'], Object.keys(BUILDINGS).filter(isPeace).map(t => row(B(t), bc(t), X(BUILDINGS[t].disc)))) },
+    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d, B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the four ages, see [[ages|moving to the next age]].' },
+    { id: 'ref-discs', g: 'ref', n: 'All discoveries', k: 'list table discoveries tree', t: [1, 2, 3, 4, 5].map(a => `\n## ${AGES[a] || 'The end of the road'}\n` + table(['Discovery', 'What it does', 'Needs'], Object.keys(DISC).filter(t => DISC[t].tier === a).map(t => row(X(t), DISC[t].d, and(DISC[t].need.map(X)) || 'Nothing')))).join('') },
+    { id: 'peoples', g: 'ref', n: 'Peoples', k: 'civilization civilisation faction nation choose people bonus ' + Object.values(PEOPLES).map(p => p.n).join(' '), t: `
+You choose your people on the title screen. Each has one advantage, and everything else is the same.
+${Object.values(PEOPLES).map(p => `- **${p.n}:** ${p.d}`).join('\n')}
+For a peaceful game, Sunmere and Karhold are easy to like: food, gold and stone are what a growing town and its wonders need.` },
+    { id: 'lands', g: 'ref', n: 'Lands', k: 'map maps terrain desert snow forest ' + Object.values(MAPS).map(m => m.n).join(' '), t: `
+${Object.values(MAPS).map(m => `- **${m.n}:** ${low(m.d[0]) + m.d.slice(1)}.`).join('\n')}
+The map is new every time, except in the story campaign.` },
+    { id: 'ref-perks', g: 'ref', n: 'Keepsakes', k: 'perk perks campaign reward', t: `
+You choose one of two after most missions of the [[campaign|story campaign]], and the Captain keeps it for the rest of the road.
+${Object.values(PERKS).map(p => `- **${p.n}:** ${p.d}`).join('\n')}` },
+  ];
+  const ALL = PAGES.concat(LISTS, Object.keys(UNITS).map(unitPage), Object.keys(BUILDINGS).map(bldPage), Object.keys(TECHS).filter(t => !TECHS[t].to).map(techPage), Object.keys(DISC).map(discPage));
+  const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
+  const label = p => KIND[p.kind] || GROUPS.find(g => g[0] === p.g)[1];
+
+  /* ---------- text to HTML ---------- */
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const words = (s, touch) => s.replace(/(^|\. |\n(?:\d+\. |- )?)\{rc\}/g, (_, a) => a + (touch ? 'Tap' : 'Right-click')).replace(/\{rc\}/g, touch ? 'tap' : 'right-click');
+  const inline = s => esc(s).replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '<button type="button" class="gl" data-g="$1">$2</button>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<kbd>$1</kbd>');
+  // Table cells are split on bars, but the bar inside a link is not one.
+  const cells = l => l.slice(1, -1).replace(/\[\[([^|\]]+)\|/g, '[[$1\u0001').split('|').map(c => c.trim().replace(/\u0001/g, '|'));
+  function html(p, touch) {
+    const L = words(p.t, touch).trim().split('\n'), kind = l => (l[0] === '|' ? 'table' : /^- /.test(l) ? 'ul' : /^\d+\. /.test(l) ? 'ol' : /^## /.test(l) ? 'h4' : 'p'), plain = !!p.kind; let out = '';
+    for (let i = 0; i < L.length;) {
+      const k = kind(L[i]); let j = i; while (j < L.length && kind(L[j]) === k) j++; const run = L.slice(i, j); i = j;
+      if (k === 'ul' || k === 'ol') out += `<${k}>${run.map(l => `<li>${inline(l.replace(/^(- |\d+\. )/, ''))}</li>`).join('')}</${k}>`;
+      else if (k === 'table') { // a data page's facts have no heading row
+        const R = run.map(cells); out += plain ? `<table class="gf"><tbody>${R.map(r => `<tr><th scope="row">${inline(r[0])}</th><td>${inline(r[1])}</td></tr>`).join('')}</tbody></table>` : `<div class="gt"><table><thead><tr>${R[0].map(c => `<th scope="col">${inline(c)}</th>`).join('')}</tr></thead><tbody>${R.slice(1).map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      } else out += run.filter(l => l.trim()).map(l => (k === 'h4' ? `<h4>${inline(l.slice(3))}</h4>` : `<p>${inline(l)}</p>`)).join('');
+    }
+    return out;
+  }
+  const text = p => words(p.t).replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1').replace(/\*\*|`/g, '');
+
+  /* ---------- search ---------- */
+  const STOP = new Set('a an and are as at be by can could do does for from get give has have how i if in into is it its many me mean means more much my of on or our should so that the their them then there they this to was we what when where which who why will with would you your'.split(' '));
+  const ALIAS = { hero: 'captain', champion: 'captain', leader: 'captain', xp: 'experience', exp: 'experience', lvl: 'level', trackpad: 'touchpad', neighbor: 'neighbour', neighbors: 'neighbour', happiness: 'happy', horse: 'cavalry', horses: 'cavalry', worker: 'villager', workers: 'villager', peasant: 'villager', peasants: 'villager', citizen: 'villager', citizens: 'villager', money: 'gold', coins: 'gold', lumber: 'wood', defense: 'defence', armor: 'armour', multiplayer: 'friend', center: 'centre', gray: 'grey' };
+  // Close enough to bring "levelling", "levels" and "level" together. Used on both sides, so it only has to be consistent.
+  function stem(w) {
+    if (w.length > 4 && w.endsWith('ies')) w = w.slice(0, -3) + 'y'; else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+    const m = /^(.{3,})ing$/.exec(w) || /^(.{4,})ed$/.exec(w); if (m) w = m[1].replace(/([^aeiouls])\1$/, '$1').replace(/ll$/, 'l');
+    if (w.length > 3 && w.endsWith('e')) w = w.slice(0, -1); return w;
+  }
+  const split = s => low(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  function near(a, b) { // one slip of the finger apart: a letter missing, extra, wrong, or two swapped
+    if (a === b) return true; const d = a.length - b.length; if (d > 1 || d < -1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    if (!d) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return d > 0 ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  }
+  let index = null;
+  function build() {
+    const bag = s => { const m = new Map(); for (const w of split(s)) { const k = stem(w); m.set(k, (m.get(k) || 0) + 1); } return m; };
+    index = ALL.map(p => ({ p, title: bag(p.n), ask: bag((p.ask || '') + ' ' + (p.k || '')), body: bag(text(p)), flat: low(p.n) }));
+  }
+  function hit(bag, t) { // how well one searched word is found: 1 whole, less for a beginning or a slip
+    if (bag.has(t.s)) return 1; let best = 0;
+    for (const w of bag.keys()) { if (t.s.length > 2 && w.startsWith(t.s)) best = Math.max(best, .7); else if (best < .45 && t.s.length > 4 && w.length > 3 && near(t.s, w)) best = .45; } return best;
+  }
+  function terms(q) { const l = split(q), keep = l.filter(w => !STOP.has(w)); return [...new Set((keep.length ? keep : l).map(w => stem(ALIAS[w] || w)))].map(s => ({ s })); }
+  // Best pages first. Pages holding every word come before pages holding some of them.
+  function search(q) {
+    if (!index) build(); const ts = terms(q); if (!ts.length) return []; const flat = low(q).trim(), out = [];
+    for (const e of index) {
+      let score = 0, found = 0;
+      for (const t of ts) { const a = hit(e.title, t), b = hit(e.ask, t), c = hit(e.body, t), v = a * 10 + b * 6 + c * 2 + (c === 1 ? Math.min(2, (e.body.get(t.s) || 0) * .25) : 0); if (v) { found++; score += v; } }
+      if (!found) continue; const share = found / ts.length; score *= share * share; if (!e.p.kind && e.p.id.slice(0, 4) !== 'ref-') score *= 1.25;
+      if (e.flat === flat) score += 40; else if (flat.length > 2 && e.flat.startsWith(flat)) score += 5;
+      out.push({ p: e.p, score, share });
+    }
+    out.sort((a, b) => b.score - a.score); const best = out.length ? out[0].score : 0; return out.filter(r => r.score > best * .12).slice(0, 24).map(r => r.p);
+  }
+  // A line of the page around the first searched word, with the words marked. Returns HTML.
+  function snippet(p, q) {
+    const ts = terms(q), is = w => { const s = stem(split(w).join('')); return !!s && ts.some(t => s === t.s || (t.s.length > 2 && s.startsWith(t.s))); };
+    const lines = text(p).split('\n').map(l => l.replace(/^(## |- |\d+\. )/, '').replace(/^\| | \|$/g, '').replace(/ \| /g, ', ').trim()).filter(Boolean);
+    let best = lines[0] || '', bs = 0; if (!p.kind) for (const l of lines) { // a page about one thing is best told by its first line
+      const n = new Set(l.split(/\s+/).filter(is).map(w => stem(split(w).join('')))).size; if (n > bs) { bs = n; best = l; } }
+    const W = best.split(/\s+/); let a = Math.max(0, W.findIndex(is) - 6); if (W.length - a < 18) a = Math.max(0, W.length - 18);
+    return (a ? '… ' : '') + W.slice(a, a + 18).map(w => (is(w) ? `<mark>${esc(w)}</mark>` : esc(w))).join(' ') + (a + 18 < W.length ? ' …' : '');
+  }
+
+  const GUIDE = { GROUPS, ALL, byId, label, html, text, search, snippet, path, COUNTS, XP, common: ['wonders', 'levels', 'trade', 'comforts', 'library', 'ages', 'win', 'discoveries', 'friends', 'gather', 'explore', 'mapmove'] };
+  if (inNode) module.exports = GUIDE; else root.GUIDE = GUIDE;
+})(typeof window !== 'undefined' ? window : globalThis);
