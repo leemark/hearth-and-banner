@@ -738,7 +738,7 @@
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>Game paused</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
       <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="load" ${G().hasSave && G().hasSave() ? '' : 'disabled'}>Load</button></div>
-      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div>${sim.canCheat() ? '<button type="button" data-a="cheats">Cheats</button>' : ''}${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
+      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div>${sim.over ? '' : '<button type="button" data-a="cheats">Cheats</button>'}${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       ${sim.peace ? '<button type="button" data-a="doquit">Save and go to the title</button>' : '<div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div>'}</div><p class="note" role="status"></p>`); wireMenu();
@@ -760,13 +760,13 @@
   }
   function cheats() {
     const n = D.CHEAT.toLocaleString('en'), have = r => Math.floor(me().res[r]).toLocaleString('en');
-    openDialog('cheats', `<h2>Cheats</h2><p class="lead">Help yourself, as often as you like. Your rivals get nothing.</p><div class="col"><div class="two">${D.RES.map(r => `<button type="button" class="cheat" data-r="${r}">${ic(r)}<span>+${n} ${D.RES_NAME[r].toLowerCase()}<small>You have <b>${have(r)}</b></small></span></button>`).join('')}</div>
+    openDialog('cheats', `<h2>Cheats</h2><p class="lead">Help yourself, as often as you like. Only your own town gets them.</p><div class="col"><div class="two">${D.RES.map(r => `<button type="button" class="cheat" data-r="${r}">${ic(r)}<span>+${n} ${D.RES_NAME[r].toLowerCase()}<small>You have <b>${have(r)}</b></small></span></button>`).join('')}</div>
       <button type="button" data-r="">+${n} of everything</button><button type="button" class="big" data-first data-a="resume">Back to the game</button><button type="button" data-a="menu">Menu</button></div>`);
     const d = $('#dialog'); d.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
-      if (G().cmd({ c: 'cheat', r: b.dataset.r || undefined }) !== true) return; snd('click');
-      d.querySelectorAll('.cheat').forEach(x => { x.querySelector('small b').textContent = have(x.dataset.r); }); drawTop();
+      if (G().cmd({ c: 'cheat', r: b.dataset.r || undefined }) === true) { snd('click'); drawTop(); drawCheats(); }
     }));
   }
+  function drawCheats() { if (dialogKind === 'cheats') $('#dialog').querySelectorAll('.cheat').forEach(x => set(x.querySelector('small b'), 'text', Math.floor(me().res[x.dataset.r]).toLocaleString('en'))); } // also on every update: with a friend the game runs on behind the page, and a guest's order takes a moment
   const confirmBox = (h, p, yes, a) => openDialog('confirm', `<h2>${h}</h2><p>${p}</p><div class="two"><button type="button" data-first data-a="menu">Go back</button><button type="button" class="red" data-a="${a}">${yes}</button></div>`, 'narrow');
   function resume() { closeDialog(); if (G().pause) G().pause(false); refresh(); }
   function act(a) {
@@ -849,7 +849,7 @@
     const N = NT(), host = N.role === 'host', st = N.state; lobby = null;
     openDialog('pause', `<h2>${G().paused ? 'Game paused' : 'Menu'}</h2><p class="lead">${st === 'playing' ? `Playing with ${esc(names(1 - ME))}` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
       <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button><button type="button" data-a="link">Show the invite link</button>
-      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div>
+      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><button type="button" data-a="cheats">Cheats</button>
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       <button type="button" data-a="leave">Save and go to the title</button></div><p class="note">The world is saved in both browsers, so either of you can open it again.</p>`);
@@ -977,7 +977,7 @@
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
       cap.k = ''; cap.last = 1; rl.h = null; treeAt = null; if (sim && !G().demo) UI.update(sim);
     },
-    update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); tickTalk(); },
+    update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); tickTalk(); drawCheats(); },
     toast(text, kind) {
       if (kind === 'error') kind = 'bad';
       const box = $('#toasts'), last = box.lastElementChild; if (last && last.textContent === text) { clearTimeout(last._t); last._t = setTimeout(() => last.remove(), 3200); return; }

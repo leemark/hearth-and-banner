@@ -85,7 +85,7 @@ Each mission lists its goals at the top left. See [[campaign|the story campaign]
     { id: 'modes', g: 'start', n: 'Kinds of game and settings', k: 'mode peaceful conquest last stand difficulty easy normal hard brutal map size opponents neighbours starting stores rich title screen', t: `
 Choose these on the title screen before you start.
 - **Peaceful:** nobody attacks you. Discover, trade, build and make friends. See [[peace|how a peaceful game works]].
-- **Conquest:** you against one to three rivals. [[cheats|Cheats]] are there if you want them.
+- **Conquest:** you against one to three rivals.
 - **Last stand:** one town against [[stand|12 waves of raiders]].
 - **Story campaign:** [[campaign|six linked missions]].
 - **Play with a friend:** [[friend|two towns in one peaceful world]].
@@ -93,7 +93,8 @@ Choose these on the title screen before you start.
 - **Map size:** on a small map neighbours are close and there is less to explore. On a large one trade routes are longer and pay more.
 - **Starting stores:** Rich begins with 800 food, 800 wood, 500 gold and 500 stone, in place of 200, 200, 100 and 150.
 - **Difficulty** is for Conquest and Last stand. On Easy, rivals leave you alone while you are still in the ${AGES[1]}, for up to 25 minutes, and their first attacks are small.
-- **Land and people:** see [[lands|lands]] and [[peoples|peoples]].` },
+- **Land and people:** see [[lands|lands]] and [[peoples|peoples]].
+- **Cheats:** every kind of game has [[cheats|free resources]] in its menu if you want them.` },
 
     { id: 'select', g: 'play', n: 'Selecting people and buildings', k: 'click drag box double click shift add remove select all same kind group control groups number', t: `
 - **One:** click it.
@@ -220,12 +221,13 @@ ${[['Swords, spears and lances', 'blades'], ['Bows and javelins', 'fletching'], 
 The barracks, archery range, stable, siege workshop, foundry, chapel and castle have upgrades for the people they train. The page of each soldier lists everything that helps them. Your Captain counts as infantry. Rivals on Easy buy only a few of these, so they are an edge for you.
 ## Good to know
 Upgrades are different from [[discoveries|discoveries]], which belong to peaceful games and cost knowledge instead of resources. [[ruins|Ruins]] and [[friends|friends]] can give you an upgrade for free.` },
-    { id: 'cheats', g: 'town', n: 'Cheats: free resources', ask: 'Are there cheats?', k: 'cheat code codes free extra unlimited resources give myself food wood gold stone conquest sandbox', t: `
-In a conquest game you can give yourself resources whenever you like.
+    { id: 'cheats', g: 'town', n: 'Cheats: free resources', ask: 'Are there cheats?', k: 'cheat code codes free extra unlimited resources give myself food wood gold stone conquest peaceful campaign sandbox', t: `
+In any kind of game you can give yourself resources whenever you like.
 - Open the menu (the button at the top right, or \`Esc\` with nothing selected) and press **Cheats**.
 - Each press adds ${CHEAT.toLocaleString('en')} food, wood, gold or stone. **Of everything** adds that much of all four. Press as often as you want.
-- Your rivals get nothing, and what you take does not count as gathered on the end screen.
-Cheats are only for conquest games against rivals, not for peaceful games, [[stand|Last stand]] or the [[campaign|story campaign]].` },
+- Only your own town gets them. They do not count as gathered on the end screen, or toward [[campaign|campaign]] goals that ask you to gather something.
+- In a peaceful game, cheated gold does not count toward the [[trade|trade]] you need for a merchant town.
+- In a [[friend|game with a friend]], each of you can use them for your own town.` },
     { id: 'market', g: 'town', n: 'Buying and selling at the market', k: 'exchange buy sell price prices convert trade resources gold need stone', t: `
 Select a [[b-market|market]] (${AGES[2]}, ${bc('market')}) to swap goods in lots of 100.
 - Food and wood start at 115 gold to buy and bring 80 when you sell. Stone starts at 150 to buy and brings 104.

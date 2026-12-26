@@ -92,7 +92,7 @@ Libraries have `gar` (4 villagers, sent in with `garrison`, out with `ungarrison
 Help pages and search, no DOM. Hand-written pages are in `PAGES`; every unit, building, upgrade and discovery gets a page from data.js by itself. `GUIDE.search(q)` returns pages, best first; `GUIDE.html(page, touch)` renders one. ui.js draws the window (`guide(id)`). A new rule, message or button needs a line in the right page, and a new building a line in `USES`. Costs and effects are read from DATA; experience amounts live in sim.js and are repeated in `XP`, which `node test/guide.js` checks against the rules.
 
 ## Cheats
-`sim.cmd(p, {c:'cheat', r})` adds DATA.CHEAT of one resource, or of all four without `r`. Only where `sim.canCheat()` is true: a running conquest game, never peace, Last stand or the campaign. The page is `cheats()` in ui.js, opened from the menu.
+`sim.cmd(p, {c:'cheat', r})` adds DATA.CHEAT of one resource, or of all four without `r`. It works in every kind of game and does not count as gathered. The page is `cheats()` in ui.js, opened from both menus (`pauseMenu` and, with a friend, `netMenu`).
 
 ## Playing together (js/net.js)
 - The host's browser owns the clock. It applies every order at once, logs `[tick, player, order]` and streams it; the guest runs the same sim and steps only up to the newest tick it has heard of. Joining, rejoining and repair all send the whole world (`sim.adopt`). A hash every 100 ticks finds drift.

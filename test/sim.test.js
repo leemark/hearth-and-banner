@@ -119,9 +119,9 @@ const T = {
   cheats() {
     const s = mk(2), P = s.players[0], was = Object.assign({}, P.res), foe = Object.assign({}, s.players[1].res);
     assert.strictEqual(s.cmd(0, { c: 'cheat', r: 'g' }), true); assert.deepStrictEqual(P.res, Object.assign({}, was, { g: was.g + D.CHEAT })); assert.strictEqual(s.cmd(0, { c: 'cheat' }), true); for (const r of D.RES) assert.strictEqual(P.res[r], was[r] + D.CHEAT * (r === 'g' ? 2 : 1));
-    assert.deepStrictEqual(s.players[1].res, foe, 'rivals get nothing'); assert.strictEqual(P.stats.gathered.g, 0); assert.strictEqual(typeof s.cmd(0, { c: 'cheat', r: 'x' }), 'string'); assert(SIM.load(JSON.stringify(s)).canCheat(), 'still there in a loaded game');
-    const no = [require('../js/campaign.js').create({ id: 'embers', level: 'normal' })]; for (const mode of ['peace', 'stand']) no.push(new SIM.Sim({ map: 'green', size: 'small', seed: 5, mode, players: [{}, { level: 'easy' }] }));
-    for (const x of no) { const g = x.players[0].res.g; assert.strictEqual(x.cmd(0, { c: 'cheat' }), 'Only in conquest games'); assert.strictEqual(x.players[0].res.g, g); }
+    assert.deepStrictEqual(s.players[1].res, foe, 'rivals get nothing'); assert.strictEqual(P.stats.gathered.g, 0); assert.strictEqual(typeof s.cmd(0, { c: 'cheat', r: 'x' }), 'string');
+    const all = [require('../js/campaign.js').create({ id: 'embers', level: 'normal' })]; for (const mode of ['peace', 'stand']) all.push(new SIM.Sim({ map: 'green', size: 'small', seed: 5, mode, players: [{}, { level: 'easy' }] }));
+    for (const x of all) { const Q = x.players[0], g = Q.res.g; assert.strictEqual(x.cmd(0, { c: 'cheat' }), true); assert.strictEqual(Q.res.g, g + D.CHEAT); assert.strictEqual(Q.stats.gathered.g, 0); if (x.peace) assert(!x.peace.earned[0], 'not trade'); }
   },
   campaign() {
     const C = require('../js/campaign.js');

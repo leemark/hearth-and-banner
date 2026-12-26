@@ -3,7 +3,7 @@
    Resources: f = food, w = wood, g = gold, s = stone. Times are seconds, distances are tiles. */
 (function (root) {
   const RES = ['f', 'w', 'g', 's'];
-  const CHEAT = 1000; // what one press on the Cheats page gives, in a conquest game
+  const CHEAT = 1000; // what one press on the Cheats page gives, in any kind of game
   const RES_NAME = { f: 'Food', w: 'Wood', g: 'Gold', s: 'Stone' };
   const COLORS = ['#2f74d8', '#d23a2e', '#e2a91c', '#8a4fc4'];
   const COLOR_NAME = ['Blue', 'Red', 'Gold', 'Violet'];
