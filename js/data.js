@@ -7,7 +7,7 @@
   const RES_NAME = { f: 'Food', w: 'Wood', g: 'Gold', s: 'Stone' };
   const COLORS = ['#2f74d8', '#d23a2e', '#e2a91c', '#8a4fc4'];
   const COLOR_NAME = ['Blue', 'Red', 'Gold', 'Violet'];
-  const AGES = [null, 'Camp Age', 'Village Age', 'Kingdom Age', 'Crown Age', 'Enlightenment Age'];
+  const AGES = [null, 'Camp Age', 'Village Age', 'Kingdom Age', 'Crown Age', 'Enlightenment Age', 'Age of Steam'];
 
   // ty: m = melee, p = pierce. bonus: extra damage against a class.
   const UNITS = {
@@ -27,7 +27,10 @@
     wolf: { n: 'Wolf', hp: 26, atk: 4, cd: 1.3, ty: 'm', ma: 0, pa: 0, rng: 0, spd: 1.9, los: 5, rad: .28, cost: {}, time: 1, age: 1, cls: ['beast'], d: 'Guards its hunting ground.' },
     ram: { n: 'Battering ram', hp: 190, atk: 4, cd: 3, ty: 'm', ma: -2, pa: 150, rng: 0, spd: .8, los: 5, rad: .6, cost: { w: 160, g: 75 }, time: 26, age: 3, cls: ['siege'], bonus: { bld: 110 }, only: 'b', d: 'Wrecks buildings and shrugs off arrows. Hits nothing else.' },
     catapult: { n: 'Catapult', hp: 65, atk: 34, cd: 4.5, ty: 'm', ma: 0, pa: 6, rng: 7, min: 2, spd: .85, los: 9, rad: .55, cost: { w: 160, g: 120 }, time: 32, age: 4, cls: ['siege'], bonus: { bld: 45 }, area: 1.1, shell: 'rock', d: 'Hurls rocks that hit everyone nearby, your own side included.' },
-    cannon: { n: 'Cannon', hp: 90, atk: 36, cd: 5, ty: 'm', ma: 0, pa: 6, rng: 8.5, min: 2, spd: .9, los: 10, rad: .55, cost: { w: 160, g: 200 }, time: 34, age: 5, cls: ['siege'], bonus: { bld: 85 }, area: .8, shell: 'ball', d: 'Fires iron balls that knock down walls from far away. Mind your own people near the target.' },
+    cannon: { n: 'Cannon', hp: 90, atk: 36, cd: 5, ty: 'm', ma: 0, pa: 6, rng: 8.5, min: 2, spd: .9, los: 10, rad: .55, cost: { w: 160, g: 200 }, time: 34, age: 5, cls: ['siege'], bonus: { bld: 85, engine: 60 }, area: .8, shell: 'ball', d: 'Fires iron balls that knock down walls from far away. Mind your own people near the target.' },
+    landship: { n: 'Landship', hp: 320, atk: 42, cd: 4.4, ty: 'm', ma: 5, pa: 10, rng: 6, spd: 1, los: 9, rad: .6, cost: { w: 150, g: 260 }, time: 38, age: 6, cls: ['siege', 'engine'], bonus: { bld: 60 }, area: .7, shell: 'ball', d: 'A fort on wheels, with a boiler and a gun. Bullets and arrows bounce off. Fears cannon and anyone who gets close with a blade in numbers.' },
+    repeater: { n: 'Repeating gun', hp: 85, atk: 10, cd: .75, ty: 'p', ma: 0, pa: 3, rng: 6, spd: .95, los: 9, rad: .5, cost: { w: 120, g: 170 }, time: 30, age: 6, cls: ['siege', 'gun'], bonus: { inf: 2 }, shell: 'bullet', d: 'Fires faster than anyone can count. Holds a line against any number of soldiers, but cannon and landships outlast it.' },
+    train: { n: 'Train', hp: 280, atk: 0, cd: 1, ty: 'p', ma: 3, pa: 8, rng: 5.5, spd: 3.3, los: 7, rad: .5, cost: { w: 150, g: 150 }, time: 24, age: 6, cls: ['train'], d: 'Runs between your stations by itself, with travellers, crates and anybody you send for a ride.' },
   };
 
   const BUILDINGS = {
@@ -54,6 +57,24 @@
     bastion: { n: 'Gun bastion', sz: 2, hp: 2600, ma: 4, pa: 11, cost: { w: 100, g: 100, s: 220 }, time: 60, age: 5, los: 11, atk: 24, rng: 8.5, cd: 2.4, gar: 8, shell: 'ball', d: 'A low stone fort with cannon on the roof. Outranges a watchtower and hits much harder.' },
     wonder: { n: 'Wonder', sz: 5, hp: 4500, ma: 3, pa: 10, cost: { w: 900, g: 900, s: 700 }, time: 200, age: 4, los: 8, d: 'Defend it for four minutes to win the game.' },
   };
+  /* The Age of Steam, in every kind of game (js/rails.js). idea: the discovery that opens it in a peaceful game; in conquest the age is enough.
+     desks: villagers inside do its work, so it is no shelter. works: effects in every kind of game, once. most: how many one town can have. */
+  Object.assign(BUILDINGS, {
+    engine: { n: 'Engine house', sz: 2, hp: 900, ma: 1, pa: 7, cost: { w: 180, g: 120, s: 60 }, time: 36, age: 5, los: 5, idea: 'steam', most: 1, works: ['f', 'w', 'g', 's'].map(g => ({ g, x: 1.06 })), d: 'The first steam engine in town. It pumps, saws and hoists for everybody: all gathering is 6% faster.' },
+    station: { n: 'Station', sz: 3, hp: 1300, ma: 1, pa: 7, cost: { w: 200, g: 100 }, time: 34, age: 6, los: 7, idea: 'railways', drop: 'fwgs', gar: 20, trains: ['train'], d: 'Trains stop here. Link two stations with track, and trains earn gold and carry your people. Accepts every resource.' },
+    factory: { n: 'Factory', sz: 3, hp: 1500, ma: 2, pa: 8, cost: { w: 250, g: 200, s: 100 }, time: 44, age: 6, los: 5, idea: 'manufacture', gar: 6, desks: 1, trains: ['landship', 'repeater'], d: 'Up to six workers turn food and wood into crates of goods. Trains fetch them from here and sell them at another station.' },
+    dock: { n: 'Steam dock', sz: 3, hp: 1800, ma: 2, pa: 9, cost: { w: 300, g: 200 }, time: 46, age: 6, los: 10, idea: 'steamships', shore: 1, most: 3, atk: 22, rng: 9, cd: 3, shell: 'ball', d: 'A steamship brings food, wood, gold or stone from over the sea, whichever you ask for. Its guns guard the shore. It has to stand beside open water.' },
+    fair: { n: 'World’s Fair', sz: 6, hp: 4000, ma: 3, pa: 10, cost: { f: 2000, w: 1000, g: 1200, s: 400 }, time: 220, age: 6, los: 9, idea: 'telegraph', most: 1, charm: 'art', d: 'A palace of glass and iron. Fill it with crates by train, and the whole world comes to see. The crowning work of the Age of Steam, and a way to win.' },
+  });
+  const RAIL = { n: 'Railway track', cost: { w: 3, g: 1 }, // for one tile
+    stop: 60, reach: 8, near: 14, // ticks a train waits in a station, tiles to a factory, dock or Fair that a station serves, tiles to a neighbour's town centre
+    most: 6, places: 12, crates: 10, // trains in one town; people you send and crates that fit in one train
+    seats: 16, folk: .4, fare: .5, far: .035, // travellers that fit, how many come to each station every second, gold for one of them, and more for every tile
+    mend: 30 }; // seconds until track that enemies tore up is laid again
+  const FACTORY = { cost: { f: 15, w: 5 }, time: 30, most: 24, sell: 8, far: .35, export: 1.5 }; // one crate: what it needs, seconds for one worker, how many fit, gold for it, more for every tile, and at a dock or a neighbour's town
+  const DOCK = { time: 75, load: { f: 120, w: 110, g: 80, s: 70 } };
+  const FAIR = { crates: 50, open: 180, fest: 120, fame: 150, warm: 10 }; // crates it needs, seconds to hold it in conquest and to celebrate in peace, renown, friendship
+  const STEAM_MENU = ['engine', 'station', 'factory', 'dock', 'fair'];
   // Peaceful games only. disc: the discovery that opens it. charm: what it brings to homes nearby. marvel: a wonder.
   Object.assign(BUILDINGS, {
     garden: { n: 'Garden', sz: 2, hp: 300, ma: 0, pa: 5, cost: { f: 40, w: 40 }, time: 14, age: 1, los: 3, disc: 'pottery', charm: 'garden', d: 'Flowers and fruit trees. Homes nearby are happier.' },
@@ -184,8 +205,12 @@
     botany: { n: 'Botany', tier: 5, row: 1, need: ['medicine'], cost: 130, ic: 'leaf', d: 'Food is gathered 15% faster. You can build the Glass Garden.', fx: [{ g: 'f', x: 1.15 }], opens: ['glasshouse'] },
     press: { n: 'The printing press', tier: 5, row: 2, need: ['astronomy', 'envoys'], cost: 130, ic: 'scroll', d: 'Books are written twice as fast. You can open coffee houses.', books: 2, opens: ['coffee'] },
     freetrade: { n: 'Free trade', tier: 5, row: 3, need: ['envoys'], cost: 130, ic: 'g', d: 'Trade routes bring 25% more gold. You can build the Grand Opera.', fx: [{ trade: 1.25 }], opens: ['opera'] },
-    steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Wood, gold and stone are gathered 20% faster.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
-    golden: { n: 'A golden age', tier: 6, row: 2, need: ['method', 'botany', 'press', 'freetrade', 'steam'], cost: 200, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
+    steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Wood, gold and stone are gathered 20% faster. You can build an engine house.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }], opens: ['engine'] },
+    telegraph: { n: 'The telegraph', tier: 6, row: 0, need: ['method', 'press'], cost: 170, ic: 'star', d: 'Friendships grow 20% faster, and you can call the whole world to a World’s Fair.', fx: [{ warm: 1.2 }], opens: ['fair'] },
+    steamships: { n: 'Steamships', tier: 6, row: 1, need: ['botany', 'freetrade'], cost: 170, ic: 'ship', d: 'No more waiting for the wind. Great voyages are a third faster, and you can build steam docks.', sea: .67, opens: ['dock'] },
+    manufacture: { n: 'Manufacture', tier: 6, row: 2.5, need: ['steam', 'freetrade'], cost: 170, ic: 'gear', d: 'Many hands, one wheel. You can build factories.', opens: ['factory'] },
+    railways: { n: 'Railways', tier: 6, row: 4, need: ['steam'], cost: 170, ic: 'rail', d: 'Iron roads. You can build stations and lay track between them.', opens: ['station'] },
+    golden: { n: 'A golden age', tier: 7, row: 2, need: ['telegraph', 'steamships', 'manufacture', 'railways'], cost: 200, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
   };
 
   /* What scholars (villagers inside a library) can write. work = seconds for one scholar; four are four times as fast.
@@ -210,6 +235,7 @@
     age3: { n: 'Kingdom Age', at: 'tc', age: 2, to: 3, cost: { f: 700, g: 200 }, time: 60, d: 'Unlocks knights, siege, castles and extra town centres.' },
     age4: { n: 'Crown Age', at: 'tc', age: 3, to: 4, cost: { f: 1000, g: 700 }, time: 75, d: 'Unlocks catapults, the university, the foundry and the Wonder.' },
     age5: { n: 'Enlightenment Age', at: 'tc', age: 4, to: 5, cost: { f: 1400, g: 1000 }, time: 90, d: 'Unlocks musketeers, dragoons, cannon, gun bastions and the last upgrades.' },
+    age6: { n: 'Age of Steam', at: 'tc', age: 5, to: 6, cost: { f: 1800, g: 1400 }, time: 100, d: 'Unlocks railways, factories, steam docks, landships and the World’s Fair.' },
     cloth: { n: 'Sturdy cloth', at: 'tc', age: 1, cost: { g: 40 }, time: 15, ic: 'armor', d: 'Villagers have 15 more health.', fx: [{ u: 'villager', k: 'hp', a: 15 }] },
     carts: { n: 'Handcarts', at: 'tc', age: 2, cost: { f: 150, w: 75 }, time: 30, ic: 'cart', d: 'Villagers walk 12% faster and carry 5 more.', fx: [{ u: 'villager', k: 'spd', x: 1.12 }, { carry: 5 }] },
     axes: { n: 'Broad axes', at: 'lumber', age: 2, cost: { f: 100, w: 50 }, time: 22, ic: 'axe', d: 'Wood is cut 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
@@ -264,6 +290,15 @@
     bayonets: { n: 'Bayonets', at: 'barracks', age: 5, cost: { f: 250, g: 150 }, time: 40, ic: 'sword', d: 'Musketeers gain 12 health and deal 8 more damage to cavalry.', fx: [{ u: 'musketeer', k: 'hp', a: 12 }, { u: 'musketeer', vs: 'cav', a: 8 }] },
     rifling: { n: 'Rifled barrels', at: 'smithy', age: 5, cost: { w: 250, g: 300 }, time: 46, ic: 'musket', d: 'Musketeers and dragoons deal 3 more damage and reach 1 tile further.', fx: [{ u: 'gun', k: 'atk', a: 3 }, { u: 'gun', k: 'rng', a: 1 }] },
     masonry: { n: 'Masonry', at: 'castle', age: 3, cost: { f: 150, s: 150 }, time: 34, ic: 'tower', d: 'All buildings have 25% more health.', fx: [{ b: 'hp', x: 1.25 }] },
+    // The Age of Steam. war: of no use in a peaceful game, so it is not offered there.
+    steamsaws: { n: 'Steam sawmill', at: 'lumber', age: 6, req: 'watersaws', cost: { f: 400, g: 200 }, time: 46, ic: 'gear', d: 'Wood is cut another 20% faster.', fx: [{ g: 'w', x: 1.2 }] },
+    threshing: { n: 'Threshing machines', at: 'mill', age: 6, req: 'seeddrill', cost: { w: 400, g: 200 }, time: 46, ic: 'grain', d: 'Food is gathered another 15% faster and farms last longer.', fx: [{ g: 'f', x: 1.15 }, { farm: 200 }] },
+    hoists: { n: 'Steam hoists', at: 'mine', age: 6, req: 'pumps', cost: { f: 400, w: 300 }, time: 46, ic: 'pick', d: 'Gold and stone are mined another 20% faster.', fx: [{ g: 'g', x: 1.2 }, { g: 's', x: 1.2 }] },
+    express: { n: 'Express engines', at: 'station', age: 6, cost: { w: 300, g: 250 }, time: 44, ic: 'gear', d: 'Trains run 30% faster.', fx: [{ u: 'train', k: 'spd', x: 1.3 }] },
+    armoured: { n: 'Armoured trains', at: 'station', age: 6, war: 1, cost: { w: 250, g: 350 }, time: 48, ic: 'shield', d: 'Trains have 220 more health and shoot at enemies beside the line.', fx: [{ u: 'train', k: 'hp', a: 220 }, { u: 'train', k: 'atk', a: 12 }] },
+    assembly: { n: 'The assembly line', at: 'factory', age: 6, cost: { f: 300, g: 350 }, time: 46, ic: 'men', d: 'Factories fill crates 50% faster.', fx: [{ crate: 1.5 }] },
+    plating: { n: 'Steel plating', at: 'factory', age: 6, war: 1, cost: { w: 300, g: 350 }, time: 48, ic: 'armor', d: 'Landships have 30% more health.', fx: [{ u: 'landship', k: 'hp', x: 1.3 }] },
+    smokeless: { n: 'Smokeless powder', at: 'barracks', age: 6, war: 1, req: 'flintlocks', cost: { f: 350, g: 350 }, time: 48, ic: 'musket', d: 'Musketeers, dragoons and repeating guns deal 3 more damage.', fx: [{ u: 'gun', k: 'atk', a: 3 }] },
   };
 
   const PEOPLES = {
@@ -356,6 +391,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, CITY_MENU, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

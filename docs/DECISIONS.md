@@ -36,11 +36,12 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | Day and night, seasons and weather | Asked how to make the game more epic, the owner chose three additions, to be built one after another: this living world, then great voyages from the Grand Harbour, then an illustrated story of your town |
 | 27th | Great voyages | The second of those three additions. The owner asked for ships from the Grand Harbour to unknown lands, with a crew and supplies to choose, choices along the way, and treasures, plants, animals and maps to bring home. The rest were judgement calls, below |
 | 27th | The story of your town | The last of those three additions. The owner asked for an illustrated record of the first cottage, each new age, finished landmarks and new friends, ending in a time-lapse of the town growing. The rest were judgement calls, below |
+| 27th | The Age of Steam | Asked what to build next, the owner chose a sixth age with railways laid across the map, steamships, factories and a World's Fair as its finale, and asked that it work in conquest too. The rest were judgement calls, below. Offered too, and not chosen for now: a realm of several towns, great people, and pieces for designing a capital |
 
 ## Choices behind the rules
 
 - **The Wonder stays in the Crown Age**, although there is a later age.
-- **A golden age needs all five Enlightenment discoveries.** In bot games this moved that win from about 31 to 37 minutes.
+- **A golden age needs all four discoveries of the Age of Steam,** so that it is still the end of the road. The fifth age moved that win from about 31 to 37 minutes in bot games, the sixth to between 40 and 44.
 - **University ideas are bought with goods and do not count toward a golden age.** They are extra help for a late town, not more steps to that win. Several cost food, because food is what piles up. Rivals and neighbours do not buy the seven newer ones, so their strength is unchanged.
 - **Clean water raises the population limit** from 120 to 130, because a town that late is often full.
 - **On Easy, rivals never train soldiers with guns or build bastions.** Campaign rivals stop at the Crown Age, so that the missions stay as they were tuned.
@@ -79,6 +80,17 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **The film is one long day** that falls over all the years, because real days would flicker by several times a second. It shows at most eight seasons for the same reason, and no weather.
 - **Neighbours' towns are left out of the film,** and people too. It is about your town, and nobody's walking was recorded.
 - **No story in the campaign,** which tells one of its own.
+- **Track is drawn, not built,** like roads, and for the same reasons: cheap, in any direction, there at once. One button lays a whole line for those who would rather not draw.
+- **Trains run by themselves.** Nobody has to write a timetable. They visit every station they can reach, and crates decide where they go first.
+- **Long lines pay best,** so that a railway crosses the map instead of circling the town.
+- **The engine house opens the age in both kinds of game.** It gives conquest a second building of the fifth age beside the bastion; before it there was only one, so nobody could have moved on.
+- **Marching over enemy track does no harm. Stopping on it does,** and railwaymen mend it once the place is quiet. Otherwise every passing army would leave a chore behind. In a peaceful game track cannot be hurt at all.
+- **People aboard survive a destroyed train.** Losing twelve soldiers at one blow would make nobody use it.
+- **A Fair in conquest is a Wonder that needs an economy.** It opens only when 50 crates have arrived and stands for three minutes, not four. Until then rivals ignore it, so its owner chooses the moment.
+- **Rivals build no Fair.** Losing to one that fills up out of sight would feel unfair. They use everything else of the age. Easy rivals stop at the Enlightenment, and those in the campaign at the Crown Age as before.
+- **Six trains and three docks** at most, so that gold late in a game still has some meaning. A dock that could be built without end would replace mining.
+- **The steamship at a dock is only drawn,** like the ships of the Grand Harbour.
+- **The sixth age keeps the brick and slate of the fifth.** What changes the town is the railway, the chimneys and the glass hall, not another coat of paint on every house.
 - **Every solo game has its own save.** Nothing is ever dropped to make room: when the browser is full the player is told and chooses. A large late town takes about 250 KB of the usual 5 MB.
 - **Libraries are not shelters.** The town bell leaves scholars at their desks.
 - **A peaceful game goes on after a win.** Reaching a goal never sets `sim.over`.
@@ -97,6 +109,7 @@ Not fixed yet:
 
 - Sounds have only been measured, never tuned by ear. That includes muskets and cannon.
 - The sky: how dark the nights feel, how long days and seasons should be, and how smoothly it runs on a real graphics chip or a phone. Drawn by the processor alone, a night in the big title town takes about twice as long a frame as the plain day did, and a winter's day a little longer; the view lowers its resolution by itself when that is too slow.
+- The Age of Steam: prices and earnings of trains, factories and docks, how strong landships and repeating guns feel, and drawing track by hand on a real touchpad. In bot games rivals reach it at 35 to 44 minutes, and a peaceful town holds its Fair at about 52 to 56, five to seven minutes after beginning it.
 - The story of the town: the writing, whether the film has the right pace and length, and how smoothly it runs on a real graphics chip or a phone.
 - Two-player games have not been tried between two different networks, and the second player's sounds not between two real computers.
 - Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad. Drawing roads and reading the guide are the parts most worth trying.

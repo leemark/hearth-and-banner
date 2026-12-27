@@ -10,6 +10,7 @@
      m      moments [second, kind, ...facts], in order; TELL below has the words for each kind
      cut    trees and mines that are used up, road  road tiles that were laid or taken up (each entry changes it over).
             Both are flat lists of places, and a negative number -(t + 1) says that what follows happened at second t
+     rail   the same for railway track (missing in towns saved before the Age of Steam)
      pop    how many of FOLK have been reached
    Writing: begin, run (once a second), hear (events), cut. Reading: pages (the book), ghost (the town at any second), film. */
 (function (root) {
@@ -23,7 +24,7 @@
   /* ---------- writing ---------- */
   const minds = new WeakMap(); // what is remembered about each record while the page is open: standing buildings by id, and the roads as last seen
   function mind(s, L) {
-    let M = minds.get(L); if (M) return M; M = { by: new Map(), V: -1, road: new Uint8Array(s.W * s.W) }; minds.set(L, M);
+    let M = minds.get(L); if (M) return M; M = { by: new Map(), V: -1, road: new Uint8Array(s.W * s.W), R: 0, rail: new Uint8Array(s.W * s.W) }; minds.set(L, M); for (const v of L.rail || []) if (v >= 0) M.rail[v] ^= 1; if (L.rail) M.R = -1;
     for (const r of L.b) if (!r[6]) M.by.set(r[0], r); for (const v of L.road) if (v >= 0) M.road[v] ^= 1; return M;
   }
   function stamp(L, k, t) { // notes the time in a flat list, unless it is still the same
@@ -46,6 +47,7 @@
     if (n < M.by.size) for (const [id, r] of M.by) { const b = s.ents.get(id); if (b && !b.dead) continue; M.by.delete(id); if (r[5] < 0) L.b.splice(L.b.indexOf(r), 1); else r[6] = Math.max(1, t); }
     if (L.b.length > MANY) { const i = L.b.findIndex(r => r[6]); if (i >= 0) L.b.splice(i, 1); } // a long war: forget the oldest ruins
     if (M.V !== s.roadV) { M.V = s.roadV; let any = 0; for (let i = 0; i < s.road.length; i++) { const on = s.road[i] === p + 1 ? 1 : 0; if (on === M.road[i]) continue; if (!any++) stamp(L, 'road', t); L.road.push(i); M.road[i] = on; if (on && !L.m.some(m => m[1] === 'road')) L.m.push([t, 'road', i]); } }
+    if (M.R !== s.railV) { M.R = s.railV; let any = 0; for (let i = 0; i < s.rail.length; i++) { const on = s.rail[i] === p + 1 ? 1 : 0; if (on === M.rail[i]) continue; if (!L.rail) L.rail = []; if (!any++) stamp(L, 'rail', t); L.rail.push(i); M.rail[i] = on; if (on && !L.m.some(m => m[1] === 'rail')) L.m.push([t, 'rail', i]); } }
     if (L.pop < FOLK.length && s.players[p].pop >= FOLK[L.pop]) L.m.push([t, 'folk', FOLK[L.pop++]]);
   }
   function run(s) {
@@ -64,6 +66,7 @@
     found: o => [o.p, 'found', o.id], book: o => one(o.p, 'book', o.id), peacewin: o => [o.p, 'won', o.id], feast: o => one(o.p, 'feast'), grown: (o, s, L) => (L(o.p) && L(o.p).m.some(m => m[1] === 'grown' && m[2] === o.lv) ? null : [o.p, 'grown', o.lv, o.id]),
     loot: o => one(o.p, 'loot', o.t), capture: o => [o.p, 'shrine'], level: o => (o.lv === 5 ? one(o.p, 'level') : null), herodown: o => one(o.p, 'fell'), alert: o => one(o.p, 'raid'),
     wave: o => [null, 'wave', o.n, o.total], defeat: o => [null, 'beaten', o.p], over: o => [null, 'over', o.why, o.winner],
+    fair: o => (o.k === 'open' || o.k === 'end' ? [o.p, 'fair', o.k, o.id] : null),
     voyage: o => (o.k === 'home' ? [o.p, 'voyage', o.to, o.fresh ? 1 : 0] : null), // ships, in versions that have them
   };
   const SMALL = new Set(['found', 'book', 'loot', 'shrine', 'tale', 'voyage']); // these can go on for ever, so a very long story stops collecting them
@@ -99,7 +102,7 @@
   }
 
   /* ---------- the words ---------- */
-  const low = t => t[0].toLowerCase() + t.slice(1), cap = t => t[0].toUpperCase() + t.slice(1), an = t => (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
+  const low = t => t[0].toLowerCase() + t.slice(1), cap = t => t[0].toUpperCase() + t.slice(1), an = t => (/^(?!uni)[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
   const TH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'], NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const num = n => NUM[n] || String(n), some = (n, w, ws) => `${num(n)} ${n === 1 ? w : ws || w + 's'}`;
   // {town} is its name. {of} is the season: "spring". A list offers several ways to say it, and each town has its own.
@@ -124,6 +127,14 @@
     4: ['The Crown Age', ['There were people in {town} now who had never seen a tent. In {of} the Crown Age began, and we built in stone, as if we meant to stay for ever.', 'In {of} we put slates on the old roofs and gilded the weathercock. {town} had reached the Crown Age, and wished to look the part.']],
     5: ['The lamps of learning', ['The Enlightenment came to {town} in {of}. People began to ask why, and then would not stop.', 'In {of} the windows of the library stayed bright till dawn. The Enlightenment Age had begun, and nobody in {town} wanted to sleep through it.']],
   };
+  AGE[6] = ['Steam', ['In {of} a whistle blew in {town}, and every dog answered it. The Age of Steam had begun, and nothing was ever quite as quiet again.', 'The kettle had been trying to tell us for years. In {of} somebody finally listened, and put wheels on it. So the Age of Steam came to {town}.']];
+  Object.assign(FIRST, {
+    engine: ['A new kind of horse', ['The engine house was lit in {of}. It eats coal, drinks from the well and never asks for a Sunday.']],
+    station: ['The station', ['{town} has a station, with a clock. For the first time we can all be late by exactly the same amount.', 'We built the platform before we had a train. In {of} people stood on it all the same, looking along the line.']],
+    factory: ['The factory', ['The factory opened its doors in {of}. By evening it had made more boxes than our grandparents had owned.']],
+    dock: ['A ship without sails', ['A ship came in against the wind in {of}, trailing smoke. The old sailors shook their heads, and then asked to see the engine.']],
+    fair: ['The glass palace', ['They built it like a greenhouse and as large as a cathedral. When the sun came through the roof in {of}, somebody said that now we would have to fill it.']],
+  });
   const STAGE = {
     cathedral: ['Cathedral Square', 'We marked out a square with string and pegs, and then dared to build something as large as the string.', 'The square was finished in {of}, down to the last bell. When they rang together for the first time, nobody in {town} spoke until they had stopped.'],
     harbour: ['The Grand Harbour', 'The first piles went into the water in {of}. {town} had a door to the sea.', 'The harbour was finished in {of}, lighthouse and all. On a clear night it is the last thing sailors see of us, and the first.'],
@@ -136,9 +147,11 @@
      fair: tables and flags, sea: a scene of art-voyages.js }. Without `at` it is the whole town. */
   const TELL = {
     founded: c => ({ h: 'The first fire', x: c.pick([`We came in ${c.of} with four pairs of hands, a scout, and a Captain who said that this was the place. We lit a fire to see if it was. This is the story of ${c.town}.`, `It was ${c.of}, and we had walked for eleven days. The Captain put down the pack and said, “Here.” Nobody argued. That was the beginning of ${c.town}.`]), pic: { at: 'tc', z: 1.25, folk: 'start' } }),
-    age: c => { const A = AGE[c.m[2]]; return { h: A[0], x: c.say(A[1]), pic: {}, big: 1 }; },
+    age: c => { const A = AGE[c.m[2]] || [AGES[c.m[2]] || 'A new age', ['A new age began in {of}.']]; return { h: A[0], x: c.say(A[1]), pic: {}, big: 1 }; },
     first: c => { const F = FIRST[c.m[2]], n = low(BUILDINGS[c.m[2]].n); return F ? { h: F[0], x: c.say(F[1]), pic: { at: c.m[3], z: 1.5, folk: 'near' } } : { note: c.m[2] === 'tc' ? 'We lit a second hearth, with a town centre around it.' : `We built our first ${n}.` }; },
     road: c => ({ h: 'A street', x: c.pick([`We laid the first road in ${c.of}. It did not go far, but for the first time you could cross ${c.town} with dry feet.`, `Everybody had been walking the same way through the grass, so in ${c.of} we made it a road.`]), pic: { at: [c.m[2] % c.s.W + .5, Math.floor(c.m[2] / c.s.W) + .5], z: 1.2, folk: 'near' } }),
+    rail: c => ({ h: 'The iron road', x: c.pick([`We laid the first rails in ${c.of}. They run dead straight until they meet a tree with friends.`, `Two lines of iron, side by side, going somewhere. In ${c.of} the children of ${c.town} walked along them with their arms out.`]), pic: { at: [c.m[2] % c.s.W + .5, Math.floor(c.m[2] / c.s.W) + .5], z: 1.2, folk: 'near' } }),
+    fair: c => (c.m[2] === 'open' ? { h: 'The World’s Fair', x: `The World’s Fair opened in ${c.of}. There were machines, and elephants made of soap, and a queue as far as the station.`, pic: { at: c.m[3], z: .95, folk: 'crowd', fair: 1 }, big: 1 } : { h: 'The last lamp', x: `The Fair closed its doors. The whole world had been to ${c.town}, and had left one glove behind.`, pic: { at: c.m[3], z: 1.1, folk: 'near' } }),
     grown: c => (c.m[2] === 2 ? { h: 'A second floor', x: `One of the cottages grew a second floor in ${c.of}, with a proper chimney. The neighbours admired it loudly, and began to measure their own.`, pic: { at: c.m[3], z: 1.6, folk: 'near' } } : { h: 'The first manor', x: `We remember that house when it had one room. In ${c.of} it became a manor, the first in ${c.town}, with glass in every window.`, pic: { at: c.m[3], z: 1.5, folk: 'near' } }),
     folk: c => ({ h: `${cap({ 25: 'twenty-five', 50: 'fifty', 75: 'seventy-five', 100: 'one hundred', 125: 'more than a hundred and twenty' }[c.m[2]])} of us`, x: { 25: `Somebody counted at supper, and there were twenty-five of us. We counted again to be sure. ${cap(c.town)} no longer fits around one table.`, 50: `We were fifty in ${c.of}. You can now meet somebody in ${c.town} and have to ask their name.`, 75: `Seventy-five people live here. The oldest of them still tells the others what it was like with four, whether they ask or not.`, 100: `The hundredth of us arrived in ${c.of}, and was given a cake and a great many handshakes, and looked rather alarmed.`, 125: `We have stopped counting out loud. There are more than a hundred and twenty of us, and ${c.town} hums from morning till night.` }[c.m[2]], pic: { z: 1, folk: 'crowd', at: 'tc' } }),
     marvel: c => ({ h: BUILDINGS[c.m[2]].n, x: c.say([`The last scaffolding came down in {of}, and there it stood. ${MARVEL[c.m[2]] || ''}`]), pic: { at: c.m[3], z: 1.15, folk: 'near' }, big: 1 }),
@@ -204,6 +217,7 @@
     set('players', s.players.map((q, i) => (i === p ? P : q))); set('peace', { fest: {}, f: {}, met: {}, want: {}, won: {}, of: {} }); g.peace.of[p] = g.peace; set('fogs', []); g.fogs[p] = mem.map(v => (v ? 2 : 0)); // what is known by now can be seen, so that nothing stays grey
     const cuts = []; let t = 0; for (const v of L.cut) { if (v < 0) { t = -v - 1; continue; } const k = Math.floor(v / W / W), i = v % (W * W), n = DUG[k]; cuts.push([t, { id: -2e6 - cuts.length, k: 'r', t: n, x: i % W, y: Math.floor(i / W), n: NODES[n].amt, max: NODES[n].amt }]); }
     const lays = []; for (const v of L.road) if (v < 0) t = -v - 1; else lays.push([t, v]);
+    const rails = []; for (const v of L.rail || []) if (v < 0) t = -v - 1; else rails.push([t, v]); set('railV', 1); set('rail', new Uint8Array(W * W)); let run = 0;
     const ages = L.m.filter(m => m[1] === 'age'), raised = L.m.filter(m => m[1] === 'raised'), rise = c => { const m = raised.find(m => m[3] === Math.floor(c.x) && m[4] === Math.floor(c.y)); return m ? m[0] : 0; };
     const sites = s.sites.filter(c => !c.tale || c.done).map(c => [rise(c), c]), still = s.nodes.filter(n => !NODES[n.t].animal);
     let at = -1, cutN = -1, laid = 0;
@@ -222,6 +236,7 @@
       g.blds = blds; g.ents = on;
       let c = 0; while (c < cuts.length && cuts[c][0] <= to) c++; if (c !== cutN) { cutN = c; g.nodes = still.concat(cuts.slice(c).map(q => q[1])); }
       if (laid && lays[laid - 1][0] > to) { laid = 0; g.road = new Uint8Array(W * W); } const l0 = laid; while (laid < lays.length && lays[laid][0] <= to) { const i = lays[laid++][1]; g.road[i] = g.road[i] ? 0 : w; } if (laid !== l0 || !l0) g.roadV++;
+      if (run && rails[run - 1][0] > to) { run = 0; g.rail = new Uint8Array(W * W); g.railV++; } while (run < rails.length && rails[run][0] <= to) { const i = rails[run++][1]; g.rail[i] = g.rail[i] ? 0 : w; g.railV++; }
       g.sites = sites.filter(q => q[0] <= to).map(q => q[1]); return news;
     });
     set('end', end); set('sites', []); g.seek(0); return g;

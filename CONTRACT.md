@@ -5,7 +5,7 @@ The technical reference: what each file owns, its fields, orders, events and fun
 Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, saga, ai, campaign, homes, projects, peace, stories, voyages, sky, guide, front, art-terrain, art-buildings, art-roads, art-units, sky-art, art-voyages, folk, audio, view, ui, net, main.
+Script order: data, mapgen, sim, saga, ai, campaign, homes, projects, peace, stories, voyages, rails, sky, guide, front, art-terrain, art-buildings, art-roads, art-rails, art-units, sky-art, art-voyages, folk, audio, view, ui, net, main.
 
 | file | global | what it does | runs in node |
 |---|---|---|---|
@@ -20,9 +20,11 @@ Script order: data, mapgen, sim, saga, ai, campaign, homes, projects, peace, sto
 | js/peace.js | PEACE | peaceful games: discoveries, friendship, trade, renown | yes |
 | js/stories.js | STORIES | the stories neighbours tell in peaceful games | yes |
 | js/voyages.js | VOYAGES | ships that sail to unknown lands, and what they meet (peaceful games) | yes |
+| js/rails.js | RAILS | the Age of Steam: railways, factories, steamships, the World's Fair (every kind of game) | yes |
 | js/guide.js | GUIDE | help pages and their search | yes |
 | js/front.js | FRONT | `stage(map)` -> { sim, home }: the grown town behind the opening screen, a peaceful game nobody plays | yes |
 | js/art-terrain.js, js/art-buildings.js, js/art-roads.js, js/art-units.js | ART_TERRAIN, ART_BUILDINGS, ART_ROADS, ART_UNITS | paint sprites and ground, and cache them | no |
+| js/art-rails.js | ART_RAILS | track, engines, coaches and wagons | no |
 | js/sky.js | SKY | the hour, season and weather, worked out from the sim; only for the eye | yes |
 | js/sky-art.js | ART_SKY | rain, snow, mist, dust, the light of the hour, glowing windows | no |
 | js/art-voyages.js | ART_VOYAGES | pictures of the voyages: scenes, the chart, the crew, the finds | no |
@@ -54,13 +56,13 @@ Nodes with integer tile x,y for tree/gold/stone/berries (block their tile); shee
 
 ## SIM (js/sim.js)  20 ticks per second, SIM.DT=0.05
 `sim = new SIM.Sim({map,size,seed,players:[{people,level|null,name,human}],rich:bool,mode,level,revealed,tame})` (level null = a person; `human` marks a person other than player 0; mode 'peace', 'stand' or, for conquest, anything else; `level` at the top is the strength of the Last stand waves; `tame` leaves out the wilds). `sim.step()`; `sim.toJSON()`; `SIM.load(json)`.
-Fields: W, tick, map (theme key), terr, block (0 free,1 blocked,2 gate), nodeAt (Int32Array tile -> node id or 0), blds arrays below, fog (Uint8Array for whoever is looking; `sim.fogs[p]` for each person: 0 unexplored,1 explored,2 visible), over (null or {winner:p, why:'conquest'|'wonder'|'stand'|'mission'}), revealed (bool: no fog).
+Fields: W, tick, map (theme key), terr, block (0 free,1 blocked,2 gate), nodeAt (Int32Array tile -> node id or 0), blds arrays below, fog (Uint8Array for whoever is looking; `sim.fogs[p]` for each person: 0 unexplored,1 explored,2 visible), over (null or {winner:p, why:'conquest'|'wonder'|'fair'|'stand'|'mission'}), revealed (bool: no fog).
 sim.units, sim.blds, sim.nodes: arrays. sim.ents: Map id->entity. sim.proj: projectiles. sim.players: array.
 - unit {id,k:'u',t,p,x,y,px,py (previous-tick position, interpolate),hp,f (facing, radians, world atan2(dy,dx)),st:'idle'|'walk'|'attack'|'work', at (tick the last swing started), wk ('w','g','s','f','farm','build': kind of work when st='work'), carry:{r,n}|null, ord:{t,...}|null, q:[]}
 - building {id,k:'b',t,p,x,y (integer top-left tile),sz,hp,done:bool,prog 0..1,queue:[{k:'u'|'t',id,left,total}],rally:{x,y,id}|null,food (farm),seen (one bit for each person who has seen it; ask `sim.saw(e)`), wonderT, hurt (tick last hit)}
 - node {id,k:'r',t,x,y,n (left),max}  (animals: float centre x,y, plus px,py,f; others integer tile)
 - projectile {x,y,tx,ty,sx,sy (start),k:'arrow'|'javelin'|'rock'|'bullet'|'ball' (a unit's or building's `shell`, else by class; speeds in SPEED, sim.js),t (0..1 progress),dist}
-- player {i,p:index,people,level,name,color (hex),res:{f,w,g,s},age 1..5,techs:{id:true},pop,cap,out:bool,stats:{kills,lost,razed,trained,gathered:{f,w,g,s}},ai:{} (free for AI, plain JSON),price:{f,w,s} (gold per 100),alert:{x,y,tick}|null (last time hit)}
+- player {i,p:index,people,level,name,color (hex),res:{f,w,g,s},age 1..6,techs:{id:true},pop,cap,out:bool,stats:{kills,lost,razed,trained,gathered:{f,w,g,s}},ai:{} (free for AI, plain JSON),price:{f,w,s} (gold per 100),alert:{x,y,tick}|null (last time hit)}
 Queries: sim.us(p,type) final unit stats {hp,atk,ma,pa,rng,spd,time,...}; sim.bs(p,type) building stats {hp,...}; sim.costOf('u'|'b'|'t',id) -> cost; sim.afford(p,cost); sim.most(p) largest population allowed; sim.buyPrice(p,r) and sim.sellPrice(p,r) gold for 100 at the market; sim.missing(p,cost)->res key or null; sim.canPlace(p,type,x,y)->bool (people: explored ground only); sim.free(x,y,p) tile walkable; sim.lock(p,'u'|'b'|'t',id) -> null if available, else short reason string (e.g. "Needs Kingdom Age"); sim.techsAt(p,btype) -> tech ids not yet done and not superseded; sim.enemyNear(p,x,y,r) -> nearest visible enemy unit; sim.workers(p) -> {f,w,g,s,idle,build}; sim.dist(entity,x,y); sim.nearestNode(kindRes or type,x,y,maxR) reachable node; sim.dropFor(p,res,x,y) nearest drop building.
 Commands: `sim.cmd(p, o)` returns true or an error string. ids = unit ids, q = append to the order queue (later parts add more orders):
 {c:'move',ids,x,y,q} {c:'amove',ids,x,y,q} {c:'attack',ids,id,q} {c:'gather',ids,id,q} (node or own farm) {c:'build',ids,t,x,y,q} places a foundation, pays, sends builders {c:'help',ids,id,q} build or repair {c:'drop',ids} return cargo {c:'stop',ids} {c:'delete',ids:[any own]} {c:'train',b,id} {c:'research',b,id} {c:'cancel',b,i} {c:'rally',ids:[buildings],x,y,id} {c:'trade',buy:'f'|'w'|'s'} (100 for price gold) {c:'trade',sell:..}
@@ -145,6 +147,19 @@ Peaceful games only. Ships sail from a Grand Harbour (any finished stage) to lan
 - **For the screen:** `view(sim, p, n)` a ship and its question, `entry(e)` a line of a log in words, `lock(sim, p, land)` why no ship can go, `price`, `need`, `time`.
 - **Drawing:** `ART_VOYAGES.scene(canvas, key, color)`; each `sc` in `SEA` and each land has a key, and `open` is the open sea. `chart`, `face`, `find`, and `sprite(id, left, frame)` for the map. In view.js `sea(b)` draws the ship that leaves and returns, and `finds` the plants and treasures; `FOLK.pets` moves the animals. The rules know nothing of any of these.
 - **Tests:** `node test/voyages.js`; `test/net.js` sails in a shared world; `test/peace.js` prints voyages (`NOSEA=1` leaves them out). `test/voyages/sheet.html` shows every picture.
+
+## The Age of Steam (js/rails.js, `RAILS`; js/art-rails.js, `ART_RAILS`)
+The sixth age, in every kind of game. The numbers are `RAIL`, `FACTORY`, `DOCK`, `FAIR` and `STEAM_MENU` in data.js. In a peaceful game a building with `idea` waits for that discovery; elsewhere only its age counts. (`disc` is different: such a building exists only in peaceful games.) `most` limits how many of a building one player may have.
+- **Track** is not a building. `sim.rail[tile]` holds owner + 1, `sim.railV` changes with it, and it blocks nobody, but nothing except your own gate may be built on it. `sim.torn` lists what enemies tore up and the railwaymen will mend. `joined(sim, x, y, dx, dy)` says whether two tiles are linked, and both the trains and the drawing ask it.
+- **Trains** are units of type `train` that never use `findPath`. The head of rails.js lists their fields (`way`, `s`, `run`, `to`, `at`, `on`, `folk`, `load`, `stay`, `next`) and those of stations, factories, docks and the Fair. People aboard are out of `sim.units`' way as they are inside a building, and step out alive if the train is destroyed.
+- **Asking:** `stations(s, p)`, `trains(s, p)`, `linked(s, b)` (stations that trains from b can reach), `link(s, p, b, to)` (the tiles a button would lay), `sketch(...)` (what dragging would lay), `riders(s, p, b, units)` (who would be quicker by train), `works(s, b)`, `fairAt(s, b)`, `docks(s, b)`, `price`, `fare`.
+- **Commands:** `rail {x, y, x2, y2, off}` lays or takes up a stretch, `link {b, to}` lays track from a station to the nearest unlinked one or to `to`, `line {ids, id}` sends trains to a station next, `stop {ids}` holds a train and `stop {ids, go: true}` lets it run again, `ride {ids, id}` sends people to a station by rail, `want {b, r}` chooses what the steamship brings. `garrison` puts villagers to work in a factory, as in a library.
+- **Events:** `traingo{id,p}` and `trainin{id,p}` a train leaves and arrives, `crates{p}` sold or delivered, `ship{p,r,n}` a steamship has unloaded, `railcut{p}` track was torn up, `fair{p,k}` with k `built`, `open`, `end` (peaceful games: it was held) or `lost`.
+- **The Fair:** `b.got` crates of `FAIR.crates`; `open(s, f)` starts `b.openT`, the seconds left. In conquest `sim.over.why` is `fair` when they are gone. In a peaceful game `player.fair` is set, the goal `fair` is met, and the building stays with `shut`.
+- **Computer players:** `steam(S)` in ai.js builds stations, links them, runs trains, fills a factory and builds a dock. It never builds a Fair. Easy rivals in conquest and all rivals in the campaign stop before this age (`ageUp`). An open Fair is attacked like a Wonder.
+- **Drawing:** `ART_RAILS.get(mask)` is one tile of track, `car(kind, color, dx, dy, load)` an engine, armoured engine, coach or wagon. In view.js `drawRails`, `addTrain`, `packet` (the steamship at a dock) and `platform` (waiting travellers). The ship and the travellers are only drawn.
+- **Saves:** `rail`, `railV` and `torn` are in `toJSON` and `load`; a save without them gets empty ones. The story of the town keeps track in `saga.rail`, like `road`.
+- **Tests:** `test/rails.js`; `test/net.js` runs trains and Fairs in a shared world; `test/peace.js` builds a Fair.
 
 ## Neighbour stories (js/stories.js, `STORIES`)
 Small tales with choices, told by computer-run towns in peaceful games. No DOM, and exactly repeatable like the rest of the sim. `PEACE.run` calls `STORIES.run(sim, p, E)` once a second for each person.

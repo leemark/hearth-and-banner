@@ -759,15 +759,47 @@
     if (st === 'attack') flash(q(22), w, fr, 2.1);
   }
 
+  // The Age of Steam. A riveted fort on wheels, with a gun in a turning turret and a funnel behind it
+  function landship(col, st, fr) {
+    const run = st === 'walk', rot = run ? -fr / 8 * PI / 3 : .3, j = run ? (fr % 2 ? .4 : 0) : fr % 2 && st === 'idle' ? .15 : 0, kick = st === 'attack' ? at6([0, 0, 0, -3, -1.8, -.6], fr) : 0, iron = '#6c7480', far = C >= 0 ? -1 : 1, z = u => u + j;
+    [far, -far].forEach((r, i) => [-12, 0, 12].forEach(f => wheel(f, r * 9.6, 5, rot, i ? 16 : -26)));
+    const sl = (a, b, w0, w1, u0, u1, c, d) => solid([[a[0], -w0, u0], [b[0], -w0, u0], [b[0], w0, u0], [a[0], w0, u0]], [[a[1], -w1, u1], [b[1], -w1, u1], [b[1], w1, u1], [a[1], w1, u1]], c, 0, { d });
+    sl([-18, -18], [18, 20], 8.4, 8.8, z(3), z(8), '#4e545f', -3); sl([-18, -13], [20, 14], 8.8, 6.4, z(8), z(16), iron, 1);
+    sl([-18.4, -18.4], [20.4, 20.4], 9, 9, z(7.4), z(9), col, .6); // the town's colour runs all round
+    [-1, 1].forEach(r => { if (r * C > .1) [-9, -2, 5].forEach(f => stick([f, r * 8, z(12)], [f + 3, r * 8, z(12)], .7, '#1f1a22', 0, { d: 2, noline: 1 })); });
+    if (S > .1) [-3, 3].forEach(r => ball([18, r, z(11)], 1.2, '#ffd87a', 0, { d: 3, lw: .7 }));
+    // funnel, then the turret; whichever is further from us first
+    const fd = -11 * S * .87 + 12, td = 3 * S * .87 + 14; tube([[-10, 0, z(15)], [-10, 0, z(26)]], [2.6, 2.4], '#3c3f4a', 0, { d: fd }); stick([-10, 0, z(25)], [-10, 0, z(25.8)], 2.9, '#4a4650', 0, { d: fd + .1 });
+    tube([[3, 0, z(16)], [3, 0, z(19)]], [7, 6.4], iron, 0, { d: td }); ball([3, 0, z(20)], 5.4, tone(iron, .12), 0, { d: td + .1 }); ball([1, 0, z(24.4)], 1.8, '#d6a550', 0, { d: td + .2 });
+    const g0 = [8 + kick, 0, z(20)], m = [22 + kick, 0, z(21)], gd = S < -.05 ? td - .3 : td + .4; tube([g0, m], [2.3, 1.8], '#8d6a38', 0, { d: gd }); stick([20.4 + kick, 0, z(20.9)], add(m, [.6, 0, 0]), 2.5, '#d6a550', 0, { d: gd + .1 }); if (S > -.2) poly(circle3(add(m, [1, 0, 0]), [1, 0, .05], 1.3, 12), '#241812', .1, { d: gd + .1, noline: 1, flat: 1 });
+    if (run || st === 'idle') for (let i = 0; i < 3; i++) glow([-10 - i * 2.4 - (run ? i * 2 : 0), 0, 29 + i * 4 + fr % 4 * .8], 3 + i * 1.3, '#e8e4e0', .5 - i * .13, 22);
+    if (st === 'attack') flash(add(m, [2, 0, 0]), [1, 0, .05], fr, 1.9);
+  }
+  // A crank-turned gun with a ring of barrels, behind a small shield
+  function repeater(col, st, fr) {
+    const run = st === 'walk', rot = run ? -fr / 8 * PI / 3 : .4, j = run ? (fr % 2 ? .3 : 0) : 0, fire = st === 'attack', kick = fire ? -(fr % 2) * .8 : 0, far = C >= 0 ? -1 : 1, X = f => f + kick, U = 10.6 + j, tr = S > .05 ? -9 : S < -.05 ? 5 : -3;
+    [-1, 1].forEach(r => wheel(X(0), r * 8, 6.8, rot, r === far ? -24 : 13)); stick([X(0), -7.6, 6.8], [X(0), 7.6, 6.8], 1.1, DWOOD, 0, { d: -6 });
+    [far, -far].forEach((r, i) => solid([[X(-18), r * 1.5, .6], [X(4), r * 3.4, 6 + j], [X(4), r * 2, 6 + j], [X(-18), r * .2, .6]], [[X(-18), r * 1.5, 3], [X(4), r * 3.4, 9.6 + j], [X(4), r * 2, 9.6 + j], [X(-18), r * .2, 3]], tone(col, -.08), 0, { d: tr + i * 1.5 }));
+    const D = 6, turn = fire ? fr * .5 : 0; tube([[X(-6), 0, U], [X(2), 0, U]], [3.1, 3.1], '#c9963f', 0, { d: D });
+    const B = []; for (let i = 0; i < 6; i++) { const a = turn + i * PI / 3; B.push([cos(a) * 1.9, sin(a) * 1.9]); } B.sort((a, b) => P(0, a[0], a[1]).d - P(0, b[0], b[1]).d); B.forEach((b, i) => stick([X(2), b[0], U + b[1]], [X(17), b[0], U + b[1]], .85, '#7d8592', 0, { d: D + .1 + i * .01, lw: .8 }));
+    [8, 15].forEach(k => stick([X(k), 0, U], [X(k + .6), 0, U], 2.7, '#d6a550', 0, { d: D + .3, lw: .8 }));
+    // the shield stands across the barrels in the town's colour
+    const w = 6.6, sh = [[X(3.4), -w, U - 5], [X(3.4), w, U - 5], [X(2), w, U + 6], [X(2), w * .5, U + 8], [X(2), -w * .5, U + 8], [X(2), -w, U + 6]]; poly(sh, tone(col, .05), 0, { d: S > 0 ? D - .2 : D + .5 }); if (S > .1) poly(circle3([X(3), 0, U + 5.2], [1, 0, 0], 1.6, 10), '#d6a550', .1, { d: D - .2, lw: .7 });
+    stick([X(-1), 0, U + 2], [X(-1), 0, U + 8], 1.5, '#8a8f9a', 0, { d: D + .2 }); // the box of cartridges
+    { const a = fire ? fr * PI / 3 : .5, q = [X(-6), -far * 3.4, U]; stick(q, add(q, [cos(a) * 3, 0, sin(a) * 3]), .7, '#5a4a44', 0, { d: D + .6 }); }
+    if (fire && fr % 2) { const t = [X(18), 0, U]; glow(add(t, [2, 0, 0]), 6, '#ffd05a', .9, 9); tube([t, [X(21), 0, U], [X(25), 0, U]], [.8, 1.5, .2], '#ffe9a0', 10, { noline: 1 }); }
+  }
+
   // ---------- corpses ----------
   function corpseParts(type, col) {
-    if (type === 'ram' || type === 'catapult' || type === 'cannon') {
+    if (['ram', 'catapult', 'cannon', 'landship', 'repeater'].includes(type)) {
+      if (type === 'landship') { const iron = '#5c636e'; tube([[-12, 6, 3], [-2, 9, 3]], [2.6, 2.4], '#3c3f4a', 6); ball([8, -5, 3], 5, iron, 5); tube([[10, -4, 4], [21, 0, 2]], [2, 1.7], '#8d6a38', 7); }
       const plank = (f, r, a, l, u, c) => stick([f - cos(a) * l, r - sin(a) * l, u], [f + cos(a) * l, r + sin(a) * l, u + 1], 1.2, c, u);
       [[-6, 3, .3, 12, 1.2, WOOD], [5, -5, -.5, 11, 1.2, DWOOD], [2, 6, 1.4, 8, 1.4, '#96653a'], [-9, -5, 2, 8, 2, DWOOD], [6, 3, .1, 13, 3, WOOD], [-3, -2, -1, 9, 4, '#a87443']].forEach(p => plank(...p));
       poly([[-9, -4, 4], [2, -7, 5.6], [6, 0, 5.4], [3, 5, 3], [-6, 5, 4.2]], col, 6); stick([-7, 0, 4.6], [4, -3, 5.8], .5, tone(col, .6), 8, { noline: 1 });
       const wh = (f, r, u) => { const c = [f, r, u]; poly(circle3(c, [.1, .1, 1], 5), '#5b3b24', 5); poly(circle3(add(c, [0, 0, .5]), [.1, .1, 1], 4), '#a06d3e', 5.2, { noline: 1 }); poly(circle3(add(c, [0, 0, .6]), [.1, .1, 1], 2.8), '#55361f', 5.3, { noline: 1 }); stick([f - 4, r, u + .8], [f + 4, r, u + .8], .55, '#b27c48', 6, { noline: 1 }); stick([f, r - 4, u + .8], [f, r + 4, u + .8], .55, '#b27c48', 6, { noline: 1 }); };
       wh(12, 6, 1); wh(-13, -7, 1.4);
-      if (type === 'ram') tube([[-4, 9, 3], [17, -5, 3]], [2.8, 2.8], '#8d5b33', 5), ball([18.5, -6, 3], 3, '#7f868d', 6); else if (type === 'cannon') tube([[-9, 7, 2.6], [2, 2, 3.4], [12, -4, 3]], [3.4, 3, 2.5], '#ad7a38', 6.5), stick([11.4, -3.6, 3], [13, -4.6, 3], 2.9, '#c9963f', 7); else ball([13, -6, 2.4], 3, '#9b9a96', 6);
+      if (type === 'ram') tube([[-4, 9, 3], [17, -5, 3]], [2.8, 2.8], '#8d5b33', 5), ball([18.5, -6, 3], 3, '#7f868d', 6); else if (type === 'cannon' || type === 'repeater') tube([[-9, 7, 2.6], [2, 2, 3.4], [12, -4, 3]], [3.4, 3, 2.5], '#ad7a38', 6.5), stick([11.4, -3.6, 3], [13, -4.6, 3], 2.9, '#c9963f', 7); else if (type === 'catapult') ball([13, -6, 2.4], 3, '#9b9a96', 6);
       return;
     }
     const lie = dx => (f, r, u) => [12 - u + dx[0], r + dx[1], 2 + f * .45];
@@ -833,7 +865,7 @@
       if (st === 'idle' || st === 'walk') carry = extra && extra.carry || '';
       if (st === 'idle' || carry) wk = ''; else if (st === 'work' && !wk) wk = 'build';
     } else if (type === 'trader') { age = max(2, age); if (st !== 'walk') st = 'idle'; frame %= FR[st]; carry = extra && extra.carry ? 'g' : ''; }
-    else if (type === 'ram' || type === 'catapult' || type === 'cannon') { age = 4; if (st === 'idle') frame = 0; }
+    else if (type === 'ram' || type === 'catapult' || type === 'cannon' || type === 'landship' || type === 'repeater') { age = 4; if (st === 'idle') frame = 0; }
     else if (type === 'guard' || type === 'knight') age = max(3, age);
     else if (type === 'musketeer' || type === 'dragoon') age = 5;
     else if (type === 'healer') age = max(2, age);
@@ -850,6 +882,8 @@
     else if (type === 'ram') ram(color, st, frame);
     else if (type === 'catapult') catapult(color, st, frame);
     else if (type === 'cannon') cannon(color, st, frame);
+    else if (type === 'landship') landship(color, st, frame);
+    else if (type === 'repeater') repeater(color, st, frame);
     else rider(type, color, age, st, frame);
     return keep(key, finish(type === 'hero' ? 1.14 : 1));
   }

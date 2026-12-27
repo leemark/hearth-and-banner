@@ -6,7 +6,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
   const SKY = root.SKY || require('./sky.js');
   const ST = root.STORIES || (inNode ? require('./stories.js') : null);
@@ -46,24 +46,24 @@ You begin with a town centre, four villagers, a scout and your Captain.
 7. Save ${cost(TECHS.age2.cost)} and [[ages|move to the Village Age]].
 In a peaceful game, also press \`K\` early and [[discoveries|choose a discovery]]. Your people think about it while they work.
 The adviser at the top left follows the same steps and ticks them off.` },
-    { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom enlightenment era level up town 2 different buildings', t: `
-A new age opens new buildings, people, upgrades and discoveries. There are five: ${AGES.slice(1).join(', ')}.
+    { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom enlightenment era level up town 2 different buildings steam industrial', t: `
+A new age opens new buildings, people, upgrades and discoveries. There are six: ${AGES.slice(1).join(', ')}.
 1. Finish **two different** buildings of the age you are in now. Two of the same kind count once.
 2. Save up the cost.
 3. Select the [[b-tc|town centre]] and press the crown button (\`T\`).
 | To reach | Cost | Build two different ones of these |
-${[2, 3, 4, 5].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 1).map(t => low(BUILDINGS[t].n)).concat(a === 4 ? 'a second town centre' : [])))).join('\n')}
+${[2, 3, 4, 5, 6].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 1).map(t => low(BUILDINGS[t].n)).concat(a === 4 ? 'a second town centre' : [])))).join('\n')}
 Houses, farms, walls, gates, gardens and fountains do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange', 'observatory'].concat(PROJECT_MENU).map(t => BUILDINGS[t].n))} belong to peaceful games only.
 While the town centre is working on the new age it does not train villagers, unless you have a second one.
-The last step is described in [[enlightenment|the Enlightenment Age]].` },
+The last two are described in [[enlightenment|the Enlightenment Age]] and [[steam|the Age of Steam]].` },
     { id: 'university', g: 'town', n: 'What the University teaches', ask: 'What is the University for?', k: 'university universities professors science ideas discoveries research study school upgrades use purpose teach learn', t: `
 The ${B('university')} opens in the ${AGES[4]}. You pay for its ideas with goods, not with knowledge, and each one helps your whole town at once. Select it and press a button.
 | Idea | What it does | From | Cost |
 ${Object.keys(TECHS).filter(t => TECHS[t].at === 'university').sort((a, b) => TECHS[a].age - TECHS[b].age).map(t => row(T(t), TECHS[t].d + (TECHS[t].peace ? ' Peaceful games only.' : ''), AGES[TECHS[t].age], cost(TECHS[t].cost))).join('\n')}
 ${T('languages')} appears once you have ${T('lectures')}.
 In a peaceful game several of them ask for food, so they are a good use for full stores. They are not part of the [[discoveries|discovery tree]], and ${X('golden')} does not need them.` },
-    { id: 'enlightenment', g: 'town', n: 'The Enlightenment Age', k: 'fifth age five last age enlightenment science university foundry guns gunpowder brick new late game end', t: `
-The fifth and last age. Your town turns to brick and slate, and new ideas arrive from all sides.
+    { id: 'enlightenment', g: 'town', n: 'The Enlightenment Age', k: 'fifth age five enlightenment science university foundry guns gunpowder brick new late game', t: `
+The fifth age. Your town turns to brick and slate, and new ideas arrive from all sides.
 To get there, finish two different buildings of the ${AGES[4]}. In a peaceful game the ${B('university')} and the ${B('foundry')} are the cheapest two. Then pay ${cost(TECHS.age5.cost).replace(', ', ' and ')} at the town centre.
 ## In every game
 - The ${B('university')} (${AGES[4]}) has ${and(Object.keys(TECHS).filter(t => TECHS[t].at === 'university' && !TECHS[t].peace).map(T))}. See [[university|what the University teaches]].
@@ -71,16 +71,84 @@ To get there, finish two different buildings of the ${AGES[4]}. In a peaceful ga
 - The mill, lumber camp and mining camp each get one more upgrade: ${and(['seeddrill', 'watersaws', 'pumps'].map(T))}.
 ## In a peaceful game
 - ${T('lectures')} and ${T('languages')} at the ${B('university')}.
-- Five more [[discoveries|discoveries]]: ${and(Object.keys(DISC).filter(t => DISC[t].tier === 5).map(X))}. Learning all five opens the way to ${X('golden')}.
+- Five more [[discoveries|discoveries]]: ${and(Object.keys(DISC).filter(t => DISC[t].tier === 5).map(X))}. They lead on to those of [[steam|the Age of Steam]].
+- ${X('steam')} opens the ${B('engine')}, the first step into the next age.
 - Two more [[wonders|wonders]], the ${B('glasshouse')} and the ${B('opera')}.
 - The ${B('coffee')}, a new kind of [[comforts|comfort]] that also brings knowledge.
 ## In a war
 - ${U('musketeer')}s, ${U('dragoon')}s and ${U('cannon')}s. See [[fight|which soldiers beat which]].
 - The ${B('bastion')}, a small fort with cannon on the roof.
 Rivals can reach this age too, though not in the [[campaign|story campaign]]. Rivals on Easy never train soldiers with guns and do not build bastions.` },
+    { id: 'steam', g: 'town', n: 'The Age of Steam', ask: 'What is new in the Age of Steam?', k: 'sixth age six last age steam engine industrial industry revolution railway factory steamship dock world fair landship repeating gun late game end new', t: `
+The sixth and last age brings [[rails|railways]] you lay across the map, [[crates|factories]], steamships and the [[fair|World’s Fair]]. It works in peaceful games and in conquest.
+1. In the ${AGES[5]}, build an ${B('engine')}. It makes all gathering 6% faster, and counts as one of the two buildings you need.
+2. Finish one more building of that age and pay ${cost(TECHS.age6.cost).replace(', ', ' and ')} at the town centre.
+3. Select a villager and press **Age of Steam**, or the **Steam** tab. Everything new is there.
+| Building | Cost | What it is for |
+${STEAM_MENU.map(t => row(B(t), bc(t), { engine: 'All gathering 6% faster', station: 'Trains stop here', factory: 'Villagers make crates of goods', dock: 'Ships bring what you ask for', fair: 'A way to win' }[t])).join('\n')}
+In a **peaceful game** each of them waits for a [[discoveries|discovery]]: ${and(STEAM_MENU.map(t => X(BUILDINGS[t].idea)))}. In **conquest** you only need the age.
+## A good way to begin
+1. Build a ${B('station')} at home and another far away, perhaps beside a gold vein or a neighbour’s town.
+2. Select one and press **Lay track to the next station**.
+3. Build a ${U('train')}. It earns gold from the first trip.
+4. Put a ${B('factory')} near one of the stations and send villagers in.
+## Steam docks
+A ${B('dock')} stands beside open water. Every ${DOCK.time} seconds a steamship brings ${and(RES.map(r => `${DOCK.load[r]} ${low(RES_NAME[r])}`)).replace(/ and ([^ ]+ [^ ]+)$/, ' or $1')}. Select the dock to choose which. You can have ${BUILDINGS.dock.most}, and their guns guard the shore.
+## Upgrades
+${and(Object.keys(TECHS).filter(t => TECHS[t].age === 6 && !TECHS[t].war && !TECHS[t].to).map(T))}. In a war also ${and(Object.keys(TECHS).filter(t => TECHS[t].age === 6 && TECHS[t].war).map(T))}.
+## In a war
+- The factory builds the ${U('landship')}, a fort on wheels, and the ${U('repeater')}, which holds a line against any number of soldiers. ${U('cannon')}s are the answer to both.
+- Trains carry ${RAIL.places} soldiers at a time to the front. See [[rails|sending people by train]].
+- Rivals on Normal and above reach this age and lay railways of their own. On Easy and in the [[campaign|story campaign]] they do not.` },
+    { id: 'rails', g: 'town', n: 'Railways and trains', ask: 'How do I build a railway?', k: 'railway railways railroad rail rails track tracks train trains station stations locomotive engine lay draw link connect ride travel passengers travellers fare gold income send people soldiers transport remove track torn cut stop call', t: `
+Trains run between your stations by themselves. They earn gold with every trip, bring crates to where they sell best, and carry your people across the map.
+1. Build two ${B('station')}s (${bc('station')}), far apart.
+2. Select one and press **Lay track to the next station**. It finds the way and shows the cost. You can also select one and right-click the other.
+3. Press **Train train** (${uc('train')}). You can have ${RAIL.most} trains, and each takes one place of your population.
+That is all. A train visits every station it can reach, one after the other.
+## Drawing track yourself
+Select a station and press **Draw track**, or a villager, then **Age of Steam** and **Railway track**. Drag from station to station, in any direction. Track costs ${cost(RAIL.cost)} a tile and is there at once.
+- While you draw, stations that are linked have a green edge, and others a dashed yellow one.
+- Track may touch any side of a station.
+- It can cross your roads and run through your own gate, but not through trees, water, buildings or somebody else’s track.
+- Drag along track to take it up. You do not get the cost back. Nothing can be built on track.
+- To cross a line of trees, cut them first or let the button find a way round.
+## What trains earn
+Travellers gather at every linked station. Each pays ${RAIL.fare} gold and ${RAIL.far} more for every tile, up to ${RAIL.seats} on a train, so **long lines pay best**. [[crates|Crates]] bring far more. In a peaceful game a station within ${RAIL.near} tiles of a neighbour’s town centre counts as [[trade|trade]]: it earns more, warms your friendship, and the neighbour gets a share too.
+A station also takes every kind of resource from your villagers.
+## Sending people by train
+Select villagers or soldiers and {rc} the station they should go **to**. On a touch screen, or for any building, press **Shelter** and choose the station. They walk to the nearest station on the line, wait for a train and step out at the other end. Up to ${RAIL.places} fit in one train. If the trip is quicker on foot, they walk.
+## Telling a train what to do
+- Select the train and {rc} a station, and it goes there next.
+- **Call a train** on a station does the same.
+- **Wait at the next station** holds it until you press **Run again**.
+## In a war
+- Enemies who stop on your track tear it up. Marching across does no harm. Your railwaymen lay it again after ${RAIL.mend} seconds, once the place is quiet.
+- If a train is destroyed, the people aboard climb out, shaken but alive.
+- ${T('armoured')} lets trains shoot at enemies beside the line, and ${T('express')} makes them faster.` },
+    { id: 'crates', g: 'town', n: 'Factories and crates', ask: 'What does a factory do?', k: 'factory factories crate crates goods work workers workshop manufacture produce sell export industry assembly gold income', t: `
+A ${B('factory')} turns food and wood into crates of goods, and trains sell them.
+1. Build it within ${RAIL.reach} tiles of a ${B('station')}.
+2. Select villagers and {rc} the factory, or press **Send a villager to work**. Up to ${BUILDINGS.factory.gar} work in one factory. **Back to work** sends them back to what they did before.
+3. Trains fetch the crates by themselves, ${RAIL.crates} at a time, and sell them at another station.
+One worker makes a crate every ${FACTORY.time} seconds, from ${cost(FACTORY.cost)}. ${T('assembly')} makes it half as fast again. A factory holds ${FACTORY.most} crates and then waits for a train.
+## Where to sell
+A crate brings ${FACTORY.sell} gold and ${FACTORY.far} more for every tile it has travelled. It brings half as much again where it goes abroad:
+- at a station within ${RAIL.reach} tiles of one of your ${B('dock')}s
+- in a peaceful game, at a station within ${RAIL.near} tiles of a neighbour’s town centre
+Crates are also what the [[fair|World’s Fair]] is made of.` },
+    { id: 'fair', g: 'town', n: 'The World’s Fair', ask: 'How do I hold a World’s Fair?', live: 'fair', k: 'world fair worlds fair world’s fair exhibition expo crystal palace glass hall big wheel ferris crates finale end win victory grand', t: `
+The crowning work of the [[steam|Age of Steam]], and a way to win every kind of game but Last stand and the campaign.
+1. Build it: ${bc('fair')}. It needs ${BUILDINGS.fair.sz} by ${BUILDINGS.fair.sz} clear tiles and many hands. In a peaceful game, learn ${X('telegraph')} first.
+2. Have a ${B('station')} within ${RAIL.reach} tiles of it, linked with your [[crates|factories]].
+3. Trains bring it **${FAIR.crates} crates**. They go there before anywhere else. The count is at the top of the screen.
+4. When the last crate arrives, the gates open.
+- **In a peaceful game** the whole world comes. You have won when the Fair ends after ${FAIR.fest / 60} minutes. It brings ${FAIR.fame + FAIR.fame / 3} [[renown|renown]] and warms every friendship. The great hall stays and pleases the homes around it.
+- **In conquest** hold it for ${FAIR.open / 60} minutes and you win. Rivals will hurry to stop you. Until it opens, the Fair is only a building, so finish your defences before you bring the last crates.
+Your rivals and neighbours do not build a World’s Fair.` },
     { id: 'win', g: 'start', n: 'Ways to win', ask: 'How do I win?', k: 'victory goal objective finish end game conquest wonder', t: `
 ## Peaceful games
-Reach any one of these seven. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
+Reach any one of these eight. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
 - **A golden age:** work through the [[discoveries|discoveries]] to the last one.
 - **City of wonders:** finish three of the seven [[wonders|wonders]].
 - **One table:** become [[friends|allies]] with every neighbour.
@@ -88,8 +156,9 @@ Reach any one of these seven. You can keep building afterwards and go for the re
 - **A town of renown:** reach 800 [[renown|renown]].
 - **Works of a lifetime:** finish two [[projects|great projects]].
 - **The edge of the map:** chart all nine lands across the sea on [[voyages|great voyages]].
+- **The whole world came:** hold a [[fair|World’s Fair]] in the ${AGES[6]}.
 ## Conquest
-Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too.
+Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too. Or open a [[fair|World’s Fair]] in the ${AGES[6]} and hold it for ${FAIR.open / 60} minutes.
 ## Last stand
 Outlive 12 waves of raiders. See [[stand|Last stand]].
 ## Story campaign
@@ -128,6 +197,8 @@ Select someone, then **right-click** where they should go or what they should do
 | A neighbour’s town | Traders start a [[trade|trade route]] |
 | An enemy | Soldiers attack |
 | A treasure, ruin, camp or shrine | They go there, ready to fight |
+| One of your stations | They go there [[rails|by train]], if that is quicker |
+| A library or factory | Villagers go in to study or work |
 - Hold \`Shift\` to line up several orders, one after the other.
 - The buttons at the bottom left do more. Point at one to read what it does; on a touch screen, hold it.
 - The letter on a button is its key. The rows are \`Q\` \`W\` \`E\` \`R\` \`T\`, then \`A\` \`S\` \`D\` \`F\` \`G\`, then \`Z\` \`X\` \`C\` \`V\` \`B\`.` },
@@ -189,7 +260,7 @@ The town centre takes everything.
 - Research upgrades at the mill, lumber camp and mining camp once you are in the ${AGES[2]}.
 - In peaceful games, several [[ref-discs|discoveries]] speed up gathering.
 ## Gold without mining
-[[trade|Trade routes]], [[shrines|hearth shrines]], [[comforts|happy homes]], treasure, and [[market|selling at the market]].` },
+[[trade|Trade routes]], [[shrines|hearth shrines]], [[comforts|happy homes]], treasure, and [[market|selling at the market]]. In the ${AGES[6]}, [[rails|trains]] and [[crates|factories]] bring a great deal.` },
     { id: 'farms', g: 'town', n: 'Farms', k: 'food farm field replant bare fallow harvest farmer no more berries', t: `
 A farm costs ${bc('farm')} and feeds one villager’s work for good.
 - Build it next to a [[b-mill|mill]] or the town centre. The villager who builds it starts farming.
@@ -209,7 +280,7 @@ Everyone except your Captain takes one place. The number beside the house icon s
 In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
     { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several', t: `
 1. Select one or more villagers.
-2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders, and **Great projects** (\`X\`) has the landmarks built in stages.
+2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders, and **Great projects** (\`X\`) has the landmarks built in stages. From the ${AGES[5]} on, **Age of Steam** has engines, railways and factories.
 3. Pick a building, then click the map. Green ground is fine, red is not.
 - **Faster:** send more villagers. Five build about three and a half times as fast as one.
 - **Several of the same:** hold \`Shift\` while you place them.
@@ -262,7 +333,7 @@ A good order of things:
 4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
 5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]], and [[roads|lay roads]] so that they can [[homes|grow]].
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]], or begin a [[projects|great project]].
-Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|seven ways to win]]. Pick the one you enjoy.
+Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|eight ways to win]]. Pick the one you enjoy.
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
     { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
@@ -328,7 +399,7 @@ Discoveries are the tree of ${Object.keys(DISC).length} ideas in a peaceful game
 - Each column needs its age. You cannot study a ${AGES[3]} idea in the ${AGES[2]}.
 - You can change your mind at any time. Progress is kept.
 - If nothing is chosen, the book glows. A little knowledge is saved up while you decide.
-- The last one, ${X('golden')}, wins the game. It needs all five ideas of the ${AGES[5]}.
+- The last one, ${X('golden')}, wins the game. It needs all four ideas of the ${AGES[6]}.
 See [[knowledge|getting knowledge faster]] and [[ref-discs|the full list]].` },
     { id: 'knowledge', g: 'peace', n: 'Getting knowledge faster', k: 'knowledge a minute research speed faster discoveries slow library libraries science study quicker', t: `
 The number under the discovery tree (\`K\`) shows how much knowledge you get each minute, and from where.
@@ -585,6 +656,8 @@ It stays yours after you leave, until somebody else claims it the same way. Othe
 | ${U('musketeer')} | Knights and most infantry | Skirmishers, royal guards, cannon |
 | ${U('dragoon')} | Archers, catapults and cannon | Spearmen, knights, royal guards |
 | ${U('cannon')} | Buildings, archers and musketeers | Cavalry, infantry up close |
+| ${U('landship')} | Soldiers of every kind | Cannon, rams, catapults |
+| ${U('repeater')} | Crowds of soldiers | Cannon, catapults, landships |
 ## Orders for soldiers
 - **Attack-move** (\`Q\`, then click): march and fight everything on the way. Use this for armies. A plain move walks past enemies.
 - **Patrol** (\`E\`): walk back and forth between two places and fight on the way.
@@ -689,10 +762,14 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 | Needs 2 different … buildings (1 of 2) | One more kind of building before the [[ages|next age]] |
 | No room for more people | Build a [[houses|house]] |
 | Not enough wood (or another) | [[gather|Gather]] or [[market|buy]] more |
+| Needs to be linked with another station first | Lay [[rails|track]] to a second station before you build a train |
+| Track cannot go there | Trees, water, a building or somebody else’s track is in the way |
+| No track leads there | The [[rails|station]] is not on the same line |
+| Raiders have torn up your track | It is laid again by itself once the place is quiet. See [[rails|railways]] |
 | Cannot build there | Something is in the way, or you have not explored there. See [[building|building]] |
 | A farm lies bare | You had less than 60 wood to replant. See [[farms|farms]] |
 | You already have one | Only one of each [[wonders|wonder]] and each [[projects|great project]] |
-| It has to stand beside open water | The ${B('harbour')} needs a shore. Golden tiles show where it can go |
+| It has to stand beside open water | The ${B('harbour')} and the ${B('dock')} need a shore. Golden tiles show where it can go |
 | Begin the next stage first | Select the [[projects|great project]] and press **Begin**, then send villagers |
 | Nobody is working on it | Your villagers are elsewhere. Press **Call five villagers** |
 | Nobody knows the way yet | Chart the land it names first. See [[voyages|great voyages]] |
@@ -711,6 +788,7 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 - **A cost is red:** you do not have enough of that yet.
 - **Villagers stand around:** what they were gathering ran out. Press \`.\` to find them.
 - **Nobody is being trained:** you are [[houses|out of room]], or something else is first in line.
+- **A train stands still:** its track is cut, you told it to wait, or there is no other station on its line. See [[rails|railways]].
 - **A trader stands still:** see [[trade|trade routes]].
 - **The Captain earns nothing:** they have to be close when it happens. See [[levels|levelling up]].
 - **The map is too dark, or too busy:** open **Sky and seasons** in the menu. You can keep it always day, and turn the seasons and the weather off.
@@ -721,7 +799,7 @@ Towns are kept in this browser on this computer, and clearing its site data dele
   ];
 
   /* ---------- pages made from the data ---------- */
-  const CLS = { bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers and skirmishers', inf: 'infantry' };
+  const CLS = { bld: 'buildings', cav: 'cavalry', spear: 'spearmen', arc: 'archers and skirmishers', inf: 'infantry', engine: 'landships' };
   const KIND = { u: 'Unit', b: 'Building', t: 'Upgrade', d: 'Discovery', s: 'Captain’s skill', p: 'Keepsake' };
   // What each building is for, in more words than its button has room for.
   const USES = {
@@ -753,23 +831,28 @@ Towns are kept in this browser on this computer, and clearing its site data dele
     cathedral: 'A square for the whole town, with a church that rises over the years: first the square, then the nave, two towers and at last a golden spire with bells. Homes nearby are happier, friendships grow faster, and in the end the bells please every home you have.',
     harbour: 'A quay on the water that grows into a port with warehouses, a lighthouse and tall ships. Homes nearby are happier, and trade brings more gold with nearly every stage.',
     watergarden: 'Lawns that become a long pool with fountains, a hall of glass for orange trees and a cascade. Homes nearby are happier, ten more people find room in your town, and in the end there are flowers at every door.',
+    engine: 'The first steam engine in town. It pumps, saws and hoists for everybody, and is the cheapest way into the Age of Steam. You need only one.',
+    station: 'Trains stop here. Build at least two, link them with track and build a train. Your villagers can bring any resource to a station, so it is also a fine outpost beside a distant gold vein.',
+    factory: 'Up to six villagers turn food and wood into crates, and trains sell them far away. In a war it also builds landships and repeating guns.',
+    dock: 'A steamship comes and goes by itself and brings the resource you choose. Crates that trains sell close to a dock go over the sea and bring half as much again. Its guns guard the shore in a war.',
+    fair: 'A palace of glass and iron with a great wheel. Trains fill it with crates, then it opens to the whole world, and that is a way to win.',
     statue: 'Brings 1 renown a minute, for up to four statues, and makes homes nearby happier.',
   };
   const helps = t => Object.keys(TECHS).filter(k => (TECHS[k].fx || []).some(m => m.u && (m.u === t || UNITS[t].cls.includes(m.u)) && (!m.has || UNITS[t][m.has]) && !(t === 'hero' && m.k === 'time')));
   const facts = l => l.filter(Boolean).map(([a, b]) => row(a, b)).join('\n');
   function unitPage(t) {
     const u = UNITS[t], at = t === 'trader' ? ['market'] : Object.keys(BUILDINGS).filter(b => (BUILDINGS[b].trains || []).includes(t));
-    return { id: 'u-' + t, g: 'ref', kind: 'u', art: ['u', t], n: u.n, k: 'unit train ' + (t === 'hero' ? 'hero' : '') + (UNITS[t].cls.includes('gun') ? 'gun guns gunpowder musket rifle' : t === 'cannon' ? 'gun guns gunpowder artillery' : '') + (t === 'trader' ? 'caravan merchant cart' : ''), t: `
+    return { id: 'u-' + t, g: 'ref', kind: 'u', art: ['u', t], n: u.n, k: 'unit train ' + (t === 'hero' ? 'hero' : '') + (UNITS[t].cls.includes('gun') ? 'gun guns gunpowder musket rifle' : ['cannon', 'landship'].includes(t) ? 'gun guns gunpowder artillery' + (t === 'landship' ? ' tank' : '') : '') + (t === 'trader' ? 'caravan merchant cart' : ''), t: `
 ${u.d}
 ${facts([at.length && ['Trained at', and(at.map(B))], at.length && ['Cost', cost(u.cost)], at.length && ['From', AGES[u.age]], at.length && ['Training', u.time + ' seconds'], ['Health', u.hp], u.heal ? ['Heals', u.heal + ' a second'] : u.atk ? ['Attack', u.atk] : null, u.rng && ['Range', u.rng + ' tiles'], ['Armour', `${u.ma} against blades, ${u.pa} against arrows`], ['Speed', u.spd], u.bonus && ['Extra damage', and(Object.keys(u.bonus).map(k => `${u.bonus[k]} against ${CLS[k]}`))], helps(t).length && ['Made stronger by', and(helps(t).map(T))]])}
-${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]].', trader: 'Peaceful games only. See [[trade|trade routes]].', wolf: 'Wolves guard [[treasure|lost treasure]]. They stay where they are.', villager: 'See [[gather|gathering]] and [[building|building]].' }[t] || 'These are the numbers before upgrades. See [[fight|fighting basics]].'}` };
+${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]].', trader: 'Peaceful games only. See [[trade|trade routes]].', wolf: 'Wolves guard [[treasure|lost treasure]]. They stay where they are.', villager: 'See [[gather|gathering]] and [[building|building]].', train: 'See [[rails|railways and trains]].', landship: 'Built in the [[steam|Age of Steam]]. See [[fight|fighting basics]].' }[t] || 'These are the numbers before upgrades. See [[fight|fighting basics]].'}` };
   }
   function bldPage(t) {
     const b = BUILDINGS[t], techs = Object.keys(TECHS).filter(k => TECHS[k].at === t);
     return { id: 'b-' + t, g: 'ref', kind: 'b', art: ['b', t], n: b.n, k: 'building build' + (b.marvel ? ' wonder marvel' : '') + (b.charm ? ' comfort' : '') + (b.project ? ' great project landmark stage' : ''), t: `
 ${t === 'wonder' ? 'In a conquest game, finish it and hold it for four minutes to win. In a peaceful game it is one of the seven wonders, and three of them win.' : USES[t] || b.d}
-${facts([[b.project ? 'Cost of the first stage' : 'Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : D.CITY_MENU.includes(t) ? 'Town' : b.project ? 'Great projects' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 5 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
-${b.disc ? 'Peaceful games only. ' : ''}${b.project ? 'See [[projects|great projects]] for all four stages.' : b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]], [[comforts|happy homes]] and [[homes|homes that grow]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
+${facts([[b.project ? 'Cost of the first stage' : 'Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], b.idea && ['In a peaceful game, discover first', X(b.idea)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : STEAM_MENU.includes(t) ? 'Age of Steam' : D.CITY_MENU.includes(t) ? 'Town' : b.project ? 'Great projects' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 5 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
+${b.disc ? 'Peaceful games only. ' : ''}${{ engine: 'See [[steam|the Age of Steam]].', station: 'See [[rails|railways and trains]].', factory: 'See [[crates|factories and crates]].', dock: 'See [[steam|the Age of Steam]].', fair: 'See [[fair|the World’s Fair]].' }[t] || ''}${STEAM_MENU.includes(t) ? '' : b.project ? 'See [[projects|great projects]] for all four stages.' : b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]], [[comforts|happy homes]] and [[homes|homes that grow]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
   }
   function techPage(t) {
     const q = TECHS[t], next = Object.keys(TECHS).filter(k => TECHS[k].req === t);
@@ -782,15 +865,15 @@ ${q.peace ? 'Peaceful games only. ' : ''}${q.at === 'university' ? 'See [[univer
     const q = DISC[t], way = path(t), next = Object.keys(DISC).filter(k => DISC[k].need.includes(t));
     return { id: 'd-' + t, g: 'ref', kind: 'd', icon: q.ic, n: q.n, k: 'discovery discover study knowledge' + (q.opens ? ' ' + q.opens.map(b => BUILDINGS[b].n).join(' ') : ''), t: `
 ${q.d}
-${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[5]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
+${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[6]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
 ${t === 'roads' ? 'This works everywhere, on [[roads|roads you lay]] and off them. ' : ''}Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
   }
   const table = (head, l) => [row(...head)].concat(l).join('\n');
   const LISTS = [
     { id: 'ref-units', g: 'ref', n: 'All units', k: 'list table units soldiers cost people', t: '\n' + table(['Unit', 'Cost', 'Age'], Object.keys(UNITS).filter(t => !['hero', 'wolf'].includes(t)).map(t => row(U(t), uc(t), AGES[UNITS[t].age].replace(' Age', '')))) + `\nThe ${U('trader')} belongs to peaceful games. You also have your ${U('hero')}, and there are ${link('u-wolf', 'wolves')} in the wild.` },
     { id: 'ref-blds', g: 'ref', n: 'All buildings', k: 'list table buildings cost structures', t: '\n' + table(['Building', 'Cost', 'Age'], Object.keys(BUILDINGS).filter(t => !isPeace(t)).map(t => row(B(t), bc(t), AGES[BUILDINGS[t].age].replace(' Age', '')))) + '\n## Peaceful games only\n' + table(['Building', 'Cost', 'Discover first'], Object.keys(BUILDINGS).filter(isPeace).map(t => row(B(t), bc(t), X(BUILDINGS[t].disc)))) },
-    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d + (TECHS[t].peace ? ' Peaceful games only.' : ''), B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the five ages, see [[ages|moving to the next age]].' },
-    { id: 'ref-discs', g: 'ref', n: 'All discoveries', k: 'list table discoveries tree', t: [1, 2, 3, 4, 5, 6].map(a => `\n## ${AGES[a] || 'The end of the road'}\n` + table(['Discovery', 'What it does', 'Needs'], Object.keys(DISC).filter(t => DISC[t].tier === a).map(t => row(X(t), DISC[t].d, and(DISC[t].need.map(X)) || 'Nothing')))).join('') },
+    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d + (TECHS[t].peace ? ' Peaceful games only.' : ''), B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the six ages, see [[ages|moving to the next age]].' },
+    { id: 'ref-discs', g: 'ref', n: 'All discoveries', k: 'list table discoveries tree', t: [1, 2, 3, 4, 5, 6, 7].map(a => `\n## ${AGES[a] || 'The end of the road'}\n` + table(['Discovery', 'What it does', 'Needs'], Object.keys(DISC).filter(t => DISC[t].tier === a).map(t => row(X(t), DISC[t].d, and(DISC[t].need.map(X)) || 'Nothing')))).join('') },
     { id: 'peoples', g: 'ref', n: 'Peoples', k: 'civilization civilisation faction nation choose people bonus ' + Object.values(PEOPLES).map(p => p.n).join(' '), t: `
 You choose your people on the title screen. Each has one advantage, and everything else is the same.
 ${Object.values(PEOPLES).map(p => `- **${p.n}:** ${p.d}`).join('\n')}

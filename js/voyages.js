@@ -143,7 +143,7 @@
   const charted = (s, p) => Object.keys(LANDS).filter(l => peek(s, p).been[l]).length;
   const finds = (s, p) => s.players[p].finds || {};
   const need = (sea, crew) => V.food[sea] - (crew.includes('cook') ? V.cook[sea] : 0); // crates of food for the whole way
-  const time = (sea, crew) => Math.round(V.leg[sea] * (crew.includes('pilot') ? V.pilot : 1)); // seconds each way, if nothing happens
+  const time = (sea, crew, P) => Math.round(V.leg[sea] * (crew.includes('pilot') ? V.pilot : 1) * (P && P.disc && P.disc.steamships ? D.DISC.steamships.sea : 1)); // seconds each way, if nothing happens
   const price = (crew, hold) => { const c = {}, add = (q, n) => { for (const r in q) c[r] = (c[r] || 0) + q[r] * n; }; for (const k of crew) add(CREW[k].cost, 1); for (const k of HOLD) if (hold[k]) add(CRATES[k].cost, hold[k]); return c; };
   function lock(s, p, id) { // why no ship can go there; null when one can
     const L = LANDS[id], S = peek(s, p), n = stage(s, p); if (!n) return 'Needs a Grand Harbour';
@@ -155,9 +155,9 @@
 
   /* ---------- the voyage ---------- */
   function marks(n) { return Array.from({ length: n }, (_, i) => (i + 1) / (n + 1)); }
-  function leg(s, v, dir) { // sets out; half of the food is eaten on each leg
+  function leg(s, v, dir, p) { // sets out; half of the food is eaten on each leg
     const L = LANDS[v.to], all = need(L.sea, v.crew), eat = dir === 'out' ? Math.ceil(all / 2) : Math.floor(all / 2), short = Math.max(0, eat - v.hold.food);
-    v.hold.food = Math.max(0, v.hold.food - eat); v.leg = dir; v.left = v.all = time(L.sea, v.crew) + short * V.hungry; v.marks = marks(dir === 'out' ? V.out[L.sea] : V.back[L.sea]); if (short) v.log.push({ k: 'hungry', n: short });
+    v.hold.food = Math.max(0, v.hold.food - eat); v.leg = dir; v.left = v.all = time(L.sea, v.crew, s.players[p]) + short * V.hungry; v.marks = marks(dir === 'out' ? V.out[L.sea] : V.back[L.sea]); if (short) v.log.push({ k: 'hungry', n: short });
   }
   function run(s, p) { // once a second
     const E = PC().of(s, p); if (!E.sea || !E.sea.ships.length) return; const S = state(s, p);
@@ -195,7 +195,7 @@
     for (const k in C.cost || {}) v.hold[k] -= C.cost[k]; if (C.find) { e.finds = C.find.slice(); v.got.finds.push(...C.find); } else if (a.node === 'bring') e.t = C.t; take(v, R.gain || {}); v.log.push(e); v.ask = null; v.at = s.tick;
     s.emit('voyage', { p, n: v.n, k: 'said' }); if (a.k !== 'land') return; if (a.node === 'first') return ask(s, p, v, 'land', a.id, 'bring');
     if (v.hold.goods) { const n = v.hold.goods, g = Math.round(n * V.sell[LANDS[v.to].sea] * (v.crew.includes('merchant') ? V.merchant : 1)); v.hold.goods = 0; v.got.res.g = (v.got.res.g || 0) + g; v.log.push({ k: 'sold', n, g }); }
-    leg(s, v, 'home'); if (v.late) { v.left = v.all = Math.max(10, v.all + v.late); delete v.late; }
+    leg(s, v, 'home', p); if (v.late) { v.left = v.all = Math.max(10, v.all + v.late); delete v.late; }
   }
   function home(s, p, S, v) { // everything is carried ashore
     const P = s.players[p], g = v.got, sea = LANDS[v.to].sea, fresh = !S.been[v.to]; S.been[v.to] = (S.been[v.to] || 0) + 1; S.ships.splice(S.ships.indexOf(v), 1);
@@ -223,7 +223,7 @@
     for (const k of HOLD) { const c = o.hold && o.hold[k]; hold[k] = Number.isInteger(c) && c > 0 ? c : 0; } if (HOLD.reduce((t, k) => t + hold[k], 0) > V.hold[n]) return `The hold takes only ${V.hold[n]} crates`;
     if (hold.food < need(sea, crew)) return `They need at least ${crates(need(sea, crew), 'food')}`;
     const c = price(crew, hold), m = s.missing(p, c); if (m) return 'Not enough ' + RES_NAME[m].toLowerCase(); s.pay(p, c);
-    const v = { n: S.ships.some(q => q.n === 0) ? 1 : 0, to: o.to, crew: crew.slice(), hold, log: [], got: { finds: [], res: {} }, ask: null, at: s.tick }; leg(s, v, 'out'); S.ships.push(v); S.n++;
+    const v = { n: S.ships.some(q => q.n === 0) ? 1 : 0, to: o.to, crew: crew.slice(), hold, log: [], got: { finds: [], res: {} }, ask: null, at: s.tick }; leg(s, v, 'out', p); S.ships.push(v); S.n++;
     s.emit('voyage', { p, n: v.n, k: 'sail', to: v.to, text: `${name(v)} has set sail` }); return true;
   }
 

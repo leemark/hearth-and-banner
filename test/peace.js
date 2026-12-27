@@ -1,5 +1,5 @@
 // node test/peace.js [seed] [size] [rivals] [level] : a bot plays a peaceful game and prints what it reached and when
-const SIM = require('../js/sim.js'), D = require('../js/data.js'), PEACE = require('../js/peace.js'), HOMES = require('../js/homes.js'), STORIES = require('../js/stories.js'), PROJECTS = require('../js/projects.js'), VOYAGES = require('../js/voyages.js');
+const SIM = require('../js/sim.js'), D = require('../js/data.js'), PEACE = require('../js/peace.js'), HOMES = require('../js/homes.js'), STORIES = require('../js/stories.js'), PROJECTS = require('../js/projects.js'), VOYAGES = require('../js/voyages.js'), RAILS = require('../js/rails.js');
 const [seed = 5, size = 'small', rivals = 1, level = 'normal'] = process.argv.slice(2), PPL = ['thornwick', 'eshar', 'sunmere', 'karhold'], NAMES = ['You', 'Lady Ysolde', 'Baron Hask', 'Queen Maerwen'];
 let s = new SIM.Sim({ map: 'green', size, seed: +seed, mode: 'peace', level: 'normal', players: PPL.slice(0, +rivals + 1).map((people, i) => ({ people, level: i ? 'normal' : level, name: NAMES[i] })) });
 const m = () => (s.tick / 1200).toFixed(1), log = [], t0 = Date.now(), P = () => s.players[0]; let hurt = 0; const grown = []; let feasts = 0;
@@ -26,10 +26,15 @@ for (let i = 0; i < 20 * 60 * 70 && Date.now() - t0 < 52000; i++) {
       if (!PROJECTS.feastLock(s, 0) && P().res.f > 6000) s.cmd(0, { c: 'feast' });
     }
   }
+  if (!process.env.NOFAIR && P().age > 5) { // the World's Fair: beside a station that is on a line, then the trains do the rest
+    const f = s.blds.find(b => b.p === 0 && b.t === 'fair'), vil = s.units.filter(u => u.p === 0 && u.t === 'villager'), st = RAILS.stations(s, 0).find(b => RAILS.linked(s, b).length);
+    if (f && !f.done && vil.filter(u => u.ord && u.ord.t === 'build' && u.ord.id === f.id).length < 5) s.cmd(0, { c: 'help', ids: vil.slice(0, 6).map(u => u.id), id: f.id });
+    if (!f && st && !P().fair && !s.lock(0, 'b', 'fair') && !s.missing(0, D.BUILDINGS.fair.cost)) out: for (let r = 5; r < 14; r++) for (let x = -r - 5; x <= r; x++) for (let y = -r - 5; y <= r; y++) if (s.canPlace(0, 'fair', st.x + x, st.y + y) && s.dist(st, st.x + x + 3, st.y + y + 3) < 10 && s.cmd(0, { c: 'build', ids: vil.slice(0, 6).map(u => u.id), t: 'fair', x: st.x + x, y: st.y + y }) === true) { log.push(m() + ' fair begun'); break out; }
+  }
   const h = s.heroOf(0), r = s.starts[1]; if (h && !Object.keys(s.peace.met).length && !h.ord) s.cmd(0, { c: 'move', ids: [h.id], x: r.x + 6, y: r.y + 6 });
 }
 console.log('seed', seed, size, 'stopped at', m() + 'm', 'real', ((Date.now() - t0) / 1000).toFixed(0) + 's', '| deaths outside the wild:', hurt, '\n ', log.join(' | '));
 for (const p of s.players) if (!p.wild) console.log('  p' + p.p, 'age', p.age, 'pop', p.pop, 'res', JSON.stringify(p.res, (k, v) => typeof v === 'number' ? Math.round(v) : v), 'disc', Object.keys(p.disc).length, 'renown', s.peace.fame[p.p].toFixed(0), 'earned', s.peace.earned[p.p].toFixed(0), 'know/m', s.peace.rate[p.p].toFixed(1), 'charm', s.peace.charm[p.p], 'homes', HOMES.counts(s, p.p).slice(1).join('/'), 'road', s.road.reduce((n, v) => n + (v === p.p + 1 ? 1 : 0), 0), 'traders', s.units.filter(u => u.p === p.p && u.t === 'trader').length, 'army', s.units.filter(u => u.p === p.p && D.UNITS[u.t].atk && u.t !== 'villager').length, 'civic', D.CITY_MENU.map(t => s.own(p.p, t)).join(''));
 console.log('  homes grown:', grown.join(' '), '| great projects:', PROJECTS.mine(s, 0).map(b => b.t + ' ' + b.stage + '/4').join(', ') || 'none', '| feast days:', feasts); console.log('  voyages:', VOYAGES.peek(s, 0).n, '| lands charted:', VOYAGES.charted(s, 0), '| finds:', Object.keys(P().finds || {}).join(' ') || 'none');
-console.log('  friendship', JSON.stringify(s.peace.f), 'stories', Object.entries(s.peace.told || {}).map(([k, t]) => k + (t.n > 1 ? 'x' + t.n : '')).join(' '), '| still open', JSON.stringify(Object.values(s.peace.tales || {}).map(t => t.id + (t.job ? ':' + t.job.k : ''))));
+console.log('  trains:', RAILS.trains(s, 0).length, '| stations:', RAILS.stations(s, 0).length, '| crates at the Fair:', (s.blds.find(b => b.p === 0 && b.t === 'fair') || {}).got || 0, '| the Fair:', P().fair ? 'held' : 'not yet'); console.log('  friendship', JSON.stringify(s.peace.f), 'stories', Object.entries(s.peace.told || {}).map(([k, t]) => k + (t.n > 1 ? 'x' + t.n : '')).join(' '), '| still open', JSON.stringify(Object.values(s.peace.tales || {}).map(t => t.id + (t.job ? ':' + t.job.k : ''))));
 if (process.env.SAVE) require('fs').writeFileSync(process.env.SAVE, JSON.stringify(s)); // a grown town, to look at in the page

@@ -31,6 +31,7 @@
     { id: 'renown', n: 'A town of renown', t: 'Reach 800 renown', now: (s, p = 0) => [Math.floor(s.peace.fame[p]), 800], win: 'They sing about your town in places you have never heard of.' },
     { id: 'works', n: 'Works of a lifetime', t: 'Finish two great projects', now: (s, p = 0) => [getProjects().finished(s, p).length, 2], win: 'Children who carried stones for the first stage bring their own children to see the last. Your town will be remembered for this.' },
     { id: 'world', n: 'The edge of the map', t: 'Chart all nine lands across the sea', now: (s, p = 0) => [getVoyages().charted(s, p), Object.keys(D.LANDS).length], win: 'There is no blank place left on your chart. Somewhere on every shore there is a child who can point to where your town is.' },
+    { id: 'fair', n: 'The whole world came', t: 'Hold a World’s Fair', now: (s, p = 0) => { const f = s.blds.find(b => b.p === p && b.t === 'fair' && b.done && !b.dead); return s.players[p].fair ? [D.FAIR.crates, D.FAIR.crates] : [f ? f.got || 0 : 0, D.FAIR.crates]; }, ok: (s, p = 0) => !!s.players[p].fair, win: 'They came by rail and by steamer, with trunks and children and questions. When the last lamp went out, everybody had seen something they will tell their grandchildren about.' },
   ];
   const met = (g, s, p) => { if (g.ok) return g.ok(s, p); const [a, b] = g.now(s, p); return b > 0 && a >= b; };
 
@@ -216,6 +217,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { say, who, scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
+  const PEACE = { say, who, scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, meet, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);

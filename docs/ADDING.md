@@ -58,7 +58,7 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 
 ## An age
 
-Rare, but the fifth age touched: `AGES` and the `ageN` upgrade in `data.js`; the arrays indexed by age in `ai.js` (`BASE`, `SOFT`, `ageVils`, `vilGoal`); wall, roof and clothing art; the clamps `min(5, …)` in both art files; the discovery tree in `ui.js`; and the guide's Ages pages. Campaign rivals stop at the fourth age on purpose (`ageUp`).
+Rare, but the fifth and sixth ages touched: `AGES` and the `ageN` upgrade in `data.js`; the arrays indexed by age in `ai.js` (`BASE`, `SOFT`, `ageVils`, `vilGoal`); wall, roof and clothing art; the clamps `min(5, …)` in both art files (the sixth age still uses the walls, roofs and clothes of the fifth); the discovery tree in `ui.js`; and the guide's Ages pages. Campaign rivals stop at the fourth age on purpose, and Easy rivals in conquest at the fifth (`ageUp`). A discovery of the last age has to come before `golden`, whose tier is always one more than the last age. A building that is free to everybody in a war but waits for a discovery in peace has `idea`, not `disc`.
 
 ## A discovery or a book (peaceful games)
 

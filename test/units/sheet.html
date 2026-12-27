@@ -4,7 +4,7 @@
 // ?m=dirs&t=footman,archer&a=2&z=3 | m=anim&t=..&d=0 | m=all | m=corpse | m=perf
 const q=new URLSearchParams(location.search),m=q.get('m')||'all',z=+(q.get('z')||3),age=+(q.get('a')||3),T=(q.get('t')||Object.keys(DATA.UNITS).join()).split(','),W=+(q.get('w')||1600),H=+(q.get('h')||1000);
 const c=document.getElementById('c');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#718c48';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';
-const F=d=>(d-1)*Math.PI/4,dr=(s,x,y,k=z)=>g.drawImage(s.c,x-s.ax*k,y-s.ay*k,s.w*k,s.h*k),big=t=>t=='ram'||t=='catapult'||t=='cannon';
+const F=d=>(d-1)*Math.PI/4,dr=(s,x,y,k=z)=>g.drawImage(s.c,x-s.ax*k,y-s.ay*k,s.w*k,s.h*k),big=t=>['ram','catapult','cannon','landship','repeater'].includes(t);
 const col=i=>DATA.COLORS[i%4];
 if(m=='dirs'){const cw=W/8;let y=0;T.forEach((t,i)=>{const h=(big(t)?56:t=='knight'||t=='scout'?52:40)*z;y+=h;for(let d=0;d<8;d++)dr(ART_UNITS.get(t,col(i),age,F(d),q.get('st')||'idle',+(q.get('f')||0),{v:i}),cw*(d+.5),y-10*z)})}
 if(m=='anim'){let y=0;const ds=(q.get('d')||'0').split(',').map(Number);T.forEach((t,i)=>ds.forEach(d=>{const h=(big(t)?56:t=='knight'||t=='scout'?52:42)*z;y+=h;let x=0;const cw=W/14;for(let f=0;f<14;f++)dr(ART_UNITS.get(t,col(i),age,F(d),f<8?'walk':'attack',f<8?f:f-8,{v:i}),cw*(f+.5),y-10*z)}))}
