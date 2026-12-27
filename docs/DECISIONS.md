@@ -12,6 +12,8 @@ What was chosen, so that nobody undoes it by accident. "Owner" marks a request o
 
 ## What was built, in order
 
+Each `#` is a pull request. Its description says what was checked and what was not. #8 and #9 show as closed, not merged, because #10 contained them.
+
 | When | What | Notes |
 |---|---|---|
 | 25th | The game, the Captain, exploration, the campaign | The owner chose a hero and places to explore, and left out random surprise events |
@@ -25,13 +27,16 @@ What was chosen, so that nobody undoes it by accident. "Owner" marks a request o
 | 26th | A fifth age, the Enlightenment (#5) | The owner chose a full age for both kinds of game |
 | 26th | Neighbours' stories (#9) | The owner asked for small stories with choices, such as a festival, a lost caravan or a bridge to build together, because later in a peaceful game there was little left to do with neighbours |
 | 26th | Homes that grow, roads, strolling townspeople, more than one saved town (#10) | The owner chose these three improvements together with the stories. The details below were judgement calls |
+| 26th | Browser tab icon (#7) | A red banner with a hearth fire |
+| 26th | Documents for whoever works on it next (#8) | The owner wants everything documented in the repository, so every change updates them |
+| 26th | The second player hears their own sounds (#11) | Until then, a friend who joined heard the host's news |
 
 ## Choices behind the rules
 
 - **The Wonder stays in the Crown Age**, although there is a later age.
 - **A golden age needs all five Enlightenment discoveries.** In bot games this moved that win from about 31 to 37 minutes.
 - **On Easy, rivals never train soldiers with guns or build bastions.** Campaign rivals stop at the Crown Age, so that the missions stay as they were tuned.
-- **Allies need four shared stories** (`BOND_NEED` in `stories.js`), because in bot games trade and gifts alone made every neighbour an ally by about 20 minutes. Bots now get there between 17 and 33 minutes, depending on the seed and the number of neighbours. Only neighbours run by the computer count, and allies in older saves stay allies.
+- **Allies need four shared stories** (`BOND_NEED` in `stories.js`), because in bot games trade and gifts alone made every neighbour an ally by about 20 minutes. Bots now get there between 17 and 33 minutes, depending on the seed and the number of neighbours. Only neighbours run by the computer count, and allies in older saves stay allies. The owner accepted this for now, to be looked at again after playing.
 - **Stories never punish.** They wait for ever, Not now is free, and a quarrel cannot cost a whole step of friendship. Only bandit country and wolves can hurt anybody.
 - **Stories ask for food where they can**, because peaceful towns pile it up. They only dent it: bots still have over 100,000 after 70 minutes.
 - **Homes never shrink,** even when a comfort or road goes. Losing something you built is what the owner dislikes about defending.
@@ -49,14 +54,14 @@ What was chosen, so that nobody undoes it by accident. "Owner" marks a request o
 
 ## Known problems
 
-Found while writing these documents and not fixed yet:
+Not fixed yet:
 
-- **Three checks in `test/view/play-peace.js` are out of date** since the fifth age. See [TESTING.md](TESTING.md).
-- **Browser test scripts look for Chrome only at its Windows path.** TESTING.md has a way round it.
+- **Food piles up late in a peaceful game,** beyond anything there is to spend it on. Stories and larger homes only use a little.
+- **Browser test scripts look for Chrome only at its Windows path.** [TESTING.md](TESTING.md) has a way round it.
 
 ## Not judged by a person yet
 
 - Sounds have only been measured, never tuned by ear. That includes muskets and cannon.
-- Two-player games have not been tried between two different networks.
-- Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad.
+- Two-player games have not been tried between two different networks, and the second player's sounds not between two real computers.
+- Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad. Drawing roads and reading the guide are the parts most worth trying.
 - Balance and pace: campaign difficulty, how strong a fully upgraded army feels, the length of the last age, how much scholars and books bring, how quickly discoveries come, how often neighbours tell a story, and how soon homes grow (from about 12 to 17 minutes in bot games).
