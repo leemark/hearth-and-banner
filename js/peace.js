@@ -9,6 +9,7 @@
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
   const getHomes = () => root.HOMES || require('./homes.js');
+  const getProjects = () => root.PROJECTS || require('./projects.js');
   const { UNITS, BUILDINGS, DISC, BOOKS } = D, { hyp, atan2 } = D.EXACT;
   const TALES = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
@@ -27,6 +28,7 @@
     { id: 'friends', n: 'One table', t: 'Become allies with every neighbour', now: (s, p = 0) => { const l = others(s, p); return [l.filter(q => rank(s, p, q) >= 3).length, l.length]; }, win: 'There is no border left that anybody bothers to guard. The roads are full of friends.' },
     { id: 'trade', n: 'Merchant town', t: 'Earn 3,000 gold from trade routes', now: (s, p = 0) => [Math.floor(s.peace.earned[p]), 3000], win: 'Your coins are taken everywhere and your carts are known on every road.' },
     { id: 'renown', n: 'A town of renown', t: 'Reach 800 renown', now: (s, p = 0) => [Math.floor(s.peace.fame[p]), 800], win: 'They sing about your town in places you have never heard of.' },
+    { id: 'works', n: 'Works of a lifetime', t: 'Finish two great projects', now: (s, p = 0) => [getProjects().finished(s, p).length, 2], win: 'Children who carried stones for the first stage bring their own children to see the last. Your town will be remembered for this.' },
   ];
   const met = (g, s, p) => { if (g.ok) return g.ok(s, p); const [a, b] = g.now(s, p); return b > 0 && a >= b; };
 
@@ -145,14 +147,14 @@
   // Different kinds of pleasant places near a home; four are enough for anybody.
   function charmOf(s, b) {
     const x = b.x + b.sz / 2, y = b.y + b.sz / 2, k = new Set();
-    for (const c of s.blds) { const t = BUILDINGS[c.t].charm; if (t && c.p === b.p && c.done && !c.dead && !k.has(t) && hyp(c.x + c.sz / 2 - x, c.y + c.sz / 2 - y) <= CHARM_R + c.sz / 2) k.add(t); }
+    for (const c of s.blds) { const t = BUILDINGS[c.t].charm; if (c.stage) { if (c.p === b.p && !c.dead) { const far = hyp(c.x + c.sz / 2 - x, c.y + c.sz / 2 - y) - c.sz / 2; for (const q of getProjects().charms(c)) if (far <= getProjects().reach(c, q)) k.add(q); } } else if (t && c.p === b.p && c.done && !c.dead && !k.has(t) && hyp(c.x + c.sz / 2 - x, c.y + c.sz / 2 - y) <= CHARM_R + c.sz / 2) k.add(t); }
     return [...k].slice(0, 4);
   }
   function charm(s, p) { let n = 0; for (const b of s.blds) if (b.p === p && b.t === 'house' && b.done && !b.dead) { b.ch = charmOf(s, b); n += b.ch.length; } s.peace.charm[p] = n; }
 
   function fameRate(s, p) {
     const P = s.players[p], n = t => s.own(p, t, true);
-    return s.peace.charm[p] * .1 + getHomes().sum(s, p, 'fame') + Math.min(3, n('library')) * .5 + Math.min(4, n('statue')) + marvels(s, p).length * 8 + (P.age - 1) + s.sites.filter(t => t.t === 'shrine' && t.owner === p).length * 2 + others(s, p).reduce((k, q) => k + rank(s, p, q), 0);
+    return s.peace.charm[p] * .1 + getHomes().sum(s, p, 'fame') + Math.min(3, n('library')) * .5 + Math.min(4, n('statue')) + marvels(s, p).length * 8 + getProjects().raised(s, p) * D.PROJECT_FAME + (P.age - 1) + s.sites.filter(t => t.t === 'shrine' && t.owner === p).length * 2 + others(s, p).reduce((k, q) => k + rank(s, p, q), 0);
   }
 
   /* ---------- once a second ---------- */

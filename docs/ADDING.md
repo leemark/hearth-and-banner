@@ -15,7 +15,7 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 ## A building
 
 1. `BUILDINGS` in `js/data.js`. `sz` is its side in tiles, `drop` the resources it accepts, `gar` how many fit inside, `pop` the room it gives.
-2. A menu page: `BUILD_MENU`, `WALL_MENU` (the Defence tab) or `CITY_MENU` (the Town tab, peaceful games only). A page has **15 slots** and `BUILD_MENU` is full, so a sixteenth entry would never be seen.
+2. A menu page: `BUILD_MENU`, `WALL_MENU` (the Defence tab) or `CITY_MENU` (the Town tab, peaceful games only; it is nearly full too). A page has **15 slots** and `BUILD_MENU` is full, so a sixteenth entry would never be seen.
 3. Art in `js/art-buildings.js`: a function in `B`, an entry in `META` (height, masses for the scaffolding, smoke, flags, shadow), and `MIN_AGE`. Without `META` it is drawn as a **house**. Give it a look for every age it can stand in.
 4. `USES` in `js/guide.js`: a sentence or two on what it is for.
 5. Rivals build only what `js/ai.js` names: `HANDS` (how many builders), `military`, `civics` or the `order` of a style.
@@ -27,6 +27,14 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 - **Another step for homes:** an entry in `HOMES` in `data.js`, whose `goods` name the building behind each good. Then a sprite with its `META`, `MIN_AGE` and `SZ` in `art-buildings.js`, its name in `HOME` (`view.js`), and the loop over steps in `run` (`homes.js`). The realm window, the house panel and the guide pages `homes` and `houses` name the steps.
 - **Another comfort:** `CHARMS` in `data.js` and `charm` on the building. A manor needs four, so more kinds make manors easier.
 - Play it with `node test/peace.js 5 medium 2` and look at "homes grown".
+
+## A great project, or a stage of one
+
+1. **The building:** an entry in `BUILDINGS` in `data.js` with `project: 1`, `disc` and `charm` (that of the first stage), and its name in `PROJECT_MENU`. `shore: 1` makes it stand beside open water.
+2. **Its stages** in `PROJECTS` in `data.js`. Every stage should change something the player can see and something they can use. A stage can bring a `charm`, `fx` and `pop`; the panel, the guide tables and the win count follow by themselves. The hint in `d` has to say what `fx` does.
+3. **Art** in `art-buildings.js`: one function that takes the stage, and sprites named with the stage number (`harbour1` to `harbour4`), each with its `META`; its name in `PROJECT`, and its size in `SZ` when it is not 6. While `bare` is on, draw only the new part unfinished. The code around `artOf` counts on four stages.
+4. **Words:** `USES` in `guide.js`. Its drawing extras, such as the harbour's boats, are in the "life around the great projects" part of `view.js`.
+5. `node test/peace.js 5 medium 2`, then the same with `NOWORKS=1`, shows how much food it takes and when stages are finished.
 
 ## An upgrade
 

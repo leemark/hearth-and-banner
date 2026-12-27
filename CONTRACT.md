@@ -5,7 +5,7 @@ The technical reference: what each file owns, its fields, orders, events and fun
 Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, campaign, homes, peace, stories, guide, art-terrain, art-buildings, art-roads, art-units, folk, audio, view, ui, net, main.
+Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, guide, art-terrain, art-buildings, art-roads, art-units, folk, audio, view, ui, net, main.
 
 | file | global | what it does | runs in node |
 |---|---|---|---|
@@ -15,6 +15,7 @@ Script order: data, mapgen, sim, ai, campaign, homes, peace, stories, guide, art
 | js/ai.js | AI | computer players | yes |
 | js/campaign.js | CAMPAIGN | the six missions | yes |
 | js/homes.js | HOMES | homes that grow, and roads (peaceful games) | yes |
+| js/projects.js | PROJECTS | great projects built in stages, and feast days (peaceful games) | yes |
 | js/peace.js | PEACE | peaceful games: discoveries, friendship, trade, renown | yes |
 | js/stories.js | STORIES | the stories neighbours tell in peaceful games | yes |
 | js/guide.js | GUIDE | help pages and their search | yes |
@@ -112,6 +113,18 @@ Peaceful games only. `PEACE.run` calls `HOMES.run(sim, P)` once a second for eac
 - **Townspeople:** `FOLK.update(sim, seconds, sees)` returns the people to draw. They are not saved, cannot be selected, and differ between two friends' screens.
 - **Tests:** `homes` in sim.test.js; `test/net.js` lays roads in a shared world; `test/peace.js` prints homes and roads.
 
+## Great projects (js/projects.js, `PROJECTS`)
+Landmarks of peaceful games, raised in four stages by villagers. The numbers are `PROJECTS`, `PROJECT_REACH`, `PROJECT_FAME`, `PROJECT_MENU` and `FEAST` in data.js (`DATA.PROJECTS` is the table, the global `PROJECTS` is the module). The building itself is an entry in `BUILDINGS` with `project: 1`, whose cost and time are those of the first stage.
+- **Building fields:** `stage` (stages finished, 1 to 4; set when the foundation is done) and `step` (0 to 1 while people work on the next one, missing otherwise). `!b.done` is still only the first stage. Code that asks "does this need builders" has to look at `!b.done || b.step != null`.
+- **A stage** has `n`, `age`, `cost` (paid once when it begins), `time` (seconds of one villager), `fame` (renown at once) and any of `charm` (a comfort from `CHARMS`), `fx` (as for discoveries, added in `sim.fx`) and `pop` (added by `room` in `sim.count()`). What earlier stages bring stays while the next is built.
+- **Comforts** come from `charms(b)` and reach `reach(b, kind)` tiles from its edge, further with every stage. `bells` reach the whole map.
+- **Shore:** a building with `shore: 1` may only stand where `shore(sim, x, y, sz)` finds open water: it returns the side the water is on (0 +x, 1 +y, 2 -x, 3 -y) or -1.
+- **Commands:** `stage {b}` begins the next stage; `help {ids, id}` sends builders, as for a foundation. `feast` holds a feast day: it needs a finished project, costs `feastCost` and sets `player.feast`, the tick from which the next is allowed.
+- **Events:** `stage{p,id,t,n,last,x,y}` a stage is finished, `feast{p}`. A later stage that begins sends `placed`, as a foundation does.
+- **Winning:** two finished projects are the sixth goal, `works`. Computer towns do not build projects.
+- **Drawing:** the sprites are `cathedral1` to `cathedral4` and so on, chosen by `artOf(b)` in view.js; the plain name gives the finished one, for icons and placing. Work in progress shows the next stage with scaffolding around the new part only. `haven(b)` in view.js finds room for the harbour's pier (`ART_BUILDINGS.pier`), its moored boats and the ship that sails out and back (`ART_BUILDINGS.ship(kind, side, color)`). These, the birds and the flowers at the doors (`bloom`) are only drawn: the rules know nothing of them, nobody can walk on the pier, and two friends may see the ship in different places. A feast uses the drawing of a fair, `sim.peace.fest`.
+- **Tests:** `projects` in sim.test.js; `test/net.js` finishes one and holds a feast in a shared world; `test/peace.js` prints stages and feast days.
+
 ## Neighbour stories (js/stories.js, `STORIES`)
 Small tales with choices, told by computer-run towns in peaceful games. No DOM, and exactly repeatable like the rest of the sim. `PEACE.run` calls `STORIES.run(sim, p, E)` once a second for each person.
 - **The words and choices are data** in `ALL`; the comment above it lists every field. To add a story, add an entry: `nodes.start` with a `line` (spoken), a `text` and 2 to 4 `choices` (ending with `OFF`, so the person can say Not now). A choice either ends the story (`gain` and `say`), or leads on (`to`), and may first need a `job`. Then run `node test/stories.js`, which plays every answer of every story to its end. New lasting rewards go in `DATA.BOONS`, new places in `DATA.SITES` plus a drawing in `SITE` and `SITE_SZ` (art-buildings.js) and a size in `SITE_R` (view.js).
@@ -133,7 +146,7 @@ Help pages and search, no DOM. Hand-written pages are in `PAGES`; every unit, bu
 ## Playing together (js/net.js)
 - The host's browser owns the clock. It applies every order at once, logs `[tick, player, order]` and streams it; the guest runs the same sim and steps only up to the newest tick it has heard of. Joining, rejoining and repair all send the whole world (`sim.adopt`). A hash every 100 ticks finds drift.
 - Both people save the world under `hearth-and-banner-shared-CODE`, with their seat (`me`) and its past. Either can reopen it: whoever claims the code first is the host, whatever their seat, and the other one calls. `compare()` in net.js picks the copy to go on with from the two pasts, or asks both people. A reopened world rests until both are there, unless someone carries on alone (`NET.alone`).
-- So the sim must be exactly repeatable: no `Math.random`, `Date`, `Math.sin/cos/atan2/hypot` or viewer state in sim/ai/peace/homes/stories. Use `DATA.EXACT` and `sim.rand()`. (mapgen and campaign do use `Math.cos` and the like. That is safe only because the host makes the map and sends the whole world, and missions are for one player.)
+- So the sim must be exactly repeatable: no `Math.random`, `Date`, `Math.sin/cos/atan2/hypot` or viewer state in sim/ai/peace/homes/projects/stories. Use `DATA.EXACT` and `sim.rand()`. (mapgen and campaign do use `Math.cos` and the like. That is safe only because the host makes the map and sends the whole world, and missions are for one player.)
 - `sim.me` is who is looking (0, or 1 for a guest) and is never saved. Never assume player 0 in ui/view/main. `sim.fog` is the viewer's; rules use `sim.fogs[p]` and `sim.saw(e)`. `players[i].human` marks a person other than player 0. `PEACE.of(sim, p)` is a person's own goals, meetings and requests.
 - All orders go through `GAME.cmd`. In a shared world it can only report a refusal later, as a toast.
 - Tests: `node test/net.js [seed] [minutes]`, and `node --experimental-websocket test/view/friend.js outPrefix [phone|again]` (two browser profiles through the real service).

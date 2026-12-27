@@ -68,8 +68,36 @@
     glasshouse: { n: 'Glass Garden', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { f: 400, w: 400, g: 700 }, time: 130, age: 5, los: 7, disc: 'botany', charm: 'garden', marvel: 1, fx: [{ g: 'f', x: 1.2 }, { know: 5 }], d: 'A wonder. Plants from every shore under one roof. Food comes in 20% faster, with 5 more knowledge a minute.' },
     opera: { n: 'Grand Opera', sz: 4, hp: 3000, ma: 3, pa: 10, cost: { w: 400, g: 700, s: 500 }, time: 130, age: 5, los: 7, disc: 'freetrade', charm: 'art', marvel: 1, fx: [{ warm: 1.3 }, { trade: 1.2 }], d: 'A wonder. People travel far to listen. Friendships grow 30% faster and trade routes bring 20% more gold.' },
   });
+  /* Great projects of peaceful games (js/projects.js): landmarks raised in four stages. The first stage is the building's own cost and time.
+     charm: what a stage adds for homes nearby. fx: effects as for discoveries. pop: room for more people. fame: renown when the stage is done. */
+  const PROJECTS = {
+    cathedral: { stages: [
+      { n: 'The square', age: 3, cost: { f: 1200, w: 300, s: 150 }, time: 140, fame: 30, charm: 'art', d: 'A paved square with lime trees and a tall column, where everybody meets.' },
+      { n: 'The nave', age: 3, cost: { f: 3000, w: 600, g: 400, s: 150 }, time: 220, fame: 45, charm: 'faith', d: 'A great hall with a rose window. Homes in reach count it as a chapel.' },
+      { n: 'The twin towers', age: 4, cost: { f: 6000, g: 900, s: 200 }, time: 300, fame: 60, fx: [{ warm: 1.2 }], d: 'Seen from every road, so visitors find their way. Friendships grow 20% faster.' },
+      { n: 'The great bells', age: 4, cost: { f: 10000, w: 400, g: 1500 }, time: 380, fame: 90, charm: 'bells', d: 'A golden spire and bells that please every home in your town, however far away.' }] },
+    harbour: { stages: [
+      { n: 'The quay', age: 3, cost: { f: 1200, w: 500 }, time: 140, fame: 30, charm: 'market', d: 'A timber quay with fishing boats. Homes in reach count it as a market.' },
+      { n: 'The warehouses', age: 3, cost: { f: 3000, w: 900, g: 300 }, time: 220, fame: 45, fx: [{ trade: 1.1 }], d: 'Brick stores and a crane. Trade routes bring 10% more gold.' },
+      { n: 'The lighthouse', age: 4, cost: { f: 6000, w: 600, g: 800, s: 200 }, time: 300, fame: 60, charm: 'company', fx: [{ u: 'trader', k: 'spd', x: 1.1 }], d: 'A light for ships and an inn for sailors. Traders travel 10% faster, and homes in reach have company.' },
+      { n: 'The tall ships', age: 4, cost: { f: 10000, w: 1500, g: 1200 }, time: 380, fame: 90, fx: [{ trade: 1.2 }, { know: 6 }], d: 'Ships from far shores, with goods and new ideas. Trade routes bring 20% more gold, and there is 6 more knowledge a minute.' }] },
+    watergarden: { stages: [
+      { n: 'The lawns', age: 3, cost: { f: 1500, w: 200, g: 100 }, time: 140, fame: 30, charm: 'garden', d: 'Lawns, flower beds and avenues of trees.' },
+      { n: 'The long pool', age: 3, cost: { f: 3500, w: 300, s: 150 }, time: 220, fame: 45, charm: 'water', d: 'A pool with a row of fountains. Homes in reach have fresh water.' },
+      { n: 'The orangery', age: 4, cost: { f: 6500, w: 500, g: 800 }, time: 300, fame: 60, pop: 10, d: 'Orange trees under glass. People move to your town for it: there is room for 10 more.' },
+      { n: 'The cascade', age: 4, cost: { f: 11000, g: 1200, s: 200 }, time: 380, fame: 90, charm: 'art', fx: [{ knowx: 1.1 }], d: 'Water falls from terrace to terrace, and every home in town is given flowers. Knowledge comes in 10% faster.' }] },
+  };
+  const PROJECT_REACH = 3, PROJECT_FAME = 3; // tiles further that each stage pleases homes, renown a minute for each stage
+  const FEAST = { head: 60, least: 1000, time: 80, wait: 240, fame: 40, warm: 4 }; // food for each person and at least, how long it lasts, seconds until the next, renown, friendship
+  const PROJECT_MENU = ['cathedral', 'harbour', 'watergarden'];
+  Object.assign(BUILDINGS, {
+    cathedral: { n: 'Cathedral Square', sz: 6, hp: 4500, ma: 3, pa: 10, age: 3, los: 8, disc: 'sculpture', charm: 'art', project: 1, d: 'A great project in four stages: a square, a nave, twin towers and a golden spire with bells. Homes nearby are happier, and in the end every home in town.' },
+    harbour: { n: 'Grand Harbour', sz: 5, hp: 4500, ma: 3, pa: 10, age: 3, los: 10, disc: 'caravans', charm: 'market', project: 1, shore: 1, d: 'A great project in four stages: a quay, warehouses, a lighthouse and tall ships. It has to stand beside open water. Trade brings more gold.' },
+    watergarden: { n: 'Water Gardens', sz: 6, hp: 3000, ma: 2, pa: 8, age: 3, los: 6, disc: 'terraces', charm: 'garden', project: 1, d: 'A great project in four stages: lawns, a long pool, an orangery and a cascade. Homes nearby are happier, and more people can live in your town.' },
+  });
+  for (const t of PROJECT_MENU) { const S = PROJECTS[t].stages[0]; BUILDINGS[t].cost = S.cost; BUILDINGS[t].time = S.time; }
   BUILDINGS.chapel.charm = 'faith'; BUILDINGS.market.charm = 'market'; BUILDINGS.wonder.charm = 'art'; BUILDINGS.wonder.marvel = 1; BUILDINGS.university.charm = 'learning';
-  const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful', company: 'a coffee house' };
+  const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful', company: 'a coffee house', bells: 'the great bells' };
   /* Homes in peaceful games: cottage, townhouse, manor. To become one: age, comforts near, a road, a building that makes each of
      the goods, and the cost once. What it brings: pop (more room than a house has), know (knowledge) and fame (renown) a minute. */
   const HOMES = [null, { n: 'Cottage' },
@@ -91,10 +119,10 @@
     roads: { n: 'Paved roads', tier: 2, row: 3, need: ['wheel'], cost: 30, ic: 'road', d: 'Villagers and traders walk 15% faster.', fx: [{ u: 'villager', k: 'spd', x: 1.15 }, { u: 'trader', k: 'spd', x: 1.15 }] },
     stonecraft: { n: 'Stonecraft', tier: 2, row: 4, need: ['pottery'], cost: 30, ic: 's', d: 'You can build fountains, and stone is quarried 20% faster.', fx: [{ g: 's', x: 1.2 }], opens: ['fountain'] },
     philosophy: { n: 'Philosophy', tier: 3, row: 0, need: ['writing'], cost: 55, ic: 'book', d: 'Knowledge comes in 15% faster. You can build the Grand Archive.', fx: [{ knowx: 1.15 }], opens: ['archive'] },
-    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Food is gathered 10% faster. You can build the Hanging Orchard.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard'] },
+    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Food is gathered 10% faster. You can build the Hanging Orchard and begin the Water Gardens.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard', 'watergarden'] },
     guilds: { n: 'Guilds', tier: 3, row: 2, need: ['coinage'], cost: 55, ic: 'men', d: 'Wood and gold are gathered 15% faster.', fx: [{ g: 'w', x: 1.15 }, { g: 'g', x: 1.15 }] },
-    caravans: { n: 'Caravans', tier: 3, row: 3, need: ['coinage', 'roads'], cost: 55, ic: 'horse', d: 'Trade routes bring 25% more gold. You can build the Great Exchange.', fx: [{ trade: 1.25 }], opens: ['exchange'] },
-    sculpture: { n: 'Sculpture', tier: 3, row: 4, need: ['stonecraft'], cost: 55, ic: 'star', d: 'You can raise statues.', opens: ['statue'] },
+    caravans: { n: 'Caravans', tier: 3, row: 3, need: ['coinage', 'roads'], cost: 55, ic: 'horse', d: 'Trade routes bring 25% more gold. You can build the Great Exchange and begin the Grand Harbour.', fx: [{ trade: 1.25 }], opens: ['exchange', 'harbour'] },
+    sculpture: { n: 'Sculpture', tier: 3, row: 4, need: ['stonecraft'], cost: 55, ic: 'star', d: 'You can raise statues and begin Cathedral Square.', opens: ['statue', 'cathedral'] },
     astronomy: { n: 'Astronomy', tier: 4, row: 0, need: ['philosophy'], cost: 90, ic: 'star', d: 'Shows the whole map. You can build the Star Tower.', map: 1, opens: ['observatory'] },
     medicine: { n: 'Medicine', tier: 4, row: 1, need: ['philosophy', 'terraces'], cost: 90, ic: 'light', d: 'Every house has room for one more person.', room: 1 },
     envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast.', fx: [{ warm: 1.5 }] },
@@ -267,6 +295,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, CITY_MENU, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
