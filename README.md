@@ -66,8 +66,10 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/campaign.js` the missions, and `js/net.js` playing with a friend.
 
-Tests: `node test/sim.test.js` (rules), `node test/guide.js` (the guide: links, searches and numbers), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
+To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
+
+Tests: `node test/sim.test.js` (rules), `node test/guide.js` (the guide) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
 
 Games save themselves every minute and when you leave the page; use Continue on the title screen.

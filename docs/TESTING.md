@@ -1,0 +1,100 @@
+# Testing
+
+All tests are plain Node scripts. There is nothing to install, and no test runner. Run them from the top folder of the repository. Node 22 works.
+
+## Always
+
+| Command | Checks | Takes |
+|---|---|---|
+| `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
+| `node test/guide.js` | Guide links, coverage, what searches find, numbers repeated from the rules | 2 s |
+| `node test/net.js [seed] [minutes]` | Two worlds joined by a slow pretend line stay identical, notice drift and repair it | 2 s |
+
+`node test/sim.test.js peace library` runs only those checks, and `node test/sim.test.js not campaign` runs all but that one. The names are the functions in the file.
+
+## When the change calls for it
+
+These print results to compare with those from before your change. Most do not fail by themselves. Each stops itself within about a minute.
+
+| Command | Use it for |
+|---|---|
+| `node test/world/mapgen.test.js [seeds]` | Maps: fair starts, everything reachable. This one does fail |
+| `node test/campaign.js embers easy` | A bot plays a mission: `embers`, `road`, `pass`, `fires`, `keep` or `banner`, at `easy`, `normal` or `hard` |
+| `node test/games.js green small normal,normal 5` | One computer-versus-computer game: map, size, levels, seed |
+| `bash test/ai/batch.sh [minutes]` | Six such games, two at a time, with ages, idle time and thinking time |
+| `node test/ai/run.js levels=normal,hard map=dune seed=3 min=30` | The same in detail, with what rivals own and spend. `v=0` prints only the summary |
+| `node test/ai/save.js` | Saves half way through a game, loads and plays on |
+| `node test/peace.js 5` | A bot plays a peaceful game: when discoveries, wonders and wins come |
+| `node test/stand.js easy hard 3` | A computer player survives Last stand: strength of the waves, of the player, seed |
+| `node test/perf.js`, `node test/profile.js 14` | Time for each tick in a big battle, and where the time goes |
+
+When rivals, costs or effects change, play several seeds before and after. One game says little.
+
+`test/ai/BUGS.md` is a note from early in the project. The first problem in it, units freezing at corners, is fixed (`corners` in `sim.test.js`), and so is the second (`o.d` in `gather`).
+
+## In a browser
+
+Anything on the screen needs a look at the real page, at desktop size (1366 by 768) and phone size (390 by 844, with touch). `node test/serve.js 8080` serves the folder; opening `index.html` as a file works too. In the page's console `GAME`, `VIEW`, `UI`, `DATA` and `GAME.sim` are all within reach, so a script can set up any scene.
+
+Where Playwright is installed, this starts a game, runs it on for a while, and takes a picture. Save it outside the repository.
+
+```js
+// node look.js /path/to/hearth-and-banner out.png
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1366, height: 768 } }), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto('file://' + process.argv[2] + '/index.html');
+  await p.waitForFunction(() => window.GAME && GAME.sim);
+  await p.evaluate(() => {
+    GAME.start({ map: 'green', size: 'small', opponents: 1, level: 'easy', people: 'thornwick', rich: true, seed: 77, mode: 'peace' });
+    const s = GAME.sim; for (let i = 0; i < 600; i++) s.step(); // half a minute of play at once
+    VIEW.select([s.blds.find(b => b.p === 0 && b.t === 'tc').id]);
+  });
+  await p.waitForTimeout(800); await p.screenshot({ path: process.argv[3] });
+  console.log('errors', errors); await b.close();
+})();
+```
+
+### Scripts that click through the real page
+
+| Command | What it plays |
+|---|---|
+| `node --experimental-websocket test/view/play.js MODE out` | `desk`, `touch`, `hero`, `campaign`, `peace` or `peacetouch`, with real mouse and touch input. Pictures go to `out-*.png` |
+| `node --experimental-websocket test/view/friend.js out [phone\|again]` | Two browsers meet through a real invite link. Needs the internet: the PeerJS library and its public service |
+| `node test/view/rt.js out` | Frame rate. Only means something on a computer with a graphics chip |
+| `node test/audio/run.js` | Loudness and length of every sound |
+| `node test/ui/shoot.js folder town@1366x768 real:town@390x844` | Pictures of the interface, with pretend (`town`) or real game data. It rewrites `test/ui/mock.html` and `real.html` from `index.html` |
+
+In `play.js`, look at the last line: `errors [] failed 0`. The script ends normally even when checks fail.
+
+**Known failures.** `peace` and `peacetouch` report three, all because `play-peace.js` was not updated for the fifth age: "tree opens and pauses" expects 19 discoveries and there are 24, "town page" expects 9 buttons and there are 12, and "winning" starts the golden age 0.1 short of its old cost of 150, which is now 200. The game itself is right. "Garden placed" also failed once on a busy computer and passed when run again.
+
+### Away from Windows
+
+These scripts start Chrome from its usual Windows path. Elsewhere, put a small stand-in at that same path, inside a **copy** of the repository, and run them from there:
+
+```sh
+cp -r . /tmp/hb && cd /tmp/hb
+D="C:/Program Files/Google/Chrome/Application"; mkdir -p "$D"
+cat > "$D/chrome.exe" <<'EOF'
+#!/bin/sh
+for x in "$@"; do shift; case "$x" in --use-angle=*) ;; *) set -- "$@" "$x" ;; esac; done
+exec "${CHROME:-/opt/pw-browsers/chromium}" --no-sandbox "$@"
+EOF
+chmod +x "$D/chrome.exe"
+node --experimental-websocket test/view/play.js desk /tmp/hb/desk
+```
+
+Set `CHROME` to your own Chrome or Chromium. The default is where Claude Code's cloud containers keep it. `friend.js` cannot connect from a container whose network blocks `cdn.jsdelivr.net` or the PeerJS service; `test/net.js` covers the shared world without a connection.
+
+### Sheets for looking at art
+
+Open these as files, or load them with Playwright and take a picture after a few seconds. The `shot.sh` scripts beside them do that on Windows.
+
+| Page | Options |
+|---|---|
+| `test/buildings/sheet.html` | `?t=castle,house&a=5&z=2`: types, age, zoom |
+| `test/units/sheet.html` | `?t=knight&a=3&st=walk&z=3`: types, age, `idle`, `walk`, `attack` or `work`, zoom |
+| `test/world/page.html` | `?map=frost&s=5&z=1`: a map, its seed, zoom |
+| `test/view/index.html` | `#town,green,7`: a scene (`town`, `battle`, `fire`, `fog`, `place`, `input`, `perf`), map, seed |
