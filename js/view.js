@@ -143,7 +143,7 @@
     if (n > .03) for (const it of order) {
       const e = it.e, near = it.k !== 'r' && it.k !== 'b' && fogAt(e.x, e.y) === 2; if (it.k === 'b') { if (e.done && e.hp / maxHp(e) < .6) lamps.push({ x: it.x, y: it.y + e.sz * 14, r: 60 + e.sz * 34, a: n * (.65 + .1 * Math.sin(now / 90 + e.id)), c: '255,136,56' }); continue; } if (!near) continue;
       if (e.t === 'lamp') { it.gl = FLAME; it.ga = clamp(n * 1.4 - hash(e.id, 6) * .4, 0, 1); lamps.push({ x: it.x, y: it.y, r: 84, a: it.ga * .58 * pale }); }
-      else if (it.k === 'f') { if (hash(e.id, 8) < .6 && e.k > .9) { it.gl = LANTERN; it.ga = n * e.a; lamps.push({ x: it.x + 5, y: it.y, r: 48, a: n * .5 * e.a }); } }
+      else if (it.k === 'f') { if (!e.pet && hash(e.id, 8) < .6 && e.k > .9) { it.gl = LANTERN; it.ga = n * e.a; lamps.push({ x: it.x + 5, y: it.y, r: 48, a: n * .5 * e.a }); } }
       else if (it.k === 'u') { if (e.p === ME) lamps.push({ x: it.x, y: it.y - 6, r: e.t === 'hero' ? 82 : 40, a: n * (e.t === 'hero' ? .6 : .26) }); }
       else if (it.k === 's' && ((e.t === 'camp' && !e.done) || e.t === 'shrine' || e.t === 'tables' || (e.t === 'beacon' && e.done))) lamps.push({ x: it.x, y: it.y, r: e.t === 'beacon' ? 210 : 120, a: n * (.62 + .06 * Math.sin(now / 130 + e.id)), c: e.t === 'shrine' ? '190,190,255' : '255,150,66' });
     }
@@ -498,7 +498,7 @@
   }
 
   /* ---------- life around the great projects: a pier with boats, birds, flowers at the doors. Drawn only; the rules know nothing of it ---------- */
-  const havens = new Map(), SEA = 4;
+  const havens = new Map(), tides = new Map(), SEA = 4;
   function haven(b) { // where the pier runs, where boats lie beside it, and the clearest way out to open water
     const key = [b.x, b.y, (sim.sites || []).filter(s => s.box && s.done).length].join(); let h = havens.get(b.id); if (h && h.key === key && h.sim === sim) return h;
     const J = root.PROJECTS, f = J.shore(sim, b.x, b.y, b.sz), T = (i, d) => J.tile(b.x, b.y, b.sz, f, i, d), wet = (i, d) => { const [x, y] = T(i, d); return x > 0 && y > 0 && x < sim.W - 1 && y < sim.W - 1 && sim.terr[y * sim.W + x] === SEA; };
@@ -508,6 +508,7 @@
     const a = T(at, 1), z = T(at + 1, h.len); h.x = Math.min(a[0], z[0]); h.y = Math.min(a[1], z[1]); h.ax = f % 2 ? 'y' : 'x';
     for (const [i, d] of [[at - 1, h.len], [at + 2, h.len - 1], [at - 1, h.len - 2], [at + 2, h.len - 3]]) if (d > 0 && wet(i, d) && wet(i, d - 1)) h.lie.push(put(i + (i < at ? .1 : -.1), d - .4));
     let most = 5; for (let i = -4; i < b.sz + 4; i++) { if (i > at - 3 && i < at + 4) continue; let d = 1; while (d < 8 && !wet(i, d)) d++; const from = d; while (d < 26 && wet(i, d) && wet(i - 1, d) && wet(i + 1, d)) d++; if (d - from > most) { most = d - from; h.way = { a: put(i, from + 1.4), b: put(i, d - 1.6), n: d - from - 3 }; } }
+    h.sail = h.way; if (!h.sail && h.lie.length) { const i = at - 1 >= 0 && wet(at - 1, h.len) ? at - 1 : at + 2; let d = h.len; while (d < 20 && wet(i, d)) d++; h.sail = { a: h.lie[0], b: put(i, Math.max(d - 1, h.len + .6)), n: Math.max(2, d - h.len) }; } // even in a small cove a ship can be seen to leave
     return h;
   }
   const seen = (x, y, q) => sim.revealed || !sim.fog || sim.fog[(y | 0) * sim.W + (x | 0)] >= q;
@@ -515,11 +516,32 @@
     const A = root.ART_BUILDINGS, h = root.PROJECTS && A && A.pier && haven(b); if (!h || h.f < 0) return; const col = colorOf(b.p), near = (X, Y) => X > vx0 - 90 && X < vx1 + 90 && Y > vy0 - 40 && Y < vy1 + 130;
     const float = (kind, f, x, y, n) => { const X = isoX(x, y), Y = isoY(x, y); if (!near(X, Y)) return; const s = attempt(() => A.ship(kind, f, n % 3 === 1 ? '#d8b24a' : col)); if (s) add('w', { id: -b.id * 8 - n, t: 'boat', x, y }, s, X, Y + Math.sin(animT * 1.3 + n * 2) * 1.1, x + y); };
     if (h.len) { const s = attempt(() => A.pier(h.ax, h.len)); if (s && seen(h.x, h.y, 1)) decks.push({ e: b, s, x: isoX(h.x, h.y), y: isoY(h.x, h.y) }); }
-    h.lie.slice(0, b.stage).forEach((p, i) => { if (seen(p.x, p.y, 1)) float(i === 0 && b.stage > 2 ? 'ship' : 'boat', h.f, p.x, p.y, i); });
-    const w = h.way; if (!w || b.stage < 2) return; const go = w.n / .62, all = go * 2 + 26, t = (animT + b.id * 7) % all, out = t < go, back = t > go + 13 && t < all - 13, k = out ? t / go : back ? 1 - (t - go - 13) / go : t <= go + 13 ? 1 : 0, e = k * k * (3 - 2 * k), x = w.a.x + (w.b.x - w.a.x) * e, y = w.a.y + (w.b.y - w.a.y) * e;
+    const gone = root.VOYAGES && sim.peace ? root.VOYAGES.peek(sim, b.p).ships : [], mark = (v) => { const k = v.n + '|' + v.leg + '|' + v.left, q = tides.get(b.id * 2 + v.n); if (!q || q.k !== k || q.sim !== sim) tides.set(b.id * 2 + v.n, { k, sim, t: simT }); return v.ask ? 0 : Math.min(1, simT - tides.get(b.id * 2 + v.n).t); };
+    h.lie.slice(0, b.stage).forEach((p, i) => { if (i === 0 && gone.length && b.stage > 2) return; if (seen(p.x, p.y, 1)) float(i === 0 && b.stage > 2 ? 'ship' : 'boat', h.f, p.x, p.y, i); });
+    const w = h.sail; if (!w) return; let busy = false; for (const v of gone) { // a ship of yours that has just left, or is nearly home
+      const f = mark(v), sec = v.leg === 'out' ? v.all - v.left + f : v.left - f, len = Math.max(7, Math.min(20, w.n / .5)); if (sec > len || (v.leg === 'out' && v.log.some(e => e.k !== 'hungry'))) continue; busy = true;
+      const k = Math.max(0, sec / len), e = v.leg === 'out' ? k * k * (2 - k) : k * (2 - k) * k, x = w.a.x + (w.b.x - w.a.x) * e, y = w.a.y + (w.b.y - w.a.y) * e, X = isoX(x, y), Y = isoY(x, y); if (!seen(x, y, 1) || !near(X, Y)) continue;
+      const s = attempt(() => A.ship('ship', v.leg === 'out' ? h.f : (h.f + 2) % 4, col)); if (s) add('w', { id: -b.id * 8 - 7, t: 'boat', x, y, a: Math.min(1, (1 - k) * 5) }, s, X, Y + Math.sin(animT * 1.3) * 1.1, x + y); if (Math.random() < dt * 6) decal(wake(), x, y, 2.6);
+    }
+    if (busy || b.stage < 2 || !h.way) return; const go = w.n / .62, all = go * 2 + 26, t = (animT + b.id * 7) % all, out = t < go, back = t > go + 13 && t < all - 13, k = out ? t / go : back ? 1 - (t - go - 13) / go : t <= go + 13 ? 1 : 0, e = k * k * (3 - 2 * k), x = w.a.x + (w.b.x - w.a.x) * e, y = w.a.y + (w.b.y - w.a.y) * e;
     if (seen(x, y, 2)) { float(b.stage > 3 ? 'ship' : 'boat', out || t <= go + 6 ? h.f : (h.f + 2) % 4, x, y, 6); if ((out || back) && Math.random() < dt * 5) decal(wake(), x, y, 2.6); }
   }
   let wakeC = null; function wake() { if (wakeC) return wakeC; const c = mk(40, 20), g = c.getContext('2d'); g.strokeStyle = 'rgba(240,252,255,.5)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(20, 10, 15, 6, 0, 0, TAU); g.stroke(); return wakeC = { c, ax: 10, ay: 5, w: 20, h: 10 }; }
+  // What the ships have brought home: plants at the doors and in the gardens, treasures by the town centre, animals about the town.
+  function finds(live, rev) {
+    const AV = root.ART_VOYAGES, F = D.FINDS, W = sim.W, see = (x, y, q) => rev || fogAt(x, y) >= q, on = (X, Y) => X > vx0 - 40 && X < vx1 + 40 && Y > vy0 - 10 && Y < vy1 + 80;
+    const stand = (id, x, y, k, n) => { const X = isoX(x, y), Y = isoY(x, y); if (!on(X, Y)) return; const s = attempt(() => AV.sprite(id, false, 0)); if (s) add('f', { id: n, pet: 1, k, a: 1, x, y }, s, X, Y, x + y); };
+    sim.players.forEach((P, p) => {
+      const l = P.finds ? Object.keys(P.finds).filter(f => F[f]) : []; if (!l.length) return; const plants = l.filter(f => F[f].kind === 'plant'), small = plants.filter(f => f !== 'palms'), dear = l.filter(f => F[f].kind === 'treasure');
+      for (const b of sim.blds) {
+        if (b.p !== p || !b.done) continue; const q = b.sz, x = b.x, y = b.y; if (!see(x + q / 2, y + q / 2, p === ME ? 0 : 1) || !on(isoX(x + q, y + q), isoY(x + q, y + q))) continue;
+        if (b.t === 'tc') dear.forEach((f, i) => { const u = q - .5 - (i >> 1) * 1.15; stand(f, x + (i % 2 ? q + .1 : u), y + (i % 2 ? u : q + .1), .8, -b.id * 40 - i); });
+        else if (plants.length && ['garden', 'square', 'watergarden', 'harbour', 'library', 'university'].includes(b.t)) { const m = Math.min(3, plants.length); for (let i = 0; i < m; i++) { const f = plants[(b.id + i) % plants.length]; stand(f, x + [q - .12, q - .1, .35][i], y + [q - .12, .35, q - .1][i], f === 'palms' ? .85 : .8, -b.id * 40 - 10 - i); } }
+        else if (small.length && b.t === 'house' && hash(b.id, 71) < .7) stand(small[b.id % small.length], x + q - .1, y + q - .1, .62, -b.id * 40 - 20);
+      }
+    });
+    if (root.FOLK && root.FOLK.pets) for (const o of root.FOLK.pets(sim, live * ((G() && G().speed) || 1))) { const X = isoX(o.x, o.y), Y = isoY(o.x, o.y); if (!on(X, Y) || !see(o.x, o.y, 2)) continue; const s = attempt(() => AV.sprite(o.find, o.left, o.st === 'walk' ? Math.floor(animT * 7 + o.id) & 3 : 0)); if (s) add('f', o, s, X, Y, o.x + o.y); }
+  }
   function birds(X, Y, id, n, gull) { // they circle, tilt and glide
     ctx.lineCap = 'round'; for (let i = 0; i < n; i++) {
       const a = animT * (.34 + hash(id, i) * .16) + i * 2.4, r = 50 + hash(id, i + 20) * 70, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r * .42 - hash(id, i + 40) * 34, f = Math.sin(animT * 9 + i * 3) * (Math.sin(animT * .7 + i * 2) > -.2 ? 2.6 : .4), s = gull ? 4.6 : 3.7;
@@ -753,6 +775,7 @@
     if (sim.peace && root.FOLK) for (const o of root.FOLK.update(sim, live * ((G() && G().speed) || 1), (x, y) => rev || sim.fog[(y | 0) * W + (x | 0)] === 2)) {
       const X = isoX(o.x, o.y), Y = isoY(o.x, o.y); if (X < vx0 - 30 || X > vx1 + 30 || Y < vy0 - 10 || Y > vy1 + 50 || (!rev && sim.fog[(o.y | 0) * W + (o.x | 0)] < 2)) continue; const s = folkSprite(o); if (s) add('f', o, s, X, Y, o.x + o.y);
     }
+    if (sim.peace && root.ART_VOYAGES) finds(live, rev);
     if (sim.roadV && root.ART_BUILDINGS && root.ART_BUILDINGS.street) for (const e of posts) {
       const X = isoX(e.x, e.y), Y = isoY(e.x, e.y); if (X < vx0 - 60 || X > vx1 + 60 || Y < vy0 - 30 || Y > vy1 + 60 || ageOf(e.p) < 2 || (e.p !== ME && fogAt(e.x, e.y) < 1)) continue; const s = attempt(() => root.ART_BUILDINGS.street(!!sky.look && sky.look.roof > .5)); if (s) add('w', e, s, X, Y, e.x + e.y);
     }
@@ -791,7 +814,7 @@
       const it = order[i]; if (it.k !== 'u' || it.cov) continue;
       for (let j = i + 1; j < order.length && order[j].d < it.d + 4; j++) { const t = order[j]; if (t.e.t !== 'tree' || Math.abs(t.x - it.x) >= 30) continue; if (solid(t, it.x, it.y - 12)) { it.cov = true; cov++; break; } }
     }
-    for (const it of order) { if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
+    for (const it of order) { if (it.k === 'w' && it.e.a < 1) { ctx.globalAlpha = Math.max(0, it.e.a); put(it.s, it.x, it.y); ctx.globalAlpha = 1; continue; } if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
     festLife(live); drawProj(); drawAbove(); drawParts(live);
     const AS = root.ART_SKY; if (AS && root.SKY) {

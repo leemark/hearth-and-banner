@@ -136,7 +136,7 @@
     bell: { n: 'The drowned bell', kind: 'treasure', fame: 15, d: 'It rang under the water for a hundred years. Friendships grow 8% faster.', fx: [{ warm: 1.08 }] },
     goats: { n: 'Cloud goats', kind: 'animal', fame: 15, d: 'Mostly wool. They carry baskets without being asked, so villagers carry 2 more.', fx: [{ carry: 2 }] },
     sunflowers: { n: 'Giant sunflowers', kind: 'plant', fame: 15, d: 'As tall as a door, and full of seed. Food is gathered 5% faster.', fx: [{ g: 'f', x: 1.05 }] },
-    lanternvine: { n: 'Lantern vine', kind: 'plant', fame: 25, d: 'It glows after dark, and people read beside it. Two more knowledge every minute.', fx: [{ know: 2 }] },
+    lanternvine: { n: 'Lantern vine', kind: 'plant', fame: 25, d: 'It glows after dark, and people read by its light. Two more knowledge every minute.', fx: [{ know: 2 }] },
     chess: { n: 'The whalebone chess set', kind: 'treasure', fame: 65, d: 'One piece is missing. A pepper pot has taken its place, and plays well.' },
     ponies: { n: 'Striped ponies', kind: 'animal', fame: 25, d: 'Traders borrow them, and travel 8% faster.', fx: [{ u: 'trader', k: 'spd', x: 1.08 }] },
     lion: { n: 'The green stone lion', kind: 'treasure', fame: 25, d: 'It sits by the counting house and looks at people. Buying and selling at the market costs 3% less.', fx: [{ fair: .03 }] },

@@ -5,7 +5,7 @@ The technical reference: what each file owns, its fields, orders, events and fun
 Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, sky, guide, front, art-terrain, art-buildings, art-roads, art-units, sky-art, folk, audio, view, ui, net, main.
+Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, voyages, sky, guide, front, art-terrain, art-buildings, art-roads, art-units, sky-art, art-voyages, folk, audio, view, ui, net, main.
 
 | file | global | what it does | runs in node |
 |---|---|---|---|
@@ -18,12 +18,14 @@ Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, 
 | js/projects.js | PROJECTS | great projects built in stages, and feast days (peaceful games) | yes |
 | js/peace.js | PEACE | peaceful games: discoveries, friendship, trade, renown | yes |
 | js/stories.js | STORIES | the stories neighbours tell in peaceful games | yes |
+| js/voyages.js | VOYAGES | ships that sail to unknown lands, and what they meet (peaceful games) | yes |
 | js/guide.js | GUIDE | help pages and their search | yes |
 | js/front.js | FRONT | `stage(map)` -> { sim, home }: the grown town behind the opening screen, a peaceful game nobody plays | yes |
 | js/art-terrain.js, js/art-buildings.js, js/art-roads.js, js/art-units.js | ART_TERRAIN, ART_BUILDINGS, ART_ROADS, ART_UNITS | paint sprites and ground, and cache them | no |
 | js/sky.js | SKY | the hour, season and weather, worked out from the sim; only for the eye | yes |
 | js/sky-art.js | ART_SKY | rain, snow, mist, dust, the light of the hour, glowing windows | no |
-| js/folk.js | FOLK | townspeople out for a stroll; only for the eye | no |
+| js/art-voyages.js | ART_VOYAGES | pictures of the voyages: scenes, the chart, the crew, the finds | no |
+| js/folk.js | FOLK | townspeople out for a stroll, and animals from the voyages; only for the eye | no |
 | js/audio.js | AUDIO | makes and plays all sound and music | no |
 | js/view.js | VIEW | camera, drawing, fog, minimap, map input | no |
 | js/ui.js, index.html, style.css | UI | panels, menus, windows, tooltips, keys | no |
@@ -128,6 +130,18 @@ Landmarks of peaceful games, raised in four stages by villagers. The numbers are
 - **Winning:** two finished projects are the sixth goal, `works`. Computer towns do not build projects.
 - **Drawing:** the sprites are `cathedral1` to `cathedral4` and so on, chosen by `artOf(b)` in view.js; the plain name gives the finished one, for icons and placing. Work in progress shows the next stage with scaffolding around the new part only. `haven(b)` in view.js finds room for the harbour's pier (`ART_BUILDINGS.pier`), its moored boats and the ship that sails out and back (`ART_BUILDINGS.ship(kind, side, color)`). These, the birds and the flowers at the doors (`bloom`) are only drawn: the rules know nothing of them, nobody can walk on the pier, and two friends may see the ship in different places. A feast uses the drawing of a fair, `sim.peace.fest`.
 - **Tests:** `projects` in sim.test.js; `test/net.js` finishes one and holds a feast in a shared world; `test/peace.js` prints stages and feast days.
+
+## Great voyages (js/voyages.js, `VOYAGES`)
+Peaceful games only. Ships sail from a Grand Harbour (any finished stage) to lands that are not on the map. The numbers and names are `VOYAGE`, `CRATES`, `CREW`, `LANDS` and `FINDS` in data.js; the words are `SEA` (things met at sea) and `LAND` in voyages.js, where a comment lists every field. A ship is not a unit: it is plain JSON, moved on by `PEACE.run` once a second.
+- **State:** `PEACE.of(sim, p).sea = {been: {land: visits}, met: {id: times}, ships, logs, n}` and `player.finds = {id: tick}`. Both may be missing in a save. `peek` reads the state and never changes it, so the screen uses that.
+- **A ship:** `{n (0 or 1), to, crew, hold, leg: 'out'|'home', left, all, marks, ask, at, log, got}`. `ask {k: 'sea'|'land', id, node}` waits for an answer, for ever, and nothing moves meanwhile. A ship that is home becomes a log (`home`, `fresh`, `got`), of which the last twelve are kept.
+- **Commands:** `sail {to, crew, hold: {food, timber, goods}}`, `helm {n, i, at}` answers ship n; `at` guards against answering a later question by mistake.
+- **Event:** `voyage{p,n,k,text,to,fresh,x,y}` with k `sail`, `ask`, `said` (an answer was given; its outcome is the end of the log) or `home`.
+- **Nothing is lost:** no ship sinks, nobody dies, and short food costs only time. Goods, renown, knowledge and finds count when the ship is home.
+- **Effects:** `FINDS[id].fx`, as for discoveries, added in `sim.fx`. Charting every land is the seventh goal, `world`. Computer towns do not sail.
+- **For the screen:** `view(sim, p, n)` a ship and its question, `entry(e)` a line of a log in words, `lock(sim, p, land)` why no ship can go, `price`, `need`, `time`.
+- **Drawing:** `ART_VOYAGES.scene(canvas, key, color)`; each `sc` in `SEA` and each land has a key, and `open` is the open sea. `chart`, `face`, `find`, and `sprite(id, left, frame)` for the map. In view.js `sea(b)` draws the ship that leaves and returns, and `finds` the plants and treasures; `FOLK.pets` moves the animals. The rules know nothing of any of these.
+- **Tests:** `node test/voyages.js`; `test/net.js` sails in a shared world; `test/peace.js` prints voyages (`NOSEA=1` leaves them out). `test/voyages/sheet.html` shows every picture.
 
 ## Neighbour stories (js/stories.js, `STORIES`)
 Small tales with choices, told by computer-run towns in peaceful games. No DOM, and exactly repeatable like the rest of the sim. `PEACE.run` calls `STORIES.run(sim, p, E)` once a second for each person.
