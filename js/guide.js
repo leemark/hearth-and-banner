@@ -45,7 +45,7 @@ You begin with a town centre, four villagers, a scout and your Captain.
 6. Put a [[b-mill|mill]] beside the food and a [[b-lumber|lumber camp]] beside the trees, so nobody walks far.
 7. Save ${cost(TECHS.age2.cost)} and [[ages|move to the Village Age]].
 In a peaceful game, also press \`K\` early and [[discoveries|choose a discovery]]. Your people think about it while they work.
-The adviser at the top left follows the same steps and ticks them off.` },
+The adviser at the top left follows the same steps and ticks them off. **Show me** selects who you need and points at the place.` },
     { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom enlightenment era level up town 2 different buildings steam industrial', t: `
 A new age opens new buildings, people, upgrades and discoveries. There are six: ${AGES.slice(1).join(', ')}.
 1. Finish **two different** buildings of the age you are in now. Two of the same kind count once.
@@ -179,14 +179,14 @@ Choose **New game** on the title screen to pick these before you start.
 
     { id: 'select', g: 'play', n: 'Selecting people and buildings', k: 'click drag box double click shift add remove select all same kind group control groups number', t: `
 - **One:** click it.
-- **Several:** drag a box around them. If soldiers and villagers are both in the box, it picks the soldiers.
+- **Several:** drag a box around them. In a peaceful game it picks the villagers when there are any in the box. In a war it picks the soldiers, though your Captain and scout alone do not count as an army.
 - **All of one kind on screen:** double-click one of them, or hold \`Ctrl\` and click.
 - **Add or remove one:** hold \`Shift\` and click.
 - **Clear the selection:** click empty ground or press \`Esc\`.
 ## Groups
 Press \`Ctrl\` and a number from \`1\` to \`9\` to remember who is selected. Press the number to select them again, and press it twice to jump to them.
 ## Finding people
-- \`.\` jumps to the next idle villager and \`,\` to the next idle soldier.
+- \`.\` jumps to the next idle villager and \`,\` to the next idle soldier. Hold \`Shift\` to select all of them at once, also on the red button at the top.
 - \`H\` selects your town centre, and \`Y\` your Captain.` },
     { id: 'orders', g: 'play', n: 'Giving orders', k: 'right click move command queue shift stop rally send tell how do i move', t: `
 Select someone, then **right-click** where they should go or what they should do. On a touchpad, tap with two fingers. On a touch screen, just tap the target.
@@ -221,7 +221,7 @@ Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fin
 | \`N\` | Your realm: neighbours, renown, ways to win |
 | \`J\` | The story of your town |
 | \`L\` | The chart: ships, unknown lands and what they brought home, in a peaceful game |
-| \`.\` and \`,\` | Next idle villager, next idle soldier |
+| \`.\` and \`,\` | Next idle villager, next idle soldier. With \`Shift\`, all of them |
 | \`H\` | Town centre |
 | \`G\` | Town bell, unless a button on show uses G |
 | \`Space\` | Jumps to the last alert |
@@ -244,7 +244,7 @@ With something selected, the letters on its buttons work first.` },
 - **Under the Captain, in a peaceful game:** the discovery being studied, your renown, and each neighbour you have met.
 - **Bottom left:** buttons for whatever is selected, and its details.
 - **Bottom right:** the small map. Gold diamonds are treasure and ruins, orange ones bandit camps, and white ones shrines that nobody holds. Dashed lines are trade routes.
-- **Top left panel:** the adviser. If you dismissed it, bring it back from the menu.` },
+- **Top left panel:** the adviser, and later the ways to win. **Show me** does the first half of a step for you. If you hid it, bring it back from the menu.` },
 
     { id: 'gather', g: 'town', n: 'Gathering food, wood, gold and stone', ask: 'How do I get more gold, wood or food?', k: 'resources resource collect harvest mine chop berries sheep deer hunt fish trees economy faster more money gold wood food stone villager idle drop off', t: `
 Select villagers and {rc} what they should gather. They carry it to the nearest drop-off and go back by themselves.
@@ -288,7 +288,7 @@ In a peaceful game, where you put a house matters too. See [[comforts|happy home
 - **Repair:** select villagers and {rc} the damaged building, or press **Help build or repair** (\`E\`). Repairs cost a little of what it was built from.
 - **Remove:** select it and press **Delete** twice. You only get something back if it was not finished.
 ## “Cannot build there”
-Something is in the way: water, trees, gold or stone, another building, a treasure site, an animal or somebody else’s people. You also cannot build where you have never been.` },
+Something is in the way: water, trees, gold or stone, another building, a treasure site, an animal or somebody else’s people. You also cannot build where you have never been. The message says which it is.` },
     { id: 'training', g: 'town', n: 'Training people', k: 'train make create unit units soldiers villagers queue cancel gather point rally', t: `
 Select a finished building and press a unit’s button.
 - Hold \`Shift\` to train five at once.
@@ -740,13 +740,15 @@ Every game you start is a save of its own and stays until you remove it. Open **
 - **Open** goes to another town. The one you are in is saved first.
 - **Rename** gives a town the name you like.
 - **Remove** deletes it for good and asks once more before it does.
+- **Copy to a file** puts a copy of the town in your downloads. **Add a town from a file** brings it back, in this browser or on another computer.
 - **Go back to this save**, beside the town you are in, returns to how it was when it was last saved.
 - A game that is lost is removed by itself, and so is a new one you leave without giving a single order.
 - Each [[campaign|campaign]] mission has one save, which is replaced when you start that mission again. Worlds shared with a [[friend|friend]] are listed under **Play with a friend**.
-Towns are kept in this browser on this computer, and clearing its site data deletes them. There is room for about twenty large towns, and more small ones. If it runs out, the game tells you; remove an old town to make room.
+Towns are kept in this browser on this computer, and clearing its site data deletes them. Some browsers also clear pages by themselves that have not been visited for a while, so keep a copy in a file of any town you would miss. There is room for about twenty large towns, and more small ones. If it runs out, the game tells you; remove an old town to make room.
 ## Pausing and speed
 - Pause with \`P\`. This guide, the discoveries and your realm pause the game too, except in a game with a friend.
 - Change the speed with the **1×** button at the top, up to three times as fast.
+- **Full screen** is in the menu, in browsers that allow it.
 - Sound and music have their own sliders in the menu. \`M\` turns both on or off.` },
 
     { id: 'messages', g: 'fix', n: 'What the game’s messages mean', k: 'message error warning needs not enough locked greyed out grey lock red cannot why can’t i', t: `
@@ -766,7 +768,9 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 | Track cannot go there | Trees, water, a building or somebody else’s track is in the way |
 | No track leads there | The [[rails|station]] is not on the same line |
 | Raiders have torn up your track | It is laid again by itself once the place is quiet. See [[rails|railways]] |
-| Cannot build there | Something is in the way, or you have not explored there. See [[building|building]] |
+| Cannot build there | Something is in the way, or you have not explored there; the rest of the message says which. See [[building|building]] |
+| Only villagers can gather | You sent your Captain, a scout or soldiers to a resource. [[select|Select]] villagers first |
+| Something went wrong | The game has stopped working. Your last save is untouched: load the page again and choose Continue. See [[saving|saving]] |
 | A farm lies bare | You had less than 60 wood to replant. See [[farms|farms]] |
 | You already have one | Only one of each [[wonders|wonder]] and each [[projects|great project]] |
 | It has to stand beside open water | The ${B('harbour')} and the ${B('dock')} need a shore. Golden tiles show where it can go |

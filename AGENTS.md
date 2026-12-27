@@ -57,6 +57,8 @@ node test/net.js          # two worlds stay identical
 node test/sky.js          # the sky changes no rules, and is never too dark
 ```
 
+Where Playwright is installed, also `node test/view/first.js desk` and `phone` after any change to the screen.
+
 These take a few seconds each. Changes to balance or rivals also need computer-versus-computer games, and changes to the screen need a look at the real page at desktop and phone size. [docs/TESTING.md](docs/TESTING.md) has both.
 
 Update the documents your change makes out of date: README for players, CONTRACT for fields, orders and events, `docs/DECISIONS.md` for choices a later reader would question.

@@ -17,7 +17,7 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 | Control groups | Ctrl+1 to 9 to set, 1 to 9 to recall |
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
-| Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` |
+| Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` (`Shift` + `.` for all idle villagers) |
 
 ## Help in the game
 Press `?` (or the **?** button, or Guide in the menu and How to play on the title screen) for a guide to everything in the game. Type a word or a question to search it. Pages show how things stand in your own game, such as what a wonder still needs.
@@ -97,4 +97,4 @@ To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.m
 
 Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
 
-Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them.
+Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them. **Copy to a file** keeps a copy of a town outside the browser, and **Add a town from a file** opens it again, also on another computer.

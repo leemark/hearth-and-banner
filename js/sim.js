@@ -318,6 +318,22 @@
       }
       return null;
     }
+    whyNot(p, t, x, y) { // canPlace said no: a sentence for the player
+      const B = BUILDINGS[t], sz = B.sz, W = this.W, F = this.fogs[p] || this.fogs[0], no = 'Cannot build there. '; x |= 0; y |= 0;
+      if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return no + 'It is the edge of the land';
+      for (let j = y; j < y + sz; j++) for (let i = x; i < x + sz; i++) {
+        const k = j * W + i, n = this.nodeAt[k] && this.ents.get(this.nodeAt[k]);
+        if (!this.players[p].level && !this.revealed && !F[k]) return no + 'You have not explored that far yet';
+        if (this.terr[k] >= 4) return no + (B.shore ? 'It stands on the shore, beside the water' : 'There is water in the way');
+        if (n) return no + ({ tree: 'Trees are', gold: 'Gold is', stone: 'Stone is', berries: 'Berries are' }[n.t] || 'Something is') + ' in the way';
+        if (this.rail[k]) return no + 'Track is in the way';
+        if (this.bldAt[k]) return no + 'Another building is in the way';
+      }
+      if (B.shore && getProjects().shore(this, x, y, sz) < 0) return 'It has to stand beside open water';
+      for (const u of this.units) if (u.p !== p && u.x > x - .1 && u.x < x + sz + .1 && u.y > y - .1 && u.y < y + sz + .1) return no + 'Somebody is standing in the way';
+      for (const n of this.animals || []) if (!n.dead && n.x > x - .1 && n.x < x + sz + .1 && n.y > y - .1 && n.y < y + sz + .1) return no + 'An animal is in the way';
+      return no + 'Something is in the way';
+    }
     canPlace(p, t, x, y) {
       const sz = BUILDINGS[t].sz, W = this.W, F = this.fogs[p] || this.fogs[0]; x |= 0; y |= 0;
       if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return false;
@@ -497,7 +513,7 @@
           const lk = this.lock(p, 'b', o.t); if (lk) return lk;
           if (!vil.length) return 'Select a villager to build';
           o.x |= 0; o.y |= 0;
-          if (!this.canPlace(p, o.t, o.x, o.y)) return BUILDINGS[o.t].shore && getProjects().shore(this, o.x, o.y, BUILDINGS[o.t].sz) < 0 ? 'It has to stand beside open water' : 'Cannot build there';
+          if (!this.canPlace(p, o.t, o.x, o.y)) return this.whyNot(p, o.t, o.x, o.y);
           const c = BUILDINGS[o.t].cost, m = this.missing(p, c); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
           if (o.t === 'gate') { const w = this.ents.get(this.bldAt[o.y * this.W + o.x]); if (w) { this.stampB(w, false); this.drop(w); } }
           this.pay(p, c); const b = this.addBld(o.t, p, o.x, o.y, false);
