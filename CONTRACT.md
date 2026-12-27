@@ -24,6 +24,7 @@ Script order: data, mapgen, sim, ai, campaign, peace, guide, art-terrain, art-bu
 | js/main.js | GAME | the frame loop, starting, saving, passing on events | no |
 
 Test pages and scripts live in test/, one folder per module.
+The browser tab icon is icons/favicon.svg (a banner with a hearth fire). favicon-48.png (for browsers without SVG icons) and apple-touch-icon.png (180 px on wine wood, for phone home screens) are rendered from it: remake both when it changes.
 
 ## Coordinates
 World = tile floats (x,y), map is W x W. Screen iso at zoom 1: sx=(x-y)*32, sy=(x+y)*16 (tile 64x32). Height z in tiles raises by z*26 px.
