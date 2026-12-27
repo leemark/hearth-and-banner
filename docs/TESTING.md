@@ -9,6 +9,7 @@ All tests are plain Node scripts. There is nothing to install, and no test runne
 | `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
 | `node test/stories.js` | Every answer of every neighbour story, and building a bridge | 3 s |
 | `node test/guide.js` | Guide links, coverage, what searches find, numbers repeated from the rules | 2 s |
+| `node test/sky.js` | The sky changes no rules, is the same for two people, never too dark or sudden, no snow in the desert | 1 s |
 | `node test/net.js [seed] [minutes]` | Two worlds joined by a slow pretend line stay identical, notice drift and repair it | 2 s |
 
 `node test/sim.test.js peace library` runs only those checks, and `node test/sim.test.js not campaign` runs all but that one. The names are the functions in the file.
@@ -59,6 +60,8 @@ const { chromium } = require('playwright');
 
 Saved towns need a look too when `main.js` changes: start a second game, quit, and open both from **Your towns**; put an old `hearth-and-banner-save` in localStorage and reload; fill localStorage and save. On `file://` with phone emulation, Playwright's Chromium sometimes loses all of localStorage on a reload. Serve the folder instead before blaming the game.
 
+To look at an hour or a season, set `GAME.sim.skyFrom = seconds - GAME.sim.tick * .05` and wait a few seconds for the ground to be repainted. On the green land 150 is afternoon, 225 sunset, 330 night, 900 summer, 1400 autumn and 2100 winter. Look at night, at snow and at rain whenever you add something people have to find or read on the map.
+
 ### Scripts that click through the real page
 
 | Command | What it plays |
@@ -97,7 +100,7 @@ Open these as files, or load them with Playwright and take a picture after a few
 
 | Page | Options |
 |---|---|
-| `test/buildings/sheet.html` | `?t=castle,house&a=5&z=2`: types, age, zoom |
+| `test/buildings/sheet.html` | `?t=castle,house&a=5&z=2`: types, age, zoom. `&sky=snow` for winter roofs, `&sky=night` for lit windows |
 | `test/units/sheet.html` | `?t=knight&a=3&st=walk&z=3`: types, age, `idle`, `walk`, `attack` or `work`, zoom |
 | `test/world/page.html` | `?map=frost&s=5&z=1`: a map, its seed, zoom |
 | `test/view/index.html` | `#town,green,7`: a scene (`town`, `battle`, `fire`, `fog`, `place`, `input`, `perf`), map, seed |

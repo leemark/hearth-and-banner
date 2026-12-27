@@ -577,6 +577,7 @@
     tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${!me().cap ? 'You are on the march, without a town.' : me().pop >= me().cap ? (me().cap >= sim.most(ME) ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
     $('#b-idle').innerHTML = ic('idle') + '<b>0</b>'; press($('#b-idle'), () => cycle('v')); tipOn($('#b-idle'), () => '<h3>Idle villagers<kbd>.</kbd></h3><p>Jumps to the next villager with nothing to do.</p>');
     press($('#b-speed'), () => { const S = [1, 1.5, 2, 3], n = S[(S.indexOf(G().speed) + 1) % 4]; if (G().setSpeed) G().setSpeed(n); snd('click'); drawTop(); }); tipOn($('#b-speed'), () => '<h3>Game speed</h3>');
+    press($('#b-sky'), () => { if (!NT() && G().pause) G().pause(true); skyPage(); }); tipOn($('#b-sky'), () => { const k = skyNow(); return k ? `<h3>${skyWords(k).split('. ')[0].replace(/\.$/, '')}</h3><p>${V().sky.weather ? k.say + '. ' : ''}Only to look at: it changes nothing for your town.</p>` : ''; });
     press($('#b-sfx'), () => toggleSound('sfx')); press($('#b-music'), () => toggleSound('music')); tipOn($('#b-sfx'), () => '<h3>Sound<kbd>M</kbd></h3>'); tipOn($('#b-music'), () => '<h3>Music</h3>');
     $('#b-menu').innerHTML = ic('menu'); $('#b-menu').setAttribute('aria-label', 'Game menu'); press($('#b-menu'), () => pauseMenu()); $('#b-help').textContent = '?'; $('#b-help').setAttribute('aria-label', 'Guide'); press($('#b-help'), () => guide()); tipOn($('#b-help'), () => '<h3>Guide<kbd>?</kbd></h3><p>Search for anything in the game.</p>'); tipOn($('#b-menu'), () => '<h3>Game menu<kbd>Esc</kbd></h3>');
     press($('#mode button'), () => { setMode(null); refresh(); });
@@ -587,7 +588,7 @@
     set($('#r-pop').children[1], 'text', p.cap ? p.pop + '/' + p.cap : String(p.pop)); set($('#r-pop'), 'cls', 'res pop' + (!p.cap ? '' : p.pop >= p.cap ? ' full' : p.cap - p.pop <= 2 ? ' near' : ''));
     let adv = null; for (const b of sim.blds) if (b.p === ME && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
     const a = $('#age'), f = adv ? 1 - adv.left / adv.total : 0; set(a.children[0], 'text', D.AGES[p.age]); set(a.children[1], 'text', adv ? `${D.TECHS[adv.id].n} ${Math.floor(f * 100)}%` : ''); set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : '');
-    set($('#clock'), 'text', time(sim.tick * dt()));
+    set($('#clock'), 'text', time(sim.tick * dt())); drawSky();
     const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
     set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
     set($('#pausedflag'), 'hidden', !G().paused || !$('#shade').hidden || ended);
@@ -832,7 +833,7 @@
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>${G().townName && G().townName() ? esc(G().townName()) + ' <small>paused</small>' : 'Game paused'}</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
       <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="towns">Your towns</button></div>
-      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div>${sim.over ? '' : '<button type="button" data-a="cheats">Cheats</button>'}${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
+      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><div class="${sim.over ? 'col' : 'two'}"><button type="button" data-a="sky">Sky and seasons</button>${sim.over ? '' : '<button type="button" data-a="cheats">Cheats</button>'}</div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       ${sim.peace ? '<button type="button" data-a="doquit">Save and go to the title</button>' : '<div class="two"><button type="button" data-a="resign">Resign</button><button type="button" data-a="quit">Quit to title</button></div>'}</div><p class="note" role="status"></p>`); wireMenu();
@@ -852,6 +853,29 @@
     openDialog('controls', `<h2>Map controls</h2>${CAM.map(row).join('')}<p class="dimp">Automatic lets a touchpad move the map with two fingers and a mouse wheel zoom. Pinching always zooms. You can also hold the right button and drag, use the arrow keys, or drag on the small map.</p><button type="button" class="big" data-first data-a="menu">Done</button>`);
     const d = $('#dialog'); d.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { P[b.dataset.k] = CAM.find(c => c[0] === b.dataset.k)[2][+b.dataset.i][0]; store.set('cam', P); d.querySelectorAll(`[data-k=${b.dataset.k}]`).forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
   }
+  /* ---------- the sky: what it is like now, and how much of it to show ---------- */
+  const SKYSET = [['day', 'Day and night', 'On', 'Always day'], ['seasons', 'Seasons', 'On', 'Off'], ['weather', 'Weather', 'On', 'Off']];
+  const skyNow = () => (window.SKY && sim ? SKY.at(sim, V().sky) : null);
+  function skyWords(k) { // "Autumn evening. Rain."
+    const P = V().sky || {}; return [P.seasons ? k.name + (P.day ? ' ' + (k.part === 'Midday' ? 'day' : k.part.toLowerCase()) : '') : P.day ? k.part : 'Daytime', P.weather ? k.say : ''].filter(Boolean).join('. ') + '.';
+  }
+  function skyIcon(k) {
+    const night = k.part === 'Night', low = k.part === 'Evening' || k.part === 'Dawn', wet = k.now !== 'fair', c = '#d9dfe8', ray = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ray.push(`M${(12 + Math.cos(a) * 7.4).toFixed(1)} ${(12 + Math.sin(a) * 7.4).toFixed(1)}L${(12 + Math.cos(a) * 10).toFixed(1)} ${(12 + Math.sin(a) * 10).toFixed(1)}`); }
+    const orb = night ? '<path d="M15.5 4a8.4 8.4 0 1 0 5 12.6A7.2 7.2 0 0 1 15.5 4z" fill="#dfe6ff"/>' : `<circle cx="12" cy="12" r="5.2" fill="${low ? '#ff9a4a' : '#ffd45c'}"/><path d="${ray.join('')}" stroke="${low ? '#ff9a4a' : '#ffd45c'}" stroke-width="2" stroke-linecap="round"/>`, cloud = `<path d="M7 17.5a3.8 3.8 0 0 1 .3-7.6 5 5 0 0 1 9.5 1.1 3.3 3.3 0 0 1 .2 6.5z" fill="${c}" stroke="#2a1420" stroke-width="1"/>`;
+    const fall = { rain: '<path d="M8.5 19.5l-1 3M12.5 19.5l-1 3M16.5 19.5l-1 3" stroke="#7fc1ee" stroke-width="1.8" stroke-linecap="round"/>', snow: '<g fill="#fff"><circle cx="8" cy="21" r="1.4"/><circle cx="12" cy="22" r="1.4"/><circle cx="16" cy="21" r="1.4"/></g>', mist: '<path d="M4 20h13M7 22.6h13" stroke="#cfd6de" stroke-width="1.6" stroke-linecap="round"/>', dust: '<path d="M4 20h13M7 22.6h13" stroke="#e9bf7a" stroke-width="1.6" stroke-linecap="round"/>' }[k.now] || '';
+    return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${wet ? `<g transform="translate(6 -3) scale(.8)">${orb}</g>${cloud}${fall}` : orb}</svg>`;
+  }
+  let wasSeason = -1;
+  function drawSky() {
+    const el = $('#b-sky'), k = skyNow(), P = V().sky; set(el, 'hidden', !k || !(P.day || P.seasons || P.weather)); if (!k) return;
+    set(el, 'html', skyIcon(k) + (P.seasons ? `<span>${k.name}</span>` : '')); set(el, 'aria-label', 'Sky and seasons. ' + skyWords(k));
+    const n = P.seasons ? k.season : -1; if (wasSeason >= 0 && n >= 0 && n !== wasSeason) UI.toast(['Spring is here. The trees are in blossom.', 'Summer is here. The days are warm and golden.', 'Autumn is here. The leaves are turning.', 'Winter is here. The town is snug, and work goes on as ever.'][n].replace(/\. .*/, m => (sim.map === 'dune' || sim.map === 'frost' ? '.' : m)), 'gold'); wasSeason = n;
+  }
+  function skyPage() {
+    const P = V().sky, k = skyNow;
+    openDialog('sky', `<h2>Sky and seasons</h2><p class="lead">${skyWords(k())}</p>${SKYSET.map(([id, n, on, off]) => `<div class="set"><b>${n}</b><div class="speeds" role="group" aria-label="${n}">${[[true, on], [false, off]].map(([v, t]) => `<button type="button" data-k="${id}" data-on="${v ? 1 : ''}" aria-pressed="${P[id] === v}">${t}</button>`).join('')}</div></div>`).join('')}<p class="dimp">All of this is only to look at. Rain and winter never slow your people or cost you anything.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to the game</button><button type="button" data-a="menu">Menu</button></div>`);
+    const d = $('#dialog'); d.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { P[b.dataset.k] = !!b.dataset.on; store.set('sky', P); d.querySelectorAll(`[data-k=${b.dataset.k}]`).forEach(x => x.setAttribute('aria-pressed', String(x === b))); wasSeason = -1; d.querySelector('.lead').textContent = skyWords(k()); drawSky(); snd('click'); }));
+  }
   function cheats() {
     const n = D.CHEAT.toLocaleString('en'), have = r => Math.floor(me().res[r]).toLocaleString('en');
     openDialog('cheats', `<h2>Cheats</h2><p class="lead">Help yourself, as often as you like. Only your own town gets them.</p><div class="col"><div class="two">${D.RES.map(r => `<button type="button" class="cheat" data-r="${r}">${ic(r)}<span>+${n} ${D.RES_NAME[r].toLowerCase()}<small>You have <b>${have(r)}</b></small></span></button>`).join('')}</div>
@@ -870,7 +894,7 @@
     else if (a === 'towns') towns();
     else if (a === 'load') { closeDialog(); if (G().load && G().load($('#t-cont').dataset.id)) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
     else if (a === 'invite') invite(); else if (a === 'join') knock(); else if (a === 'hold') { G().pause(!G().paused, true); netMenu(); } else if (a === 'leave') { closeDialog(); G().quit(); }
-    else if (a === 'help') guide(); else if (a === 'controls') controls(); else if (a === 'cheats') cheats();
+    else if (a === 'help') guide(); else if (a === 'controls') controls(); else if (a === 'sky') skyPage(); else if (a === 'cheats') cheats();
     else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
     else if (a === 'resign') confirmBox('Give up the fight?', sim.mission ? 'The mission ends here. You can start it again from the campaign.' : 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
     else if (a === 'quit') confirmBox('Leave this game?', sim.over ? 'The battle is already decided.' : 'It is saved first, so you can go on with it from Your towns.', 'Quit to title', 'doquit');
@@ -944,7 +968,7 @@
     const N = NT(), host = N.role === 'host', st = N.state; lobby = null;
     openDialog('pause', `<h2>${G().paused ? 'Game paused' : 'Menu'}</h2><p class="lead">${st === 'playing' ? `Playing with ${esc(names(1 - ME))}` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
       <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button><button type="button" data-a="link">Show the invite link</button>
-      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><button type="button" data-a="cheats">Cheats</button>
+      <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><div class="two"><button type="button" data-a="sky">Sky and seasons</button><button type="button" data-a="cheats">Cheats</button></div>
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       <button type="button" data-a="leave">Save and go to the title</button></div><p class="note">The world is saved in both browsers, so either of you can open it again.</p>`);
@@ -1074,7 +1098,7 @@
     init() {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
       $('#talk').addEventListener('click', () => { const q = talkOf; nextLine(); if (q != null && TL() && STORIES.view(sim, ME, q)) { snd('click'); story(q); } });
-      Object.assign(V().prefs || {}, store.get('cam', {})); press($('#z-in'), () => V().zoom(1.3)); press($('#z-out'), () => V().zoom(1 / 1.3));
+      Object.assign(V().prefs || {}, store.get('cam', {})); Object.assign(V().sky || {}, store.get('sky', {})); press($('#z-in'), () => V().zoom(1.3)); press($('#z-out'), () => V().zoom(1 / 1.3));
       makeTop(); makeCaptain(); makeRealm(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
       $('#hud').addEventListener('contextmenu', e => e.preventDefault());
       $('#dialog').addEventListener('keydown', e => {
@@ -1086,6 +1110,7 @@
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && sim && !dialogKind && !V().mode && page !== 'orders' && !document.body.classList.contains('title')) { page = 'orders'; refresh(); e.preventDefault(); e.stopPropagation(); } }, true);
     },
     setSim(s) {
+      wasSeason = -1;
       talk = []; talkEnd = 0; talkOf = null; $('#talk').hidden = true;
       sim = s; ME = (s && s.me) || 0; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;

@@ -18,6 +18,7 @@
   let zoomTo = 1, zoomAt = null;
 
   const V = {
+    sky: { day: true, seasons: true, weather: true }, // what the player wants to see of the hour, the seasons and the weather
     cam, sel: [], mode: null, onSelect: null, inputOn: true, quality: 1, autoQuality: true,
     init, setSim, fresh, draw, event: onEvent, centerOn, pick, toWorld, toScreen, setMode, select, ping,
     say(t, k) { const u = U(); if (u && u.toast) u.toast(t, k); },
@@ -59,7 +60,7 @@
   function setSim(s) {
     Q.hold = performance.now() + 3000; Q.n = Q.sum = Q.good = Q.cuts = 0; sim = s; ME = (s && s.me) || 0; V.sel = []; V.mode = null; drag = null;
     chunks.clear(); decals.length = 0; parts.length = 0; marks.length = 0; pings.length = 0;
-    hpSeen.clear(); roadKey = null; spells.length = floats.length = 0; castAt.clear(); maxCache.clear(); nodeC.clear(); projSeen = new Map(); items.length = 0; nItems = 0;
+    hpSeen.clear(); roadKey = null; spells.length = floats.length = 0; castAt.clear(); maxCache.clear(); nodeC.clear(); winter.clear(); lit2.clear(); projSeen = new Map(); items.length = 0; nItems = 0;
     for (let i = 0; i < 10; i++) groups[i] = null;
     fogC = null; terrC = null; miniC = null; miniAt = -1e9; wallTick = -1; last = 0; shake = 0;
     if (!s) return;
@@ -121,6 +122,34 @@
     return { x: ux(e), y: uy(e) };
   }
 
+  /* ---------- the hour, the season and the weather (sky.js, sky-art.js) ---------- */
+  const CALM = { look: null, amb: [1, 1, 1], dark: 0, grey: 0, long: 1, shade: 1, f: .3, rain: 0, snow: 0, mist: 0, dust: 0 };
+  let sky = CALM, lookKey = '', spare = 0, seasonal = null; // spare: ms left in this frame for repainting things that can wait
+  const winter = new Map(), lit2 = new Map(), lamps = [];
+  function later(map, b, s, make) { // a second picture of a building, made when there is time and remade when the first one changes
+    let c = map.get(b.id); if (c && c.of === s) return c.v; if (spare <= 0) return null; const t = performance.now(); if (!c) map.set(b.id, c = {}); c.of = s; c.v = attempt(make) || null; spare -= performance.now() - t; return c.v;
+  }
+  function putB(it) { // a building, with as much snow on it as has fallen
+    const k = sky.look ? sky.look.roof : 0, sn = k > 0 ? later(winter, it.e, it.s, () => bldSprite(it.e, true)) : null; if (!sn || k < 1) put(it.s, it.x, it.y); if (sn) { ctx.globalAlpha = k; put(sn, it.x, it.y); ctx.globalAlpha = 1; }
+  }
+  function lights() { // what shines at night, and how brightly: it.gl and it.ga are for the windows, lamps for the pools of light on the ground
+    lamps.length = 0; const pale = sky.look && sky.look.roof > .5 ? .78 : 1; for (const it of order) it.ga = 0; const n = sky.dark, A = root.ART_BUILDINGS, F = root.ART_SKY; if (sky.f > .5 && A && A.glow) for (const it of order) {
+      const e = it.e; if (it.k === 'b' && e.done && !e.grow && !(e.step > 0) && e.t !== 'farm' && !D.BUILDINGS[e.t].wall) {
+        const g = later(lit2, e, it.s, () => A.glow(artOf(e), colorOf(e.p), ageOf(e.p), { seed: e.id, nosails: e.t === 'mill' && !!millOff() })); if (!g || !n || fogAt(e.x + e.sz / 2, e.y + e.sz / 2) < 2) continue;
+        let a = clamp(n * 1.35 - hash(e.id, 3) * .35, 0, 1); if (e.t === 'house' && hash(e.id, 4) < .5) a *= 1 - .7 * clamp((sky.f - .82 - hash(e.id, 5) * .05) / .02, 0, 1); // every house lights up in its own time, and some go to bed early
+        it.gl = g; it.ga = a; lamps.push({ x: it.x + g.x * .3 + (g.x + g.w) * .3, y: it.y + e.sz * 18, r: 40 + e.sz * 32, a: a * (.18 + .36 * g.n) * pale });
+      }
+    }
+    if (n > .03) for (const it of order) {
+      const e = it.e, near = it.k !== 'r' && it.k !== 'b' && fogAt(e.x, e.y) === 2; if (it.k === 'b') { if (e.done && e.hp / maxHp(e) < .6) lamps.push({ x: it.x, y: it.y + e.sz * 14, r: 60 + e.sz * 34, a: n * (.65 + .1 * Math.sin(now / 90 + e.id)), c: '255,136,56' }); continue; } if (!near) continue;
+      if (e.t === 'lamp') { it.gl = FLAME; it.ga = clamp(n * 1.4 - hash(e.id, 6) * .4, 0, 1); lamps.push({ x: it.x, y: it.y, r: 84, a: it.ga * .58 * pale }); }
+      else if (it.k === 'f') { if (hash(e.id, 8) < .6 && e.k > .9) { it.gl = LANTERN; it.ga = n * e.a; lamps.push({ x: it.x + 5, y: it.y, r: 48, a: n * .5 * e.a }); } }
+      else if (it.k === 'u') { if (e.p === ME) lamps.push({ x: it.x, y: it.y - 6, r: e.t === 'hero' ? 82 : 40, a: n * (e.t === 'hero' ? .6 : .26) }); }
+      else if (it.k === 's' && ((e.t === 'camp' && !e.done) || e.t === 'shrine' || e.t === 'tables' || (e.t === 'beacon' && e.done))) lamps.push({ x: it.x, y: it.y, r: e.t === 'beacon' ? 210 : 120, a: n * (.62 + .06 * Math.sin(now / 130 + e.id)), c: e.t === 'shrine' ? '190,190,255' : '255,150,66' });
+    }
+  }
+  const FLAME = { get c() { return root.ART_SKY.flame(); }, x: -10, y: -36, w: 20, h: 20 }, LANTERN = { get c() { return root.ART_SKY.flame(); }, x: 0, y: -18, w: 12, h: 12 };
+
   /* ---------- sprites, with placeholders ---------- */
   const ph = new Map();
   function placeholder(key, w, h, ax, ay, fn) {
@@ -137,24 +166,25 @@
   }
   function attempt(fn) { try { return fn(); } catch (e) { if (!attempt.said) { attempt.said = 1; console.error('art error', e); } return null; } }
   const millOff = () => { const A = root.ART_BUILDINGS, o = A && A.sails && fxOf('mill').sails; return o && o.length ? (Array.isArray(o[0]) ? o : [o]) : null; };
-  function bSprite(t, p, prog, seed, food, nb) {
+  function bSprite(t, p, prog, seed, food, nb, snow) {
     const A = root.ART_BUILDINGS, col = colorOf(p), sz = (D.BUILDINGS[t] || D.BUILDINGS[t.slice(0, -1)] || D.BUILDINGS.house).sz;
     prog = prog >= 1 ? 1 : Math.floor(prog * 12) / 12;
-    return A && attempt(() => A.get(t, col, ageOf(p), t === 'mill' && prog === 1 && millOff() ? { prog, seed, food, nb, nosails: true } : { prog, seed, food, nb })) || phBuilding(t, col, prog, sz);
+    return A && attempt(() => A.get(t, col, ageOf(p), t === 'mill' && prog === 1 && millOff() ? { prog, seed, food, nb, snow, nosails: true } : { prog, seed, food, nb, snow })) || phBuilding(t, col, prog, sz);
   }
   function farmFull(b) {
     const base = D.BUILDINGS.farm.food; return clamp(Math.ceil((b.food == null ? base : b.food) / base * 5) / 5, 0, 1);
   }
   // A house looks like what it has grown into; while it grows, the next one stands in scaffolding. A great project shows its stage the same way.
   const HOME = [null, 'house', 'townhouse', 'manor'], artOf = b => (b.stage || (D.PROJECTS || {})[b.t] ? b.t + (b.done ? Math.min(4, b.stage + (b.step > 0 ? 1 : 0)) : 1) : b.t === 'house' && (b.lv || b.grow) ? HOME[Math.min(3, (b.lv || 1) + (b.grow ? 1 : 0))] : b.t);
-  const bldSprite = b => bSprite(artOf(b), b.p, b.grow || b.step > 0 ? .8 : b.done ? 1 : Math.min(.99, b.prog || 0), b.id, b.t === 'farm' ? farmFull(b) : 1, D.BUILDINGS[b.t].wall || b.t === 'gate' ? wallBits(b.x, b.y, b.p) : 0);
+  const bldSprite = (b, snow) => bSprite(artOf(b), b.p, b.grow || b.step > 0 ? .8 : b.done ? 1 : Math.min(.99, b.prog || 0), b.id, b.t === 'farm' ? farmFull(b) : 1, D.BUILDINGS[b.t].wall || b.t === 'gate' ? wallBits(b.x, b.y, b.p) : 0, snow);
   const nodeC = new Map();
   function nodeSprite(n) {
     if (animal(n)) return nodeArt(n); let c = nodeC.get(n.id);
-    if (!c) nodeC.set(n.id, c = { n: -1, s: null }); if (c.n !== n.n) { c.n = n.n; c.s = nodeArt(n); } return c.s;
+    if (!c) nodeC.set(n.id, c = { n: -1, s: null, look: '' });
+    if (c.n !== n.n || (c.look !== lookKey && spare > 0)) { const t = performance.now(), old = c.s && c.n === n.n; c.n = n.n; c.look = lookKey; c.s = nodeArt(n); if (old) spare -= performance.now() - t; } return c.s; // a wood changes with the season a few trees at a time
   }
   function nodeArt(n) {
-    const A = root.ART_TERRAIN; let s = A && A.node && attempt(() => A.node(sim, n)); if (s) return s;
+    const A = root.ART_TERRAIN; let s = A && A.node && attempt(() => A.node(sim, n, sky.look)); if (s) return s;
     const c = { tree: '#3f6b2c', gold: '#e2b23a', stone: '#9a9a96', berries: '#a5304a', sheep: '#eee', deer: '#a8703c' }[n.t], big = n.t === 'tree';
     return placeholder('n' + n.t, 40, 60, 20, 52, g => { g.fillStyle = c; g.beginPath(); g.ellipse(20, big ? 26 : 46, big ? 17 : 12, big ? 25 : 9, 0, 0, TAU); g.fill(); });
   }
@@ -234,12 +264,12 @@
   }
 
   /* ---------- ground ---------- */
-  const chunks = new Map(); let terrC = null, miniC = null, miniAt = -1e9, miniDrawn = -1e9, terrRGB = null;
+  const chunks = new Map(); let redrawn = 0, terrC = null, miniC = null, miniAt = -1e9, miniDrawn = -1e9, terrRGB = null;
   function terrain() { // one pixel per tile, also the placeholder under unbuilt chunks
-    if (terrC) return terrC;
+    if (terrC && terrC.look === lookKey) return terrC;
     const W = sim.W, A = root.ART_TERRAIN, pal = (D.MAPS[sim.map] || D.MAPS.green).pal, k = ['a', 'b', 'c', 'sand', 'w1'];
-    terrC = mk(W, W); const g = terrC.getContext('2d', { willReadFrequently: true });
-    for (let i = 0; i < W * W; i++) { const c = A && A.color && attempt(() => A.color(sim, i)); g.fillStyle = c || 'rgb(' + pal[k[sim.terr[i]] || 'a'] + ')'; g.fillRect(i % W, i / W | 0, 1, 1); }
+    terrC = mk(W, W); terrC.look = lookKey; const g = terrC.getContext('2d', { willReadFrequently: true });
+    for (let i = 0; i < W * W; i++) { const c = A && A.color && attempt(() => A.color(sim, i, sky.look)); g.fillStyle = c || 'rgb(' + pal[k[sim.terr[i]] || 'a'] + ')'; g.fillRect(i % W, i / W | 0, 1, 1); }
     terrRGB = g.getImageData(0, 0, W, W).data; return terrC;
   }
   const isoTransform = () => ctx.setTransform(S * TW, S * TH, -S * TW, S * TH, OX, OY);
@@ -248,7 +278,7 @@
     const under = () => { isoTransform(); ctx.imageSmoothingEnabled = true; ctx.drawImage(terrain(), 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); };
     if (!A || !A.chunk) { under(); return; }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const x0 = Math.floor(vx0 / CH), x1 = Math.floor(vx1 / CH), y0 = Math.floor(vy0 / CH), y1 = Math.floor(vy1 / CH), miss = [], have = [], mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const x0 = Math.floor(vx0 / CH), x1 = Math.floor(vx1 / CH), y0 = Math.floor(vy0 / CH), y1 = Math.floor(vy1 / CH), miss = [], have = []; let stale = null; const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
     let seen = 0;
     const inMap = (cx, cy) => { // chunk rectangle against the map diamond
       const l = cx * CH, r = l + CH, t = cy * CH, b = t + CH, R = W * TW, H = W * 2 * TH;
@@ -262,10 +292,14 @@
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
       if (!inMap(cx, cy) || !lit(cx, cy)) continue; seen++;
       const k = cx + ',' + cy;
-      if (chunks.has(k)) { const c = chunks.get(k); chunks.delete(k); chunks.set(k, c); if (c) have.push([cx, cy, c]); }
+      if (chunks.has(k)) { const c = chunks.get(k); chunks.delete(k); chunks.set(k, c); if (c) { have.push([cx, cy, c]); if (c.look !== lookKey) { const d = Math.hypot(cx - mx, cy - my); if (!stale || d < stale[0]) stale = [d, cx, cy, c]; } } }
       else miss.push([Math.hypot(cx - mx, cy - my), cx, cy, k]);
     }
-    if (miss.length) under(); for (const h of have) blit(h[0], h[1], h[2]);
+    if (miss.length) under();
+    for (const [cx, cy, c] of have) { // the season creeps over the ground: a new picture fades in over the old one
+      if (c.old) { const q = (now - c.at) / 2200; if (q >= 1) c.old = null; else { blit(cx, cy, c.old); ctx.globalAlpha = Math.max(0, q); } } blit(cx, cy, c.c); ctx.globalAlpha = 1;
+    }
+    if (stale && !miss.length && now - redrawn > 140) { redrawn = now; const c = stale[3], n = attempt(() => A.chunk(sim, stale[1], stale[2], sky.look)); if (n) { c.old = c.c; c.at = now; c.c = asBitmap(n); } c.look = lookKey; }
     if (!miss.length && frame % 8 === 0 && chunks.size < 70) { // quiet time: build outwards from the view
       const lim = vw < 700 ? 1 : 5; let bd = 1e9, pickC = null;
       for (let cy = y0 - lim; cy <= y1 + lim; cy++) for (let cx = x0 - lim; cx <= x1 + lim; cx++) { const d = Math.max(x0 - cx, cx - x1, 0) + Math.max(y0 - cy, cy - y1, 0); if (d && d < bd && inMap(cx, cy) && lit(cx, cy) && !chunks.has(cx + ',' + cy)) { bd = d; pickC = [0, cx, cy, cx + ',' + cy, 1]; } }
@@ -275,7 +309,7 @@
     const t0 = performance.now(); let n = 0;
     for (const m of miss) {
       if (n >= 2 || (n && performance.now() - t0 > 9)) break; n++;
-      let c = attempt(() => A.chunk(sim, m[1], m[2])) || null; if (c) c = asBitmap(c); chunks.set(m[3], c); if (c && !m[4]) blit(m[1], m[2], c);
+      let c = attempt(() => A.chunk(sim, m[1], m[2], sky.look)) || null; if (c) c = { c: asBitmap(c), look: lookKey }; chunks.set(m[3], c); if (c && !m[4]) blit(m[1], m[2], c.c);
     }
     const cap = Math.max(80, seen + 6);
     for (const k of chunks.keys()) { if (chunks.size <= cap) break; chunks.delete(k); }
@@ -311,7 +345,7 @@
     const sz = b.sz || 1; for (let i = 0; i < n; i++) part({ k: 2, x: isoX(b.x + R(0, sz), b.y + R(0, sz)) , y: isoY(b.x + sz / 2, b.y + sz / 2) + R(-.4, .4) * sz * TH, h: R(0, sz * 14), vx: 0, vy: 0, vh: R(20, 55), g: 0, life: R(.7, 1.7), s: R(1.4, 3), c: i % 3 ? '#ffd76a' : '#fff6d0', a: 1, w: R(0, .5) });
   }
   function drawParts(live) {
-    let o = 0;
+    let o = 0; late.length = 0;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i]; if (p.w > 0) { p.w -= live; parts[o++] = p; continue; }
       p.t += live; if (p.t >= p.life) continue; parts[o++] = p;
@@ -320,11 +354,13 @@
       const Y = p.y - p.h; if (p.x < vx0 - 40 || p.x > vx1 + 40 || Y < vy0 - 40 || Y > vy1 + 40) continue;
       const q = p.t / p.life;
       if (p.k === 1) { const s = p.s * (1 + q * 1.8); ctx.globalAlpha = p.a * (q < .15 ? q / .15 : 1 - (q - .15) / .85); ctx.drawImage(puffTex(p.c), p.x - s, Y - s, s * 2, s * 2); }
-      else if (p.k === 2) { const s = p.s * Math.sin(Math.PI * q) * 1.6; ctx.globalAlpha = 1; ctx.fillStyle = p.c; ctx.beginPath(); ctx.moveTo(p.x, Y - s * 1.7); ctx.lineTo(p.x + s * .5, Y); ctx.lineTo(p.x, Y + s * 1.7); ctx.lineTo(p.x - s * .5, Y); ctx.fill(); ctx.fillRect(p.x - s, Y - .4, s * 2, .8); }
+      else if (p.k === 2) late.push(p.x, Y, p.s * Math.sin(Math.PI * q) * 1.6, p.c);
       else { ctx.globalAlpha = p.a * Math.min(1, (1 - q) * 2.5); ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, Y - p.s / 2, p.s, p.s * .8); }
     }
     parts.length = o; ctx.globalAlpha = 1;
   }
+  const late = []; // sparks and glints shine by themselves, so they are drawn after the light of the hour
+  function drawLate() { for (let i = 0; i < late.length; i += 4) { const x = late[i], Y = late[i + 1], s = late[i + 2]; ctx.fillStyle = late[i + 3]; ctx.beginPath(); ctx.moveTo(x, Y - s * 1.7); ctx.lineTo(x + s * .5, Y); ctx.lineTo(x, Y + s * 1.7); ctx.lineTo(x - s * .5, Y); ctx.fill(); ctx.fillRect(x - s, Y - .4, s * 2, .8); } }
   function mark(x, y, col) { marks.push({ x, y, col, t: now }); }
   function flash(e, col) { marks.push({ id: e.id, col, t: now }); }
   function drawMarks() {
@@ -364,7 +400,7 @@
         if (ev.t !== 'farm') { decal(A && A.rubble && attempt(() => A.rubble(sz)), bx, by, 70); burst(cx, cy, 10 + sz * 9, ['#d9c49c', '#8d765a', '#7a5230', '#b0603c'], { r: sz * 14, h: 10, hr: sz * 20, v: 55, up: 80, s: 3.2, life: 1 }); shake = Math.max(shake, sz * 1.1); }
         for (let i = 0; i < 5 + sz * 6; i++) dust(bx + R(0, sz), by + R(0, sz), 1, 4, 11 + sz * 3); break;
       }
-      case 'treefall': if (vis) { const A = root.ART_TERRAIN; decal(A && A.stump && attempt(() => A.stump(sim.map)), Math.floor(x) + .5, Math.floor(y) + .5, 100); burst(x, y, 12, ice ? ['#fff', '#dfe9f0', '#5d7f62'] : sim.map === 'amber' ? ['#c9702c', '#dba23a', '#8d5b28'] : ['#5f8a3a', '#7fa34c', '#8c6234'], { r: 10, h: 14, hr: 22, v: 26, up: 14, g: 60, life: 1.2, s: 2.4 }); dust(x, y, 3, 8, 8); } break;
+      case 'treefall': if (vis) { const A = root.ART_TERRAIN; decal(A && A.stump && attempt(() => A.stump(sim.map)), Math.floor(x) + .5, Math.floor(y) + .5, 100); burst(x, y, 12, ice ? ['#fff', '#dfe9f0', '#5d7f62'] : (sky.look ? sky.season === 2 : sim.map === 'amber') ? ['#c9702c', '#dba23a', '#8d5b28'] : ['#5f8a3a', '#7fa34c', '#8c6234'], { r: 10, h: 14, hr: 22, v: 26, up: 14, g: 60, life: 1.2, s: 2.4 }); dust(x, y, 3, 8, 8); } break;
       case 'shot': if (vis && (ev.k === 'ball' || ev.k === 'bullet')) { // powder smoke hangs in the air
         const big = ev.k === 'ball'; for (let i = 0; i < (big ? 5 : 2); i++) part({ k: 1, x: isoX(x, y) + R(-6, 6), y: isoY(x, y), h: big ? R(12, 22) : R(18, 24), vx: R(-3, 9), vy: 0, vh: R(5, 12), g: 0, life: big ? R(1, 1.8) : R(.6, 1.1), s: big ? R(5, 8) : R(2.4, 4), c: '236,230,220', a: .5 }); } break;
       case 'placed': if (vis) for (let i = 0; i < 2 + (ev.sz || 1) * 2; i++) dust(x + R(0, ev.sz || 1), y + R(0, ev.sz || 1), 1, 3, 7); break;
@@ -509,12 +545,12 @@
     const col = sim.map === 'frost' ? '#262850' : '#220e1e', g = shG;
     if (!blob || blob.col !== col) { blob = mk(64, 32); blob.col = col; const b = blob.getContext('2d'); b.fillStyle = col; b.beginPath(); b.ellipse(32, 16, 31, 15, 0, 0, TAU); b.fill(); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(S / 2, 0, 0, S / 2, OX / 2, OY / 2); g.fillStyle = col;
-    const at = sim.nodeAt, W = sim.W, ell = (x, y, a, b) => g.drawImage(blob, x - a, y - b, a * 2, b * 2);
+    const at = sim.nodeAt, W = sim.W, far = sky.long, ell = (x, y, a, b) => { const l = a * (far - 1) * .8; g.drawImage(blob, x - a, y - b, a * 2 + l, b * 2); }; // long shadows when the sun is low
     for (let i = 0; i < nItems; i++) {
       const it = items[i], e = it.e;
       if (it.k === 'b') {
         const H = shadowHeight(artOf(e)) * (e.stage ? .3 : e.done ? 1 : e.prog || 0); if (H <= 0) continue;
-        const m = e.sz > 1 ? .12 * e.sz / 2 : 0, a = e.x + m, b = e.y + m, c = e.x + e.sz - m, d = e.y + e.sz - m, pts = [], ox = H * 23, oy = H * 2.5, q = Math.max(0, .5 - m) * .5;
+        const m = e.sz > 1 ? .12 * e.sz / 2 : 0, a = e.x + m, b = e.y + m, c = e.x + e.sz - m, d = e.y + e.sz - m, pts = [], ox = H * 23 * far, oy = H * 2.5 * far, q = Math.max(0, .5 - m) * .5;
         for (const [px, py] of [[a, b], [c, b], [c, d], [a, d]]) pts.push([isoX(px, py), isoY(px, py)]);
         for (const [px, py] of [[a + q, b + q], [c - q, b + q], [c - q, d - q], [a + q, d - q]]) pts.push([isoX(px, py) + ox, isoY(px, py) + oy]);
         const p = hull(pts); g.beginPath(); for (let j = 0; j < p.length; j++) g.lineTo(p[j][0], p[j][1]); g.fill();
@@ -525,7 +561,7 @@
       else if (it.k === 'f') { if (e.a > .5) ell(it.x + 5 * e.k, it.y + .5, 10.5 * e.k, 4 * e.k); }
       else if (animal(e)) ell(it.x + 3, it.y + .5, 9, 3.6); else ell(it.x + 6, it.y + 2, 20 * (.5 + .5 * Math.min(1, e.n / (e.max || e.n || 1))), 8);
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = .27; ctx.drawImage(shC, 0, 0, w * 2, h * 2); ctx.globalAlpha = 1; ctx.setTransform(S, 0, 0, S, OX, OY);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = .27 * sky.shade; ctx.drawImage(shC, 0, 0, w * 2, h * 2); ctx.globalAlpha = 1; ctx.setTransform(S, 0, 0, S, OX, OY);
   }
 
   /* ---------- selection rings, bars ---------- */
@@ -717,6 +753,9 @@
     if (sim.peace && root.FOLK) for (const o of root.FOLK.update(sim, live * ((G() && G().speed) || 1), (x, y) => rev || sim.fog[(y | 0) * W + (x | 0)] === 2)) {
       const X = isoX(o.x, o.y), Y = isoY(o.x, o.y); if (X < vx0 - 30 || X > vx1 + 30 || Y < vy0 - 10 || Y > vy1 + 50 || (!rev && sim.fog[(o.y | 0) * W + (o.x | 0)] < 2)) continue; const s = folkSprite(o); if (s) add('f', o, s, X, Y, o.x + o.y);
     }
+    if (sim.roadV && root.ART_BUILDINGS && root.ART_BUILDINGS.street) for (const e of posts) {
+      const X = isoX(e.x, e.y), Y = isoY(e.x, e.y); if (X < vx0 - 60 || X > vx1 + 60 || Y < vy0 - 30 || Y > vy1 + 60 || ageOf(e.p) < 2 || (e.p !== ME && fogAt(e.x, e.y) < 1)) continue; const s = attempt(() => root.ART_BUILDINGS.street(!!sky.look && sky.look.roof > .5)); if (s) add('w', e, s, X, Y, e.x + e.y);
+    }
     order.length = nItems; for (let i = 0; i < nItems; i++) order[i] = items[i];
     order.sort((a, b) => a.d - b.d || a.e.id - b.e.id);
   }
@@ -727,7 +766,7 @@
     if (!sim) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height); return; }
     alpha = clamp(al == null ? 1 : al, 0, 1); simT = (sim.tick + alpha) * .05;
     const g = G(), live = g && g.paused ? 0 : dt; animT += live;
-    prune(); moveCamera();
+    prune(); moveCamera(); if (seasonal !== V.sky.seasons) { if (seasonal != null) chunks.clear(); seasonal = V.sky.seasons; } sky = root.SKY ? root.SKY.at(sim, V.sky) : CALM; V.now = sky; lookKey = sky.look ? sky.look.key : ''; spare = 5;
     S = cam.z * dpr; shake *= Math.exp(-dt * 7); if (shake < .15) shake = 0;
     OX = Math.round(cv.width / 2 - isoX(cam.x, cam.y) * S + (shake && Math.sin(now * .09) * shake * dpr)); OY = Math.round(cv.height / 2 - isoY(cam.x, cam.y) * S + (shake && Math.cos(now * .11) * shake * dpr));
     vx0 = -OX / S; vy0 = -OY / S; vx1 = (cv.width - OX) / S; vy1 = (cv.height - OY) / S;
@@ -736,7 +775,7 @@
     ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height);
     drawGround(); collect(live);
     const base = () => ctx.setTransform(S, 0, 0, S, OX, OY); base(); ctx.lineJoin = 'round'; drawRoads();
-    for (const f of farms) put(f.s, f.x, f.y); for (const f of decks) put(f.s, f.x, f.y); // people walk on a bridge, so it lies under them
+    for (const f of farms) putB(f); for (const f of decks) put(f.s, f.x, f.y); // people walk on a bridge, so it lies under them
     drawDecals(live); drawShadows();
     hover();
     const selSet = new Set(V.sel);
@@ -752,9 +791,13 @@
       const it = order[i]; if (it.k !== 'u' || it.cov) continue;
       for (let j = i + 1; j < order.length && order[j].d < it.d + 4; j++) { const t = order[j]; if (t.e.t !== 'tree' || Math.abs(t.x - it.x) >= 30) continue; if (solid(t, it.x, it.y - 12)) { it.cov = true; cov++; break; } }
     }
-    for (const it of order) { if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
+    for (const it of order) { if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
     festLife(live); drawProj(); drawAbove(); drawParts(live);
+    const AS = root.ART_SKY; if (AS && root.SKY) {
+      const E = { k: sky, sim, W: cv.width, H: cv.height, S, OX, OY, dpr, t: animT, q: V.quality, x0: vx0, y0: vy0, x1: vx1, y1: vy1 };
+      lights(); attempt(() => AS.weather(ctx, E)); attempt(() => AS.light(ctx, E, lamps, V.sky.weather)); if (sky.dark > 0) attempt(() => AS.glow(ctx, E, order)); base(); drawLate(); attempt(() => AS.sparks(ctx, E));
+    } else drawLate();
     drawFog(); base();
     if (hpSeen.size > 900) for (const k of hpSeen.keys()) if (!sim.ents.has(k)) hpSeen.delete(k);
     if (!(g && g.demo)) { // the town behind the opening screen is a picture, without bars
@@ -785,11 +828,13 @@
   }
 
   /* ---------- roads ---------- */
-  let roads = [], roadKey = null, roadSim = null;
+  let roads = [], posts = [], roadKey = null, roadSim = null;
   const roadMask = (at, x, y) => root.ART_ROADS.DIR.reduce((m, d, i) => m | (at(x + d[0], y + d[1]) ? 1 << i : 0), 0);
   function drawRoads() {
     if (!sim.roadV || !root.ART_ROADS) return; const W = sim.W, R = sim.road, A = root.ART_ROADS;
-    if (roadKey !== sim.roadV || roadSim !== sim) { roadKey = sim.roadV; roadSim = sim; roads = []; for (let i = 0; i < R.length; i++) if (R[i]) { const x = i % W, y = (i - x) / W, v = R[i]; roads.push({ x, y, p: v - 1, X: isoX(x, y), Y: isoY(x, y), m: roadMask((a, b) => a >= 0 && b >= 0 && a < W && b < W && R[b * W + a] === v, x, y) }); } }
+    if (roadKey !== sim.roadV || roadSim !== sim) { roadKey = sim.roadV; roadSim = sim; roads = []; for (let i = 0; i < R.length; i++) if (R[i]) { const x = i % W, y = (i - x) / W, v = R[i]; roads.push({ x, y, p: v - 1, X: isoX(x, y), Y: isoY(x, y), m: roadMask((a, b) => a >= 0 && b >= 0 && a < W && b < W && R[b * W + a] === v, x, y) }); }
+      posts = []; const on = (x, y) => x >= 0 && y >= 0 && x < W && y < W && R[y * W + x]; for (const r of roads) { const { x, y } = r, a = !on(x - 1, y) && on(x, y - 1) && on(x, y + 1) && y % 5 === 2, b = !on(x, y - 1) && on(x - 1, y) && on(x + 1, y) && x % 5 === 2; if (a || b) posts.push({ id: -1e6 - posts.length, t: 'lamp', p: r.p, x: x + (a ? .08 : .5), y: y + (a ? .5 : .08) }); } // lantern posts along the far side of a street, where they hide nobody
+    }
     const rev = sim.revealed || !sim.fog; for (const r of roads) if (r.X > vx0 - 50 && r.X < vx1 + 50 && r.Y > vy0 - 50 && r.Y < vy1 + 20 && (rev || r.p === ME || sim.fog[r.y * W + r.x])) put(A.get(r.m, A.look(ageOf(r.p))), r.X, r.Y);
   }
   const tileAt = (sx, sy) => { const w = toWorld(sx, sy); return { x: clamp(Math.floor(w.x), 0, sim.W - 1), y: clamp(Math.floor(w.y), 0, sim.W - 1) }; };

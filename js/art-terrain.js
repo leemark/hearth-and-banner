@@ -108,7 +108,8 @@
   }
   const ST = 8, GN = PX / ST + 1, NF = 8; // grid step in pixels; fields: b c sand water depth wood shade edge
   const grid = new Float32Array(GN * GN * NF);
-  function chunk(sim, cx, cy) {
+  // look: what the season does to the ground (see LOOK in sky.js), or nothing for the land as it was painted
+  function chunk(sim, cx, cy, look) {
     const W = sim.W, x0 = cx * 512, y0 = cy * 512;
     // reject chunks outside the map diamond
     const cu = (y0 + 256) / 32 + (x0 + 256) / 64, cv = (y0 + 256) / 32 - (x0 + 256) / 64;
@@ -129,6 +130,7 @@
     if (!land) return null;
     const c = canvas(PX, PX), g = c.getContext('2d'), im = g.createImageData(PX, PX), d = im.data;
     const A = tex.a, B = tex.b, C = tex.c, H = tex.s, lit = LOOK[sim.map].litter, w1 = pal.w1, w2 = pal.w2, ox = cx * PX, oy = cy * PX, frost = sim.map === 'frost';
+    const L = look || {}, tone = L.tone || [1, 1, 1], snow = L.snow || 0, thaw = L.thaw || 0, un = L.under || [0, 0, 0], tR = tone[0], tG = tone[1], tB = tone[2], ice = frost ? 0 : clamp(snow * 2 - 1, 0, 1), season = tR !== 1 || tG !== 1 || tB !== 1 || snow > 0 || thaw > 0;
     const foam = frost ? [236, 246, 250] : [236, 240, 222], wet = frost ? .72 : .66;
     for (let gy = 0; gy < GN - 1; gy++) for (let gx = 0; gx < GN - 1; gx++) {
       const o = (gy * GN + gx) * NF, r = o + NF, s = o + GN * NF, t = s + NF;
@@ -150,6 +152,11 @@
           if (hasF && vf > 0) { w = (vf + h * .5) * .95; if (w > 0) { if (w > .62) w = .62; R += (lit[0] * (1 + h * .5) - R) * w; G += (lit[1] * (1 + h * .5) - G) * w; Bl += (lit[2] * (1 + h * .5) - Bl) * w; } }
           if (hasS) { w = (vs - h * .5 - .3) * 3.2; if (w > 0) { if (w > 1) w = 1; R += (H[i] - R) * w; G += (H[i + 1] - G) * w; Bl += (H[i + 2] - Bl) * w; } }
           R *= vm; G *= vm; Bl *= vm;
+          if (season) { // the season's colours, then snow lying or melting in drifts
+            const n = (vm - .86) * 3 + h * .5; R *= tR; G *= tG; Bl *= tB;
+            if (snow) { w = (snow * 1.5 - n) * 2.2 - (vf > 0 ? vf * .35 : 0); if (w > 0) { if (w > .94) w = .94; const k = (.93 + (vm - 1) * .35) * (1 + h * .13); R += (228 * k - R) * w; G += (236 * k - G) * w; Bl += (244 * k - Bl) * w; } }
+            if (thaw) { w = (thaw * 1.4 - n) * 2.2; if (w > 0) { if (w > .92) w = .92; const k = vm * (1 + h * .45); R += (un[0] * k - R) * w; G += (un[1] * k - G) * w; Bl += (un[2] * k - Bl) * w; } }
+          }
           if (hasW) {
             const z = vw + h * .035;
             if (z > .2) {
@@ -158,6 +165,7 @@
                 let k = (vd - .5) * .25 + h * .1; k = k < 0 ? 0 : k > 1 ? 1 : k;
                 const rip = 1 + h * .10; let wr = (w1[0] + (w2[0] - w1[0]) * k) * rip, wg = (w1[1] + (w2[1] - w1[1]) * k) * rip, wb = (w1[2] + (w2[2] - w1[2]) * k) * rip;
                 w = (z - .47) * 3.2; if (w > 1) w = 1; w = .42 + w * .58; // shallows show the sand below
+                if (ice) { let e = (.62 - k * 3.2 + h * .5) * 2.4 * ice; if (e > 0) { if (e > .8) e = .8; wr += (198 - wr) * e; wg += (220 - wg) * e; wb += (232 - wb) * e; } } // ice along the shore
                 R = R * wet * (1 - w) + wr * w; G = G * wet * (1 - w) + wg * w; Bl = Bl * wet * (1 - w) + wb * w;
               }
               let fo = 1 - Math.abs(z - .475 - h * .02) * 42; const f2 = (1 - Math.abs(z - .575 + h * .1) * 34) * .38 * (h + .55); if (f2 > fo) fo = f2;
@@ -171,7 +179,7 @@
       }
     }
     g.putImageData(im, 0, 0);
-    decor(g, sim, f, x0, y0);
+    decor(g, sim, f, x0, y0, look);
     return c;
   }
 
@@ -198,8 +206,8 @@
     make('lily', 3, 22, 11, (g, i) => { for (let k = 0; k < 3 + i; k++) { const x = (r() - .5) * 15, y = -2 - r() * 5, s = 1.7 + r() * 1.3; g.fillStyle = 'rgba(12,40,50,.35)'; g.beginPath(); g.ellipse(x + .4, y + .6, s * 1.15, s * .6, 0, 0, TAU); g.fill(); g.fillStyle = css(mixc([74, 116, 52], [128, 158, 70], r())); g.beginPath(); g.moveTo(x, y); g.ellipse(x, y, s * 1.1, s * .55, 0, .4, TAU - .2); g.fill(); if (k === 0) { g.fillStyle = '#f7dfe6'; g.beginPath(); g.arc(x, y - .7, 1.1, 0, TAU); g.fill(); } } });
     return decoCache[m] = out;
   }
-  function decor(g, sim, f, x0, y0) {
-    const W = f.W, T = f.T, set = decoSet(sim.map), m = sim.map, L = [];
+  function decor(g, sim, f, x0, y0, look) {
+    const W = f.W, T = f.T, m = sim.map, snowy = !!look && look.snow > .5, set = decoSet(snowy ? 'frost' : m), bl = look ? look.bloom : 1, gr = snowy ? .35 : look && look.thaw ? 1 + look.thaw * 1.5 : 1, L = [];
     g.save(); g.scale(S, S); g.translate(-x0, -y0);
     const sLo = Math.floor(y0 / 16) - 1, sHi = Math.ceil((y0 + 512) / 16) + 2, dLo = Math.floor(x0 / 32) - 1, dHi = Math.ceil((x0 + 512) / 32) + 1;
     for (let s = sLo; s <= sHi; s++) for (let e = dLo; e <= dHi; e++) {
@@ -210,7 +218,7 @@
         if (t === 4) { if (k === 0 && shore && patch > .5) n = h < .34 ? 'reed' : h < .5 && m !== 'frost' && m !== 'dune' ? 'lily' : null; }
         else if (t === 3) n = k ? null : h < .13 ? 'pebble' : h < .28 && shore ? 'reed' : h < .34 ? 'tuft' : null;
         else if (t === 2) n = h < .06 ? 'pebble' : h < .13 ? 'tuft' : null;
-        else { const q = m === 'green' ? 1 : m === 'amber' ? .8 : .28; n = h < .32 * q * (patch + .3) ? 'tuft' : h > 1 - .5 * q * Math.max(0, patch - .52) * 2.2 ? 'flower' : h > .5 && h < .512 ? 'pebble' : null; }
+        else { const q = m === 'green' ? 1 : m === 'amber' ? .8 : .28; n = h < .32 * q * gr * (patch + .3) ? 'tuft' : h > 1 - .5 * q * bl * Math.max(0, patch - .52) * 2.2 ? 'flower' : h > .5 && h < .512 ? 'pebble' : null; }
         if (n === 'reed') { const w = t === 4 ? 1 : -1, q = d => (T[i + d] === 4) !== (t === 4) ? w : 0, a = q(1) - q(-1), b = q(W) - q(-W), l = Math.hypot(a, b) || 1; const e = .34 * w; for (let c = 0; c < 3; c++) L.push([(x + y + 1 + (a + b) / l * e + (hash(x, c, y) - .5) * .5) * 16, (x - y + (a - b) / l * e + (hash(y, c, x) - .5) * .9) * 32, n, hash(x, y, c + 70)]); }
         else if (n) L.push([(u + v) * 16, (u - v) * 32, n, z]);
       }
@@ -269,6 +277,8 @@
     snowpine: [[22, 40, 46], [34, 60, 62], [52, 84, 80], [84, 116, 108], [178, 202, 216], [250, 252, 255]],
     scrub: [[70, 60, 30], [100, 88, 42], [134, 122, 60], [166, 154, 82], [196, 184, 112], [218, 208, 144]],
     palm: [[36, 58, 28], [58, 86, 34], [88, 120, 42], [126, 152, 54], [172, 186, 80], [214, 214, 120]],
+    spring: [[38, 62, 28], [62, 96, 34], [96, 134, 44], [138, 172, 62], [184, 208, 92], [222, 232, 138]],
+    blossom: [[98, 58, 70], [150, 92, 104], [204, 142, 152], [234, 184, 188], [248, 216, 214], [255, 242, 236]],
     berry: [[26, 46, 26], [42, 70, 32], [64, 98, 42], [96, 130, 54], [140, 164, 78], [180, 192, 110]],
   };
   const NV = 6;
@@ -278,7 +288,15 @@
       const r = rngOf(v * 131 + kind.length * 977 + kind.charCodeAt(0)), R = LEAF[kind], big = .88 + r() * .26;
       contact(g, 15, 6, .42);
       outlined(g, w, h, ax, ay, q => {
-        if (kind === 'oak' || kind === 'autumn' || kind === 'autumn2') {
+        if (kind === 'bare') { // a leafless crown, with snow lying along the branches
+          const limb = (x, y, a, l, wd, d) => {
+            const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l * .92, bx = (x + X) / 2 + (r() - .5) * l * .25, by = (y + Y) / 2 + (r() - .5) * l * .2;
+            for (const [c, o, ww] of [[css(BARK[0]), .5, wd + .5], [css(BARK[1]), 0, wd * .8], ['rgba(244,249,255,.95)', -wd * .42 - .25, Math.max(.7, wd * .5)]]) { if (o < 0 && Math.abs(Math.cos(a)) < .22) continue; q.strokeStyle = c; q.lineWidth = ww; q.beginPath(); q.moveTo(x, y + o); q.quadraticCurveTo(bx, by + o, X, Y + o); q.stroke(); }
+            if (d) for (let k = 0, n = d > 2 ? 3 : 2 + (r() < .6 ? 1 : 0); k < n; k++) limb(X + (x - X) * r() * .3, Y + (y - Y) * r() * .3, a + (k - (n - 1) / 2) * .62 + (r() - .5) * .34, l * (.62 + r() * .2), wd * .62, d - 1);
+          };
+          const H = 17 * big; trunk(q, H + 3, 4 * big, BARK, r, 0); for (let k = 0; k < 4; k++) limb((k - 1.5) * .9, -H - (k & 1) * 3, -Math.PI / 2 + (k - 1.5) * .52 + (r() - .5) * .2, (13 + r() * 4) * big, 2.6 * big, 3);
+          q.fillStyle = 'rgba(244,249,255,.9)'; q.beginPath(); q.ellipse(0, 1.2, 7, 2.2, 0, 0, TAU); q.fill();
+        } else if (kind === 'oak' || kind === 'autumn' || kind === 'autumn2' || kind === 'spring' || kind === 'blossom') {
           const H = 16 * big, lean = (r() - .5) * 5, L = []; trunk(q, H + 12, 4 * big, BARK, r, lean);
           q.strokeStyle = css(BARK[0]); q.lineWidth = 2; for (const s of [-1, 1]) { q.beginPath(); q.moveTo(lean * .6, -H * .7); q.lineTo(s * 11 + lean, -H - 9); q.stroke(); }
           const tall = kind === 'autumn2' ? 1.22 : 1, wide = kind === 'autumn2' ? .84 : 1, cy = -H - 17 * tall;
@@ -332,14 +350,14 @@
     g.strokeStyle = 'rgba(40,22,14,.35)'; g.lineWidth = .6; path(); g.stroke();
   }
   const STONE = { green: [[66, 64, 70], [104, 102, 104], [146, 142, 136], [184, 180, 168], [220, 214, 198]], amber: [[64, 58, 58], [104, 94, 88], [146, 134, 120], [184, 172, 152], [220, 208, 184]], dune: [[98, 66, 52], [142, 98, 72], [182, 134, 98], [212, 170, 128], [238, 206, 164]], frost: [[60, 70, 84], [98, 110, 124], [142, 154, 166], [186, 198, 208], [232, 240, 246]] };
-  function mineral(kind, m, v, size, glint) {
+  function mineral(kind, m, v, size, glint, snow) {
     const w = 66, h = 50, ax = 33, ay = 38;
-    return sprite([kind, m, v, size, glint].join(), w, h, ax, ay, g => {
+    return sprite([kind, m, v, size, glint, snow ? 's' : ''].join(), w, h, ax, ay, g => {
       const r = rngOf(v * 53 + (kind === 'gold' ? 7 : 400) + 11), R = kind === 'gold' ? STONE[m].map((c, i) => mixc(c, [[58, 40, 28], [104, 72, 42], [150, 110, 62], [190, 148, 88], [224, 190, 128]][i], .55)) : STONE[m], z = [.52, .72, .88, 1][size];
       contact(g, 27 * z, 12 * z, .42); const veins = [];
       outlined(g, w, h, ax, ay, q => {
         const B = [[-3, -5, 13, 21], [10, -3, 11, 15], [-15, 0, 10, 13], [3, 5, 12, 12], [17, 4, 7, 8], [-8, 8, 7, 7]].slice(0, 3 + size).sort((a, b) => a[1] - b[1]);
-        for (const [x, y, bw, bh] of B) { const X = x * z + r() * 2 - 1, Y = y * z, bW = bw * z * (.92 + r() * .16), bH = bh * (.45 + z * .55) * (.9 + r() * .25); rock(q, X, Y, bW, bH, R, r); veins.push([X, Y, bW, bH]); if (m === 'frost') { q.fillStyle = 'rgba(248,252,255,.9)'; q.beginPath(); q.ellipse(X - bW * .1, Y - bH * .88, bW * .55, bH * .16, -.1, 0, TAU); q.fill(); } }
+        for (const [x, y, bw, bh] of B) { const X = x * z + r() * 2 - 1, Y = y * z, bW = bw * z * (.92 + r() * .16), bH = bh * (.45 + z * .55) * (.9 + r() * .25); rock(q, X, Y, bW, bH, R, r); veins.push([X, Y, bW, bH]); if (m === 'frost' || snow) { q.fillStyle = 'rgba(248,252,255,.9)'; q.beginPath(); q.ellipse(X - bW * .1, Y - bH * .88, bW * .55, bH * .16, -.1, 0, TAU); q.fill(); } }
         if (kind === 'gold') for (const [X, Y, bW, bH] of veins) for (let k = 0; k < bW * .55; k++) {
           const a = X + (r() - .55) * bW * 1.25, b = Y - r() * bH * .72, s = 1.1 + r() * 1.7; q.fillStyle = '#6b3f10'; q.beginPath(); q.arc(a + .5, b + .6, s * 1.08, 0, TAU); q.fill();
           q.fillStyle = '#d8951c'; q.beginPath(); for (let i = 0; i < 6; i++) q.lineTo(a + Math.cos(i * 1.05 + k) * s, b + Math.sin(i * 1.05 + k) * s * .85); q.fill(); q.fillStyle = '#ffdc62'; q.beginPath(); q.arc(a - s * .25, b - s * .28, s * .52, 0, TAU); q.fill(); q.fillStyle = '#fff6cc'; q.beginPath(); q.arc(a - s * .32, b - s * .36, s * .2, 0, TAU); q.fill();
@@ -348,13 +366,13 @@
       if (glint) for (let k = 0; k < 3; k++) { const p = veins[(k + glint) % veins.length], x = p[0] + (hash(k, glint, v) - .6) * p[2], y = p[1] - (.25 + hash(k, glint, v + 9) * .6) * p[3], l = k ? 2.6 : 4.6; g.fillStyle = 'rgba(255,250,214,.95)'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8, d = i & 1 ? l * .16 : l; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.fill(); }
     });
   }
-  function bush(m, v, lvl) {
+  function bush(m, v, lvl, snow) {
     const w = 52, h = 42, ax = 26, ay = 32;
-    return sprite(['bush', m, v, lvl].join(), w, h, ax, ay, g => {
+    return sprite(['bush', m, v, lvl, snow ? 's' : ''].join(), w, h, ax, ay, g => {
       const r = rngOf(v * 71 + 5), R = m === 'dune' ? LEAF.palm : m === 'amber' ? LEAF.berry.map(c => mixc(c, [150, 120, 50], .22)) : LEAF.berry; contact(g, 21, 9, .42);
       outlined(g, w, h, ax, ay, q => {
         const L = [[-10, -6, 8], [10, -5, 8], [0, -12, 9.5], [-5, -3, 8, 4], [6, -2, 7.5, 4], [-13, -1, 5.5, 5], [13, 0, 5, 5]].map(a => [a[0] + r() * 3 - 1.5, a[1] + r() * 2 - 1, a[2] * (.94 + r() * .15), a[3]]); foliage(q, L, R, r, { dab: 1.6, n: 1.4 });
-        if (m === 'frost') for (const b of L) for (let k = 0; k < 13; k++) { const a = -Math.PI * (.12 + r() * .76), d = .55 + r() * .4; q.fillStyle = `rgba(248,252,255,${.55 + r() * .4})`; q.beginPath(); q.ellipse(b[0] + Math.cos(a) * b[2] * d - 1, b[1] + Math.sin(a) * b[2] * .85 * d, 1.5, .85, r() - .5, 0, TAU); q.fill(); }
+        if (m === 'frost' || snow) for (const b of L) for (let k = 0; k < 13; k++) { const a = -Math.PI * (.12 + r() * .76), d = .55 + r() * .4; q.fillStyle = `rgba(248,252,255,${.55 + r() * .4})`; q.beginPath(); q.ellipse(b[0] + Math.cos(a) * b[2] * d - 1, b[1] + Math.sin(a) * b[2] * .85 * d, 1.5, .85, r() - .5, 0, TAU); q.fill(); }
         for (let k = 0, n = [0, 8, 17, 28][lvl]; k < n; k++) { const b = L[k % L.length], a = r() * TAU, d = Math.sqrt(r()) * .82, x = b[0] + Math.cos(a) * b[2] * d, y = b[1] + Math.sin(a) * b[2] * .8 * d; q.fillStyle = '#5c0f1c'; q.beginPath(); q.arc(x + .3, y + .4, 1.75, 0, TAU); q.fill(); q.fillStyle = '#d12a35'; q.beginPath(); q.arc(x, y, 1.45, 0, TAU); q.fill(); q.fillStyle = '#ffb3a4'; q.beginPath(); q.arc(x - .45, y - .5, .5, 0, TAU); q.fill(); }
       });
     });
@@ -388,8 +406,16 @@
     });
   }
 
+  // What a tree turns into with the seasons: [spring, summer, autumn, winter]. z (0..1) is its own, so a wood is never all of one kind.
+  const TURNS = {
+    oak: z => [z < .22 ? 'blossom' : z < .5 ? 'spring' : 'oak', 'oak', z < .36 ? 'autumn' : z < .7 ? 'autumn2' : 'oak', 'bare'],
+    autumn: z => [z < .3 ? 'blossom' : 'spring', z < .5 ? 'oak' : 'spring', 'autumn', 'bare'],
+    autumn2: z => [z < .2 ? 'blossom' : 'spring', z < .5 ? 'spring' : 'oak', 'autumn2', 'bare'],
+    pine: z => ['pine', 'pine', 'pine', 'snowpine'],
+    snowpine: z => [z < .5 ? 'snowpine' : 'pine', z < .12 ? 'snowpine' : 'pine', z < .5 ? 'snowpine' : 'pine', 'snowpine'],
+  };
   const views = {};
-  function node(sim, n) {
+  function node(sim, n, look) {
     const m = sim.map, x = Math.floor(n.x), y = Math.floor(n.y), q = n.max ? n.n / n.max : 1, tick = sim.tick | 0;
     if (n.t === 'sheep' || n.t === 'deer') {
       const v = (n.id || 0) % 4, f = n.f || 0, dir = ((Math.round(f / TAU * DIRS) % DIRS) + DIRS) % DIRS;
@@ -398,13 +424,14 @@
     }
     const h = hash(x, y, 9);
     if (n.t === 'tree') {
-      const T = D.MAPS[m].trees, grove = clamp(nz(x * 6 + 20, y * 6 + 77) * .7 + hash(x, y, 4) * .45 - .07, 0, .999), kind = T[grove * T.length | 0], v = h * NV | 0, j = hash(x, y, 12) * 9 | 0, key = kind + v + '_' + j;
+      const T = D.MAPS[m].trees, grove = clamp(nz(x * 6 + 20, y * 6 + 77) * .7 + hash(x, y, 4) * .45 - .07, 0, .999), was = T[grove * T.length | 0], z = hash(x, y, 31), turn = look && TURNS[was], kind = turn ? turn(hash(x, y, 30))[z < look.q ? look.b : look.a] : was, v = h * NV | 0, j = hash(x, y, 12) * 9 | 0, key = kind + v + '_' + j;
       if (views[key]) return views[key];
       const s = treeArt(kind, v); return views[key] = { c: s.c, ax: s.ax + (j % 3 - 1) * 5, ay: s.ay + ((j / 3 | 0) - 1) * 2.5, w: s.w, h: s.h }; // small offsets break up the grid
     }
-    if (n.t === 'berries') return bush(m, h * 3 | 0, clamp(Math.ceil(q * 3), 0, 3));
+    const snowy = !!look && look.snow > .2 + h * .6;
+    if (n.t === 'berries') return bush(m, h * 3 | 0, clamp(Math.ceil(q * 3), 0, 3), snowy);
     const size = clamp(Math.ceil(q * 4) - 1, 0, 3), ph = (tick + (h * 160 | 0)) % 90;
-    return mineral(n.t, m, h * 4 | 0, size, n.t === 'gold' ? (ph < 7 ? 1 : ph > 40 && ph < 47 ? 2 : 0) : 0);
+    return mineral(n.t, m, h * 4 | 0, size, n.t === 'gold' ? (ph < 7 ? 1 : ph > 40 && ph < 47 ? 2 : 0) : 0, snowy);
   }
   function stump(m) {
     return sprite('stump' + m, 26, 20, 13, 14, g => { const r = rngOf(5); contact(g, 10, 5, .4); outlined(g, 26, 20, 13, 14, q => {
@@ -425,11 +452,12 @@
     for (let k = 0; k < 3; k++) { const P = paths[k]; ctx.strokeStyle = `rgba(232,246,244,${[.12, .24, .4][k]})`; ctx.beginPath(); for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], l = P[i + 2]; ctx.moveTo(x - l, y); ctx.quadraticCurveTo(x - l * .5, y - 1.8, x, y); ctx.quadraticCurveTo(x + l * .5, y + 1.6, x + l, y); } ctx.stroke(); }
     ctx.restore();
   }
-  function color(sim, i) {
-    const p = D.MAPS[sim.map].pal, t = sim.terr[i]; if (t === 5) return css([170, 134, 92]); if (t !== 4) return css([p.a, p.b, p.c, p.sand][t]);
+  function color(sim, i, look) {
+    const p = D.MAPS[sim.map].pal, t = sim.terr[i]; if (t === 5) return css([170, 134, 92]);
+    if (t !== 4) { let c = [p.a, p.b, p.c, p.sand][t]; if (look) { c = c.map((v, k) => Math.min(255, v * look.tone[k])); if (look.snow) c = mixc(c, [222, 230, 238], look.snow * .9); if (look.thaw) c = mixc(c, look.under, look.thaw * .9); } return css(c); }
     return css(mixc(p.w1, p.w2, clamp((fields(sim).depth[i] - 1) / 3, 0, 1)));
   }
   // optional: build textures and every sprite the map uses up front (loading screen), so play never hitches
-  function warm(sim) { textures(sim.map); decoSet(sim.map); fields(sim); stump(sim.map); for (const n of sim.nodes) node(sim, n); }
+  function warm(sim, look) { textures(sim.map); decoSet(sim.map); fields(sim); stump(sim.map); for (const n of sim.nodes) node(sim, n, look); }
   root.ART_TERRAIN = { chunk, node, stump, water, color, warm, SCALE: S };
 })(window);

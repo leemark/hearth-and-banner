@@ -48,6 +48,7 @@ kbd { font: 700 12px/1 var(--body); }
 #age i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--verm); } #age:not(.adv) i { display: none; }
 #clock { min-width: 50px; text-align: center; font-weight: 700; color: var(--dim); }
 #top button { height: 36px; min-width: 38px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 800; }
+#b-sky span { font-size: 15px; } @media (max-width: 1280px) { #b-sky span { display: none; } }
 #b-idle { opacity: .65; } #b-idle.some { opacity: 1; background: linear-gradient(#c23c26, #8c2415); }
 
 /* raised wooden or brass-edged keys */
