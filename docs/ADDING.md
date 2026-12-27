@@ -55,7 +55,7 @@ Rare, but the fifth age touched: `AGES` and the `ageN` upgrade in `data.js`; the
 
 - **Discovery:** `DISC` in `data.js`. `tier` is the age it needs, `row` its height in the tree, `need` what comes first. Name anything it unlocks in `opens`, and put the discovery's id in that building's `disc`. If it belongs before the end, add it to what `golden` needs. Then open the tree (`K`) and check that lines and boxes do not overlap.
 - **Book:** `BOOKS` in `data.js`. `work` is seconds for one scholar. The library page shows them from the sixth slot on.
-- `test/view/play-peace.js` and `test/sim.test.js` name some discoveries and counts, so update them.
+- `test/view/play-peace.js` and `test/sim.test.js` name some discoveries, so update them if you rename or move those.
 
 ## A neighbour's story (peaceful games)
 

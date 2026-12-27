@@ -71,7 +71,7 @@ Saved towns need a look too when `main.js` changes: start a second game, quit, a
 
 In `play.js`, look at the last line: `errors [] failed 0`. The script ends normally even when checks fail.
 
-**Known failures.** `peace` and `peacetouch` report three, all because `play-peace.js` was not updated for the fifth age: "tree opens and pauses" expects 19 discoveries and there are 24, "town page" expects 9 buttons and there are 13, and "winning" starts the golden age 0.1 short of its old cost of 150, which is now 200. The game itself is right. "Garden placed" also failed once on a busy computer and passed when run again.
+All six modes should end with `failed 0`. Two checks have each failed once and passed when run again: "garden placed" in `peace`, and "select a site" in `hero`, where the click found a tree, a deer or another resource instead. Run a failing mode again before looking for a bug.
 
 ### Away from Windows
 

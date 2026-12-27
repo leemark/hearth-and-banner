@@ -11,6 +11,8 @@ Start here if you are an agent, or a person, about to change this game. It is a 
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Before changing balance, modes or direction: what was decided and why, and what is still open |
 | `js/data.js` | Always. Every cost, time and effect is there, and it is the quickest way to learn the game |
 
+Start from the newest `main`: several agents have worked here at the same time, and an old copy is soon behind. For why something was built the way it was, read the description of its pull request on GitHub. The numbers are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
 ## The code in one minute
 
 - **No build step and no dependencies.** Plain `<script>` files, loaded in order by `index.html`. The game must keep working when someone double-clicks `index.html`, so no ES modules and no `fetch` of local files. Fonts and, for two-player games, PeerJS come from the web when needed.

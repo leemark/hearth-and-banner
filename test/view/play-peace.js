@@ -4,7 +4,7 @@ module.exports = async h => {
   const at = q => ev(`const e=document.querySelector(${JSON.stringify(q)});if(!e)return null;e.scrollIntoView({block:'nearest',inline:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x,y,hit:e.contains(document.elementFromPoint(x,y))}`);
   const go = async (q, n) => { const p = await at(q); if (!p || !p.hit) { T('press ' + (n || q), false, p); return; } await hit(p); await wait(250); };
   T('peaceful game, normal neighbours', await ev(`return !!s.peace&&s.players[1].level==='normal'&&!s.players[1].wild`)); await shot('start');
-  await go('.rk', 'discoveries'); T('tree opens and pauses', await ev(`return GAME.paused&&document.querySelectorAll('.dn').length===19`)); await shot('tree');
+  await go('.rk', 'discoveries'); T('tree opens and pauses', await ev(`return GAME.paused&&document.querySelectorAll('.dn').length===Object.keys(DATA.DISC).length`)); await shot('tree');
   await go('[data-d=writing]'); T('a far discovery plans the way', await ev(`return s.players[0].study.cur==='tally'&&s.players[0].study.plan.join()==='writing'`)); await shot('tree2');
   await go('#dialog .big'); T('back in the game', await ev(`return !GAME.paused&&document.querySelector('.rk b').textContent==='Tally marks'`));
   // a town to look at: every discovery but the last, all ages, stores full
@@ -14,7 +14,8 @@ module.exports = async h => {
   // placing a garden shows which homes it pleases
   await ev(`const v=own('villager')[0];V.select([v.id])`); await wait(200);
   if (phone) await ev(`[...document.querySelectorAll('.cb')].find(b=>/^Town/.test(b.getAttribute('aria-label')||'')).click();return 1`); else await go('#tabs [data-p=town]');
-  await wait(200); T('town page', await ev(`const l=[...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'));return l.length===9&&l[0]==='Garden'`), await ev(`return [...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'))`)); await shot('townpage');
+  // every building of the page, and Road
+  await wait(200); T('town page', await ev(`const l=[...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'));return l.length===DATA.CITY_MENU.length+1&&l[0]==='Garden'`), await ev(`return [...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'))`)); await shot('townpage');
   await go('.cb:not(.empty)', 'garden'); const p = await spot('garden'); if (!phone) { await M('mouseMoved', p.x, p.y); await wait(300); } await shot('hint'); await hit(p); await wait(200); T('garden placed', await ev(`return s.blds.some(b=>b.p===0&&b.t==='garden'&&!b.done)`)); if (!phone) await key('Escape', 'Escape', 0, 27);
   // meet the neighbour, send help, trade
   await ev(`const n=s.blds.find(b=>b.p===1&&b.t==='tc');s.reveal(n.x+2,n.y+2,6);n.seen=true;return 1`); await wait(1700); T('met', await ev(`return !!s.peace.met[1]`)); await shot('met');
@@ -28,6 +29,6 @@ module.exports = async h => {
   }
   await ev(`const u=own('trader')[0],n=s.blds.find(b=>b.p===1&&b.t==='tc'),f=s.nearFree(n.x-1,n.y+5,0);u.x=f[0];u.y=f[1];u.path=null;return 1`); await wait(3600); T('goods sold', await ev(`const u=own('trader')[0];return u.ord.back&&u.carry&&u.carry.n>5`), await ev(`return own('trader')[0].carry`));
   T('saves and loads', await ev(`GAME.save();GAME.load();return !!GAME.sim.peace.met[1]&&GAME.sim.units.some(u=>u.t==='trader')`)); await home(phone ? .55 : .8); await wait(300);
-  await ev(`GAME.sim.players[0].study.cur='golden';GAME.sim.players[0].study.got.golden=149.9;return 1`); await wait(2600); T('winning', await ev(`return !document.querySelector('#shade').hidden&&document.querySelector('#dialog h1').textContent.length>3`), await ev(`return document.querySelector('#dialog h1')&&document.querySelector('#dialog h1').textContent`)); await shot('won');
+  await ev(`GAME.sim.players[0].study.cur='golden';GAME.sim.players[0].study.got.golden=DATA.DISC.golden.cost-.1;return 1`); await wait(2600); T('winning', await ev(`return !document.querySelector('#shade').hidden&&document.querySelector('#dialog h1').textContent.length>3`), await ev(`return document.querySelector('#dialog h1')&&document.querySelector('#dialog h1').textContent`)); await shot('won');
   for (let i = 0; i < 4 && await ev(`return !document.querySelector('#shade').hidden`); i++) await go('#dialog .big'); T('and playing on', await ev(`return !GAME.paused&&!GAME.sim.over`)); await wait(500); await shot('after');
 };
