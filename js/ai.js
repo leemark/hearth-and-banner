@@ -5,6 +5,7 @@
 (function (root) {
   const D = (typeof module !== 'undefined' && typeof require !== 'undefined') ? require('./data.js') : root.DATA;
   const { UNITS, BUILDINGS, TECHS, NODES, LEVELS, POP_MAX } = D, { sin, cos, atan2 } = D.EXACT;
+  const RAILS = () => (typeof module !== 'undefined' && typeof require !== 'undefined' ? require('./rails.js') : root.RAILS);
   const R4 = ['f', 'w', 'g', 's'];
   const SEC = 20;
 
@@ -17,15 +18,15 @@
   };
   const LEAN = { thornwick: 'archers', sunmere: 'boom', karhold: 'infantry', eshar: 'cavalry' };
   const FROM = {}; for (const b in BUILDINGS) for (const u of BUILDINGS[b].trains || []) FROM[u] = b;
-  const SOLDIERS = Object.keys(UNITS).filter(u => u !== 'villager');
+  const SOLDIERS = Object.keys(UNITS).filter(u => u !== 'villager' && u !== 'train');
   const POWER = {}; for (const u in UNITS) { const c = UNITS[u].cost; POWER[u] = u === 'villager' ? .15 : u === 'ram' ? .4 : ((c.f || 0) + (c.w || 0) + (c.g || 0) * 1.3) / 75; }
   const NCAP = { tree: 2, gold: 4, stone: 4, berries: 3, sheep: 4, deer: 4 };
-  const BASE = [null, { f: .62, w: .38, g: 0, s: 0 }, { f: .49, w: .34, g: .14, s: .03 }, { f: .46, w: .27, g: .21, s: .06 }, { f: .45, w: .26, g: .24, s: .05 }, { f: .43, w: .26, g: .27, s: .04 }];
-  const SOFT = [0, 450, 520, 650, 800, 900];
-  const TECH_ORDER = ['axes', 'plough', 'carts', 'picks', 'blades', 'fletching', 'mail', 'saws', 'rotation', 'shafts', 'steel', 'bodkin', 'veterans', 'longbows', 'plate', 'destriers', 'cloth', 'masonry', 'irontools', 'seeddrill', 'watersaws', 'pumps'];
+  const BASE = [null, { f: .62, w: .38, g: 0, s: 0 }, { f: .49, w: .34, g: .14, s: .03 }, { f: .46, w: .27, g: .21, s: .06 }, { f: .45, w: .26, g: .24, s: .05 }, { f: .43, w: .26, g: .27, s: .04 }, { f: .42, w: .28, g: .27, s: .03 }];
+  const SOFT = [0, 450, 520, 650, 800, 900, 1100];
+  const TECH_ORDER = ['axes', 'plough', 'carts', 'picks', 'blades', 'fletching', 'mail', 'saws', 'rotation', 'shafts', 'steel', 'bodkin', 'veterans', 'longbows', 'plate', 'destriers', 'cloth', 'masonry', 'irontools', 'seeddrill', 'watersaws', 'pumps', 'express', 'assembly', 'threshing', 'steamsaws', 'hoists'];
   // After those, for rivals above Easy in ordinary games: [upgrade, soldiers that use it, how many make it worth buying].
   const WAR_TECHS = [['shields', 'inf', 8], ['padding', 'arc', 6], ['horseshoes', 'cav', 5], ['drill', 'inf', 10], ['barding', 'cav', 5], ['towershields', 'inf', 10], ['brigandine', 'arc', 8], ['pikes', 'spear', 6], ['masterwork', 'inf', 10], ['broadheads', 'arc', 8], ['platebarding', 'cav', 6], ['javelins', 'skirmisher', 6], ['muster', 'inf', 12], ['armoury', 'guard', 4], ['frames', 'siege', 3], ['counterweights', 'catapult', 2], ['remedies', 'healer', 2],
-    ['flintlocks', 'gun', 6], ['rifling', 'gun', 6], ['bayonets', 'musketeer', 6], ['inoculation', 'inf', 8], ['ballistics', 'siege', 2], ['grapeshot', 'cannon', 2]];
+    ['flintlocks', 'gun', 6], ['rifling', 'gun', 6], ['bayonets', 'musketeer', 6], ['inoculation', 'inf', 8], ['ballistics', 'siege', 2], ['grapeshot', 'cannon', 2], ['plating', 'landship', 2], ['smokeless', 'gun', 6]];
 
   const CACHE = new WeakMap();
   const cx = b => b.x + b.sz / 2, cy = b => b.y + b.sz / 2;
@@ -72,8 +73,8 @@
         S.cnt[u.t] = (S.cnt[u.t] || 0) + 1;
         if (u.t === 'villager') {
           const j = jobOf(sim, u); S.vils.push(u); S.job[j]++; u.ord && track(S, u, j);
-        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove && !(S.L.raids && S.A.waveN < 2))) { if (u.t !== 'trader') S.army.push(u); } // early on the Captain explores alone (sim.heroTick)
-      } else if (!sim.peace && !sim.players[u.p].out && !sim.players[u.p].wild) S.foes.push(u);
+        } else if (u.t !== 'hero' || (sim.tick >= 13000 && !S.pl.rove && !(S.L.raids && S.A.waveN < 2))) { if (u.t !== 'trader' && u.t !== 'train') S.army.push(u); } // early on the Captain explores alone (sim.heroTick)
+      } else if (!sim.peace && !sim.players[u.p].out && !sim.players[u.p].wild && u.t !== 'train') S.foes.push(u);
     }
     for (const b of sim.blds) {
       if (b.hp <= 0) continue;
@@ -258,7 +259,7 @@
     c.sort((a, b) => a[0] - b[0]);
     return c.slice(0, n).map(e => e[1]);
   }
-  const HANDS = { house: 1, mill: 1, lumber: 1, mine: 1, tower: 2, barracks: 2, range: 2, stable: 2, smithy: 2, market: 2, siege: 3, castle: 6, tc: 5, wonder: 8, university: 4, foundry: 3, bastion: 3 };
+  const HANDS = { house: 1, mill: 1, lumber: 1, mine: 1, tower: 2, barracks: 2, range: 2, stable: 2, smithy: 2, market: 2, siege: 3, castle: 6, tc: 5, wonder: 8, university: 4, foundry: 3, bastion: 3, engine: 3, station: 3, factory: 4, dock: 3 };
   function place(S, t, x, y) {
     const us = takeBuilders(S, x + 1, y + 1, Math.min(HANDS[t] || 2, Math.ceil(S.vils.length / 3))); if (!us.length) return false;
     const r = S.sim.cmd(S.p, { c: 'build', ids: us.map(u => u.id), t, x, y });
@@ -388,8 +389,8 @@
   }
 
   // ---- growth: ages, techs, soldiers ----------------------------------------------------------
-  function vilGoal(S) { return Math.min(64, Math.round(S.L.vils * S.st.vil * [1, 1, 1, 1.15, 1.25, 1.25][S.pl.age])); }
-  function ageVils(S) { return Math.min([0, 23, 32, 40, 46][S.pl.age] || 0, Math.round(S.L.vils * (S.pl.level === 'easy' ? [0, .82, .95, 1, 1] : [0, .61, .76, .88, 1])[S.pl.age] * (S.st === STYLE.boom ? 1.05 : 1))); }
+  function vilGoal(S) { return Math.min(64, Math.round(S.L.vils * S.st.vil * [1, 1, 1, 1.15, 1.25, 1.25, 1.25][S.pl.age])); }
+  function ageVils(S) { return Math.min([0, 23, 32, 40, 46, 46][S.pl.age] || 0, Math.round(S.L.vils * (S.pl.level === 'easy' ? [0, .82, .95, 1, 1, 1] : [0, .61, .76, .88, 1, 1])[S.pl.age] * (S.st === STYLE.boom ? 1.05 : 1))); }
 
   function trainVils(S) {
     let n = S.vils.length + (S.q.villager || 0); const goal = vilGoal(S);
@@ -400,10 +401,10 @@
     }
   }
   function ageUp(S) {
-    const { sim, p, pl, A } = S; A.goal = null; if (pl.age >= (sim.mission ? 4 : 5)) return false; // the story's battles stay as they were
+    const { sim, p, pl, A } = S; A.goal = null; if (pl.age >= (sim.mission ? 4 : pl.level === 'easy' && !sim.peace ? 5 : 6)) return false; // the story's battles stay as they were, and Easy rivals leave steam to you
     const id = 'age' + (pl.age + 1);
     if (S.q[id] || !S.tcs.length) return false;
-    const late = S.sec > [0, 480, 1020, 1620, 2340][pl.age] && S.vils.length >= 14;
+    const late = S.sec > [0, 480, 1020, 1620, 2340, 3000][pl.age] && S.vils.length >= 14;
     if (S.vils.length < ageVils(S) && !late) return false;
     const c = sim.costOf('t', id); A.goal = c;
     const lock = sim.lock(p, 't', id);
@@ -412,7 +413,7 @@
       const b = S.tcs.slice().sort((a, b) => a.queue.length - b.queue.length)[0];
       if (sim.cmd(p, { c: 'research', b: b.id, id }) === true) { A.goal = null; return true; }
     }
-    A.save = S.army.length >= minArmy(S) || S.sec > [0, 270, 540, 900, 1380][pl.age] * (S.st.first > 1 ? .95 : 1);
+    A.save = S.army.length >= minArmy(S) || S.sec > [0, 270, 540, 900, 1380, 1980][pl.age] * (S.st.first > 1 ? .95 : 1);
     hold(S, c, A.save ? 1 : .5);
     return true;
   }
@@ -447,6 +448,24 @@
       const t = ['barracks', 'range', 'stable'].filter(t => has(S, t) && !pending(S, t) && has(S, t) < (a >= 3 ? 3 : 2) && (S.by[t] || []).every(b => b.queue.length))
         .sort((x, y) => has(S, x) - has(S, y))[0]; if (t) add(t, 0);
     }
+  }
+  // The Age of Steam: an engine house, then two stations with a line between them, trains, a factory full of people and a dock.
+  function steam(S) {
+    const { sim, p, pl, A } = S, a = pl.age, H = S.home; if (a < 5 || sim.mission || (pl.level === 'easy' && !sim.peace) || S.hot || !S.tcs.length || S.vils.length < 16) return;
+    const add = (t, x, y, r0, r1, must) => raise(S, t, x, y, r0, r1, null, must);
+    if (!has(S, 'engine')) { add('engine', H.x, H.y, 7, 20, 1); return; } if (a < 6) return;
+    const st = S.by.station || [], up = st.filter(b => b.done);
+    if (!st.length) { add('station', H.x, H.y, 7, 32, 1); return; }
+    if (st.length < 2 && up.length) { // the second one out by the furthest camp, where it also saves people a walk
+      const far = S.blds.filter(b => b.done && ['mine', 'lumber', 'tc', 'mill', 'castle', 'tower'].includes(b.t)).map(b => [hyp(cx(b), cy(b), cx(st[0]), cy(st[0])), b]).filter(e => e[0] > 12 && e[0] < 48 && !danger(S, cx(e[1]), cy(e[1]), 10)).sort((x, y) => y[0] - x[0] || x[1].id - y[1].id)[0];
+      if (far) add('station', cx(far[1]), cy(far[1]), 3, 14, 1); else add('station', H.x, H.y, 15, 38, 1); if (st.length < 2) return;
+    }
+    if (up.length > 1 && !(A.cd.link > sim.tick)) { A.cd.link = sim.tick + 400; if (!RAILS().linked(sim, up[0]).length) sim.cmd(p, { c: 'link', b: up[0].id, to: up[1].id }); }
+    const T = (S.cnt.train || 0) + (S.q.train || 0); if (T < (sim.peace ? 2 : 3) && up.length > 1 && !up[0].queue.length) { const c = sim.costOf('u', 'train'); if (can(S, c)) sim.cmd(p, { c: 'train', b: up[0].id, id: 'train' }); else if (!T) hold(S, c); }
+    const F = S.by.factory || []; if (F.length < (S.vils.length > 34 ? 2 : 1) && up.length) add('factory', cx(up[0]), cy(up[0]), 3, 9, !F.length);
+    for (const f of F) if (f.done && f.gar.length < BUILDINGS.factory.gar && S.vils.length > 26 && !S.vils.some(u => u.ord && u.ord.t === 'garrison')) { const us = takeBuilders(S, cx(f), cy(f), 2); if (us.length && sim.cmd(p, { c: 'garrison', ids: us.map(u => u.id), id: f.id }) === true) for (const u of us) S.busy.add(u.id); break; }
+    if (F.length && !has(S, 'dock')) add('dock', H.x, H.y, 8, 30, 0);
+    for (const d of S.by.dock || []) if (d.done) { let lo = 'f'; for (const r of R4) if (pl.res[r] < pl.res[lo]) lo = r; if ((d.want || 'f') !== lo) sim.cmd(p, { c: 'want', b: d.id, r: lo }); }
   }
   // Peaceful neighbours make their towns pleasant and, when they can afford it, raise wonders.
   function civics(S) {
@@ -507,6 +526,7 @@
   }
   function chooseFoe(S) {
     const { sim, p, A } = S;
+    const fair = !S.L.raids && S.foeB.find(b => b.openT != null); if (fair) { if (A.tgt !== fair.p && !A.wave) { A.tgt = fair.p; A.rpT = 0; } A.tgtT = sim.tick + 600; if (A.tgt === fair.p) return; } // nobody can let a World's Fair run its course
     if (A.tgt >= 0 && sim.players[A.tgt] && !sim.players[A.tgt].out && !(sim.tick > (A.tgtT || 0) && !A.wave)) return;
     let best = -1, bd = 1e9;
     for (const q of sim.players) {
@@ -530,6 +550,7 @@
     if (a >= 5 && S.pl.level !== 'easy') { // the new weapons take over from the old. On Easy, rivals keep to the soldiers they know
       m.musketeer = m.archer * 1.5 + 1; m.dragoon = m.knight * .5; m.cannon = .9; m.archer *= .25; m.knight *= .7; m.catapult = .2; m.ram *= .6;
     }
+    if (a >= 6 && S.pl.level !== 'easy') { m.landship = 1; m.repeater = .8; m.cannon = .5; m.catapult = 0; m.ram *= .3; }
     if (S.pl.res.g < 60) { m.footman *= .4; m.archer *= .4; m.knight *= .3; }
     return m;
   }
@@ -544,7 +565,7 @@
     const opts = [];
     for (const t in m) {
       if (!done(S, FROM[t]) || sim.lock(p, 'u', t)) continue;
-      if (t === 'ram' && (S.cnt.ram || 0) + (S.q.ram || 0) >= 5 || (t === 'catapult' || t === 'cannon') && (S.cnt[t] || 0) + (S.q[t] || 0) >= 4) continue;
+      if (t === 'ram' && (S.cnt.ram || 0) + (S.q.ram || 0) >= 5 || (t === 'catapult' || t === 'cannon') && (S.cnt[t] || 0) + (S.q[t] || 0) >= 4 || (t === 'landship' || t === 'repeater') && (S.cnt[t] || 0) + (S.q[t] || 0) >= 5) continue;
       opts.push([m[t] / sum * (total + 4) - (S.cnt[t] || 0) - (S.q[t] || 0), t]);
     }
     opts.sort((a, b) => b[0] - a[0]);
@@ -626,11 +647,11 @@
 
   function war(S) {
     const { sim, p, A } = S, rp = rallyAt(S), W = A.wave;
-    for (const t of ['barracks', 'range', 'stable', 'siege', 'castle', 'foundry']) for (const b of S.by[t] || []) if (b.id > 0 && b.done && !A.ral[b.id]) { sim.cmd(p, { c: 'rally', ids: [b.id], x: rp.x, y: rp.y }); A.ral[b.id] = 1; }
+    for (const t of ['barracks', 'range', 'stable', 'siege', 'castle', 'foundry', 'factory']) for (const b of S.by[t] || []) if (b.id > 0 && b.done && !A.ral[b.id]) { sim.cmd(p, { c: 'rally', ids: [b.id], x: rp.x, y: rp.y }); A.ral[b.id] = 1; }
     const set = W ? new Set(W.ids) : null, home = S.army.filter(u => !(set && set.has(u.id)));
     const foeUnits = S.foes.filter(u => u.p === A.tgt), foeArmy = foeUnits.filter(u => u.t !== 'villager'), foeB = S.foeB.filter(b => b.p === A.tgt);
     const solid = foeB.filter(b => !BUILDINGS[b.t].wall && b.t !== 'farm');
-    const gentle = S.L.raids && A.waveN <= S.L.raids, beaten = S.sec > (S.L.raids ? 1500 : 420) && !gentle && (solid.length <= 3 || pow(foeArmy) < 2.5 && solid.length <= 8);
+    const fair = !S.L.raids && foeB.find(b => b.openT != null), gentle = S.L.raids && A.waveN <= S.L.raids, beaten = S.sec > (S.L.raids ? 1500 : 420) && !gentle && (solid.length <= 3 || pow(foeArmy) < 2.5 && solid.length <= 8);
     if (!S.hot) { // gather the home army at the rally point
       const go = home.filter(u => isIdle(u) && hyp(u.x, u.y, rp.x, rp.y) > 7).map(u => u.id); if (go.length) sim.cmd(p, { c: 'amove', ids: go, x: rp.x, y: rp.y });
     }
@@ -644,7 +665,7 @@
       const full = S.army.length >= S.L.army * .85 || S.pl.pop >= POP_MAX - 4;
       const okPow = strength > pow(foeArmy) * .75 || full || A.waveN === 0;
       const hitters = ready.some(u => UNITS[u.t].cls[0] !== 'arc');
-      if (S.sec >= t0 && !S.hot && hitters && sim.tick - A.lastWave > (S.L.raids ? 170 : 50) * SEC && (ready.length >= size && okPow || beaten && ready.length >= 4 && strength > pow(foeArmy) * 1.2 || full && ready.length >= size * .7)) {
+      if (fair && !S.hot && ready.length >= 5 || S.sec >= t0 && !S.hot && hitters && sim.tick - A.lastWave > (S.L.raids ? 170 : 50) * SEC && (ready.length >= size && okPow || beaten && ready.length >= 4 && strength > pow(foeArmy) * 1.2 || full && ready.length >= size * .7)) {
         const e = foePos(S); if (!e) return;
         const d = hyp(e.x, e.y, S.home.x, S.home.y) || 1, back = Math.min(17, d * .45); const st = land(S, e.x + (S.home.x - e.x) / d * back, e.y + (S.home.y - e.y) / d * back);
         if (S.L.raids) { ready.sort((a, b) => POWER[a.t] - POWER[b.t] || a.id - b.id); ready.length = Math.min(ready.length, 4 + A.waveN * 2); } // Easy: attacks start small and grow slowly
@@ -683,7 +704,7 @@
       if (isIdle(u)) spare.push(u); else if (foeNear && e && e.k === 'b' && u.ord.t === 'attack') spare.push(u);
       else if (u.ord && u.ord.t === 'move') spare.push(u);
     }
-    const targets = solid.length ? solid : foeB;
+    const targets = fair ? [fair] : solid.length ? solid : foeB;
     const pick = u => { let b = null, bd = 1e9; for (const t of targets) { const d = hyp(u.x, u.y, cx(t), cy(t)) - (BUILDINGS[t.t].atk ? 5 : BUILDINGS[t.t].trains ? 4 : 0) + (t.t === 'castle' && !UNITS[u.t].cls.includes('siege') ? 12 : 0); if (d < bd) { bd = d; b = t; } } return b; };
     if (rams.length && targets.length) { const b = pick(rams[0]); sim.cmd(p, { c: 'attack', ids: rams.map(u => u.id), id: b.id }); }
     if (!spare.length) return;
@@ -730,7 +751,7 @@
         S.want = wants(S);
         camps(S); if (!saving || S.vils.length < ageVils(S) + 4) trainVils(S);
         if (S.hot && pow(S.army) < pow(S.inv) * 1.2) trainArmy(S);
-        military(S); if (sim.peace) civics(S); techs(S); trainArmy(S); trainVils(S); trade(S);
+        military(S); steam(S); if (sim.peace) civics(S); techs(S); trainArmy(S); trainVils(S); trade(S);
       }
       war(S);
       if (S.vils.length) rebalance(S);
