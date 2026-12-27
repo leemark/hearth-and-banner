@@ -190,7 +190,7 @@
       const b = { id: this.nid++, k: 'b', t, p, x, y, sz: B.sz, hp: done ? s.hp : Math.max(1, s.hp * .05), done: !!done, prog: done ? 1 : 0, queue: [], rally: null, seen: this.fogs[p] ? 1 << p : 0, cd: 0, hurt: -999, nb: 0, nbl: 0 };
       if (B.gar) b.gar = [];
       if (t === 'farm') { b.food = this.farmFood(p); b.worker = 0; }
-      this.ents.set(b.id, b); this.blds.push(b); this.stampB(b, true); if (t !== 'gate') for (let j = y; j < y + b.sz; j++) for (let i = x; i < x + b.sz; i++) if (this.road[j * this.W + i]) { this.road[j * this.W + i] = 0; this.roadV++; } // built over
+      this.ents.set(b.id, b); this.blds.push(b); this.stampB(b, true); if (t !== 'gate' && t !== 'square') for (let j = y; j < y + b.sz; j++) for (let i = x; i < x + b.sz; i++) if (this.road[j * this.W + i]) { this.road[j * this.W + i] = 0; this.roadV++; } // built over
       return b;
     }
     stampB(b, on) {
@@ -257,7 +257,10 @@
     fair(p) { let n = 0; for (const m of this.fx(p)) if (m.fair) n += m.fair; return n; }
     buyPrice(p, r) { return Math.round(this.players[p].price[r] * (1.15 - this.fair(p))); } // gold for 100 at the market
     sellPrice(p, r) { return Math.round(this.players[p].price[r] * (.8 + this.fair(p))); }
-    costOf(k, id) { return (k === 'u' ? UNITS : k === 'b' ? BUILDINGS : k === 'w' ? D.BOOKS : TECHS)[id].cost; }
+    costOf(k, id, p) { // with a player, what the next one costs them: fine places get dearer with every one of the same kind
+      const B = k === 'b' && p != null && BUILDINGS[id]; if (B && B.more) { const n = this.own(p, id); return n ? { g: Math.round(B.cost.g * (1 + B.more * n) / 10) * 10 } : B.cost; }
+      return (k === 'u' ? UNITS : k === 'b' ? BUILDINGS : k === 'w' ? D.BOOKS : TECHS)[id].cost;
+    }
     missing(p, c) { const r = this.players[p].res; for (const k in c) if (r[k] < c[k]) return k; return null; }
     afford(p, c) { return !this.missing(p, c); }
     pay(p, c, m = -1) { const r = this.players[p].res; for (const k in c) r[k] += c[k] * m; }
@@ -267,7 +270,7 @@
       const a = this.players[p].age, s = new Set(); let tcs = 0;
       for (const b of this.blds) if (b.p === p && b.done && !b.dead) {
         if (b.t === 'tc') tcs++;
-        else if (BUILDINGS[b.t].age === a && !['house', 'farm', 'palisade', 'wall', 'gate', 'garden', 'fountain'].includes(b.t)) s.add(b.t);
+        else if (BUILDINGS[b.t].age === a && !BUILDINGS[b.t].fine && !['house', 'farm', 'palisade', 'wall', 'gate', 'garden', 'fountain'].includes(b.t)) s.add(b.t);
       }
       return s.size + (a === 3 && tcs > 1 ? 1 : 0);
     }
@@ -514,9 +517,9 @@
           if (!vil.length) return 'Select a villager to build';
           o.x |= 0; o.y |= 0;
           if (!this.canPlace(p, o.t, o.x, o.y)) return this.whyNot(p, o.t, o.x, o.y);
-          const c = BUILDINGS[o.t].cost, m = this.missing(p, c); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
+          const c = this.costOf('b', o.t, p), m = this.missing(p, c); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
           if (o.t === 'gate') { const w = this.ents.get(this.bldAt[o.y * this.W + o.x]); if (w) { this.stampB(w, false); this.drop(w); } }
-          this.pay(p, c); const b = this.addBld(o.t, p, o.x, o.y, false);
+          this.pay(p, c); const b = this.addBld(o.t, p, o.x, o.y, false); if (c !== BUILDINGS[o.t].cost) b.paid = c.g;
           if (!BUILDINGS[o.t].walk) for (const u of this.units) if (u.x >= b.x && u.x < b.x + b.sz && u.y >= b.y && u.y < b.y + b.sz) { const f = this.nearFree(u.x, u.y, u.p); if (f) { u.x = f[0]; u.y = f[1]; u.path = null; } }
           if (b.sz === 1) for (const n of this.animals) if (!n.dead && n.x >= b.x && n.x < b.x + 1 && n.y >= b.y && n.y < b.y + 1) { const f = this.nearFree(n.x, n.y, -1); if (f) { n.x = n.tx = f[0]; n.y = n.ty = f[1]; } } // sheep step aside for walls
           this.emit('placed', { t: b.t, x: b.x, y: b.y, sz: b.sz, p, id: b.id });
@@ -534,7 +537,7 @@
           if (o.r && !D.RES.includes(o.r)) return 'No such resource';
           for (const r of o.r ? [o.r] : D.RES) P.res[r] += D.CHEAT; return true;
         case 'stop': for (const u of U) { if (u.t === 'train') { if (o.go) delete u.stay; else { u.stay = true; delete u.next; } } else { this.give(u, null); if (u.t === 'trader') u.went = true; } } return true;
-        case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
+        case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': case 'fireworks': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'road': case 'lane': case 'grow': case 'stay': return this.peace ? getHomes().cmd(this, p, o) : 'Only in peaceful games';
         case 'stage': case 'feast': return this.peace ? getProjects().cmd(this, p, o) : 'Only in peaceful games';
         case 'sail': case 'helm': return this.peace ? getVoyages().cmd(this, p, o) : 'Only in peaceful games';
@@ -569,7 +572,7 @@
           this.emit('bell', { p, on: P.bell }); return true;
         }
         case 'delete':
-          for (const id of o.ids) { const e = this.ents.get(id); if (!e || e.p !== p || e.dead) continue; if (e.k === 'u') this.killU(e, -1); else { if (!e.done) this.pay(p, BUILDINGS[e.t].cost, 1 - e.prog); this.killB(e, -1); } } return true;
+          for (const id of o.ids) { const e = this.ents.get(id); if (!e || e.p !== p || e.dead) continue; if (e.k === 'u') this.killU(e, -1); else { if (!e.done) this.pay(p, e.paid ? { g: e.paid } : BUILDINGS[e.t].cost, 1 - e.prog); this.killB(e, -1); } } return true;
         case 'train': {
           const b = this.ents.get(o.b), T = UNITS[o.id]; if (!b || b.p !== p || !b.done || !T || !((BUILDINGS[b.t].trains || []).includes(o.id) || (this.peace && b.t === 'market' && o.id === 'trader'))) return 'Cannot train that here';
           const lk = this.lock(p, 'u', o.id); if (lk) return lk; if (b.queue.length >= 12) return 'The queue is full';

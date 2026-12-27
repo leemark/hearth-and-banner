@@ -58,7 +58,7 @@
     if (herdOf !== s) { herdOf = s; herd = []; herdWait = 0; } if (!s.peace || !dt) return herd; dt = Math.min(dt, .5);
     if ((herdWait -= dt) <= 0) {
       herdWait = 2; s.players.forEach((P, p) => { for (const f in P.finds || {}) {
-        if (!D.FINDS[f] || D.FINDS[f].kind !== 'animal' || herd.filter(o => o.find === f && o.p === p).length >= 3) continue; const L = s.blds.filter(b => b.p === p && b.done && ['tc', 'garden', 'square', 'watergarden', 'farm', 'market'].includes(b.t)); if (!L.length) continue;
+        if (!D.FINDS[f] || D.FINDS[f].kind !== 'animal' || herd.filter(o => o.find === f && o.p === p).length >= 3) continue; const L = s.blds.filter(b => b.p === p && b.done && ['tc', 'garden', 'square', 'pond', 'watergarden', 'farm', 'market'].includes(b.t)); if (!L.length) continue;
         for (let k = 0; k < 12; k++) { const b = pick(L), a = Math.random() * 6.283, r = b.sz * .75 + Math.random() * 3, x = b.x + b.sz / 2 + Math.cos(a) * r, y = b.y + b.sz / 2 + Math.sin(a) * r; if (!free(s, x | 0, y | 0)) continue; herd.push({ find: f, pet: 1, p, x, y, hx: x, hy: y, tx: x, ty: y, rest: Math.random() * 5, st: 'idle', left: Math.random() < .5, k: .74 + Math.random() * .14, a: 0, id: -(++n) }); break; }
       } });
     }

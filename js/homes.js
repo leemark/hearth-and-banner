@@ -23,7 +23,7 @@
     const W = s.W, i = y * W + x; if (x < 1 || y < 1 || x >= W - 1 || y >= W - 1) return false;
     if (!s.players[p].level && !s.revealed && !(s.fogs[p] || s.fogs[0])[i]) return false;
     if (s.terr[i] > 3 || s.nodeAt[i] || (s.road[i] && s.road[i] !== p + 1)) return false;
-    const b = s.bldAt[i] && s.ents.get(s.bldAt[i]); return b ? b.t === 'gate' && b.p === p : !s.block[i]; // a road may run through your own gate
+    const b = s.bldAt[i] && s.ents.get(s.bldAt[i]); return b ? (b.t === 'gate' || b.t === 'square') && b.p === p : !s.block[i]; // a road may run through your own gate, and across your square
   }
   // The tiles of a straight road from one place to another, in any direction.
   function line(x0, y0, x1, y1) {

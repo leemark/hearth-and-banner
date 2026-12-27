@@ -63,7 +63,7 @@
     wonder: (o, s) => [o.p, 'marvel', 'wonder', (s.blds.find(b => b.p === o.p && b.t === 'wonder') || {}).id || 0], wonderlost: o => [o.p, 'fallen'],
     met: o => [o.p, 'met', o.q], friends: o => (o.rank > 1 ? [o.p, 'friends', o.q, o.rank] : null), tale: o => (o.k === 'end' ? [o.p, 'tale', o.id, o.q] : null),
     raised: o => (['bridge', 'beacon'].includes(o.t) ? [o.p, 'raised', o.t, Math.floor(o.x), Math.floor(o.y)] : null),
-    found: o => [o.p, 'found', o.id], book: o => one(o.p, 'book', o.id), peacewin: o => [o.p, 'won', o.id], feast: o => one(o.p, 'feast'), grown: (o, s, L) => (L(o.p) && L(o.p).m.some(m => m[1] === 'grown' && m[2] === o.lv) ? null : [o.p, 'grown', o.lv, o.id]),
+    found: o => [o.p, 'found', o.id], book: o => one(o.p, 'book', o.id), peacewin: o => [o.p, 'won', o.id], feast: o => one(o.p, 'feast'), fireworks: o => one(o.p, 'show', o.id), grown: (o, s, L) => (L(o.p) && L(o.p).m.some(m => m[1] === 'grown' && m[2] === o.lv) ? null : [o.p, 'grown', o.lv, o.id]),
     loot: o => one(o.p, 'loot', o.t), capture: o => [o.p, 'shrine'], level: o => (o.lv === 5 ? one(o.p, 'level') : null), herodown: o => one(o.p, 'fell'), alert: o => one(o.p, 'raid'),
     wave: o => [null, 'wave', o.n, o.total], defeat: o => [null, 'beaten', o.p], over: o => [null, 'over', o.why, o.winner],
     fair: o => (o.k === 'open' || o.k === 'end' ? [o.p, 'fair', o.k, o.id] : null),
@@ -135,6 +135,17 @@
     dock: ['A ship without sails', ['A ship came in against the wind in {of}, trailing smoke. The old sailors shook their heads, and then asked to see the engine.']],
     fair: ['The glass palace', ['They built it like a greenhouse and as large as a cathedral. When the sun came through the roof in {of}, somebody said that now we would have to fill it.']],
   });
+  Object.assign(FIRST, { // what the gold of a rich town was spent on
+    lantern: ['Light in the street', ['Somebody asked why a lamp needed gold on it. Then it got dark, and nobody asked again.']],
+    square: ['A place in the middle', ['We paved a square in {of}, with a star in it. Children walk along its points, and never touch the ground between.']],
+    bandstand: ['The band', ['The band played for the first time in {of}. It knew four tunes, and we asked for all of them twice.']],
+    pond: ['The swans', ['We dug a lake, and in {of} two swans came to look at it. They have behaved ever since as if they had paid for it.']],
+    monument: ['The Captain in gold', ['We put the Captain on a column, in gold. The Captain says it is far too much, and walks past it every day.']],
+    clock: ['What time it is', ['The clock struck for the first time in {of}. All over {town} people looked up and found that they were late.']],
+    arch: ['The arch', ['It is a gate without a fence. You could walk around it, and in all these years nobody has.']],
+    palace: ['The Palace of the People', ['There is no king in it. On the first day we all went through the golden rooms in our good shoes, and in the evening we came back in our old ones.']],
+    carousel: ['Round and round', ['The first ride was meant for the children. In {of} the queue was mostly grandmothers.']],
+  });
   const STAGE = {
     cathedral: ['Cathedral Square', 'We marked out a square with string and pegs, and then dared to build something as large as the string.', 'The square was finished in {of}, down to the last bell. When they rang together for the first time, nobody in {town} spoke until they had stopped.'],
     harbour: ['The Grand Harbour', 'The first piles went into the water in {of}. {town} had a door to the sea.', 'The harbour was finished in {of}, lighthouse and all. On a clear night it is the last thing sailors see of us, and the first.'],
@@ -164,6 +175,7 @@
     found: c => (c.m[2] === 'golden' ? null : { note: `We learned ${D.DISC[c.m[2]].n.startsWith('The ') ? low(D.DISC[c.m[2]].n) : 'about ' + low(D.DISC[c.m[2]].n)}.` }),
     book: c => ({ note: `Our scholars finished ${c.m[2] === 'copies' ? 'copies of our books for the neighbours' : c.m[2] === 'chronicle' ? 'a Town chronicle for the library' : 'the ' + low(D.BOOKS[c.m[2]].n)}.` }),
     feast: c => ({ h: 'A feast day', x: `We put every table in ${c.town} end to end, and it was still not enough. There was a great deal of singing, and some of it was good.`, pic: { at: 'tc', z: 1.15, folk: 'crowd', fair: 1 } }),
+    show: c => ({ h: 'Lights in the sky', x: `That night in ${c.of} there were fireworks over ${c.town}. The dogs hid, the babies stared, and the old people held hands.`, pic: { at: c.m[2], z: .95, folk: 'crowd' } }),
     loot: c => ({ note: { chest: 'The Captain came home with a lost treasure.', camp: 'The Captain cleared a bandit camp.', ruin: 'The Captain searched an ancient ruin, and came back with cobwebs and ideas.' }[c.m[2]] || 'The Captain found something.' }),
     shrine: () => ({ note: 'We lit a hearth shrine out in the wild.' }), level: () => ({ note: 'Our Captain had learned everything there is to learn, and was impossible for a week.' }), fell: () => ({ note: 'Our Captain fell, and came back to us. We had kept supper warm.' }),
     raid: c => ({ h: 'The alarm bell', x: `In ${c.of} we rang the bell because we had to. Strangers had come, and not to trade. We held on to one another, and to ${c.town}.`, pic: { at: 'tc', z: 1.2, folk: 'guard' } }),

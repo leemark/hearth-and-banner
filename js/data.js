@@ -117,6 +117,21 @@
     watergarden: { n: 'Water Gardens', sz: 6, hp: 3000, ma: 2, pa: 8, age: 3, los: 6, disc: 'terraces', charm: 'garden', project: 1, d: 'A great project in four stages: lawns, a long pool, an orangery and a cascade. Homes nearby are happier, and more people can live in your town.' },
   });
   for (const t of PROJECT_MENU) { const S = PROJECTS[t].stages[0]; BUILDINGS[t].cost = S.cost; BUILDINGS[t].time = S.time; }
+  /* Fine places of peaceful games (js/peace.js): what the gold of a rich town is for. They cost gold and nothing else.
+     fine: renown a minute. more: how much dearer each further one gets, as a part of the first price. works: effects, once however many there are. */
+  Object.assign(BUILDINGS, {
+    lantern: { n: 'Golden lantern', sz: 1, hp: 300, ma: 1, pa: 8, cost: { g: 120 }, time: 8, age: 3, los: 3, disc: 'guilds', charm: 'art', fine: .5, more: .1, d: 'A gilded lamp post with flowers at its foot. It lights the streets at night, and homes nearby are happier.' },
+    square: { n: 'Town square', sz: 3, hp: 900, ma: 3, pa: 9, cost: { g: 500 }, time: 30, age: 3, los: 4, disc: 'guilds', charm: 'company', walk: 1, fine: 1, more: .5, d: 'A paved square with a star in the middle. People walk across it, and a road may too. Homes nearby have company.' },
+    bandstand: { n: 'Bandstand', sz: 2, hp: 700, ma: 1, pa: 8, cost: { g: 700 }, time: 36, age: 3, los: 4, disc: 'sculpture', charm: 'company', fine: 2, more: .5, works: [{ know: 3 }], d: 'Music on warm evenings, and talk between the tunes. The first one brings 3 knowledge a minute. Homes nearby have company.' },
+    pond: { n: 'Swan lake', sz: 4, hp: 900, ma: 1, pa: 8, cost: { g: 1000 }, time: 50, age: 3, los: 5, disc: 'terraces', charm: 'water', fine: 2, more: .5, works: [{ pop: 5 }], d: 'A small lake with swans and a rowing boat. People move to your town for it: the first one makes room for 5 more. Homes nearby have fresh water.' },
+    monument: { n: 'Captain’s monument', sz: 2, hp: 1200, ma: 3, pa: 10, cost: { g: 1400 }, time: 60, age: 4, los: 6, disc: 'architecture', charm: 'art', fine: 4, more: .5, d: 'Your Captain in gold, on a tall column. It brings more renown than any statue, and homes nearby are happier.' },
+    clock: { n: 'Clock tower', sz: 2, hp: 1400, ma: 3, pa: 10, cost: { g: 1800 }, time: 70, age: 4, los: 9, disc: 'architecture', charm: 'learning', fine: 3, more: .5, works: [{ u: 'villager', k: 'spd', x: 1.08 }], d: 'Now everybody knows how late they are. With the first one your villagers walk 8% faster. Homes nearby count it as learning.' },
+    arch: { n: 'Arch of friendship', sz: 3, hp: 1800, ma: 3, pa: 10, cost: { g: 2400 }, time: 80, age: 4, los: 6, disc: 'envoys', charm: 'art', fine: 4, more: .5, works: [{ warm: 1.1 }], d: 'A great arch to welcome visitors. With the first one, friendships grow 10% faster. Homes nearby are happier.' },
+    palace: { n: 'Palace of the People', sz: 5, hp: 4500, ma: 3, pa: 10, cost: { g: 8000 }, time: 220, age: 5, los: 9, disc: 'freetrade', charm: 'learning', fine: 10, most: 1, works: [{ know: 8 }, { pop: 10 }], d: 'Golden rooms and paintings, open to everybody. It brings 8 knowledge a minute and makes room for 10 more people, and from its terrace you can let off fireworks over the town.' },
+    carousel: { n: 'Carousel', sz: 3, hp: 1000, ma: 1, pa: 8, cost: { g: 3500 }, time: 70, age: 6, los: 5, disc: 'manufacture', charm: 'company', fine: 4, more: .5, works: [{ pop: 5 }], d: 'Painted horses that go round by steam. Families move here for it: the first one makes room for 5 more. Homes nearby have company.' },
+  });
+  const FINE_MENU = ['lantern', 'square', 'bandstand', 'pond', 'monument', 'clock', 'arch', 'palace', 'carousel'];
+  const SHOW = { head: 25, least: 1000, time: 45, wait: 240, fame: 40, warm: 3 }; // fireworks: gold for each person and at least, how long they last, seconds until the next, renown, friendship
   /* Great voyages of peaceful games (js/voyages.js holds the rules and the words). A ship sails from the Grand Harbour to one of nine lands.
      Arrays are by how far a land lies (sea 1, 2, 3) or by the stage of the harbour; the first entry is never used. A hold is counted in crates. */
   const VOYAGE = {
@@ -193,22 +208,22 @@
     roads: { n: 'Paved roads', tier: 2, row: 3, need: ['wheel'], cost: 30, ic: 'road', d: 'Villagers and traders walk 15% faster.', fx: [{ u: 'villager', k: 'spd', x: 1.15 }, { u: 'trader', k: 'spd', x: 1.15 }] },
     stonecraft: { n: 'Stonecraft', tier: 2, row: 4, need: ['pottery'], cost: 30, ic: 's', d: 'You can build fountains, and stone is quarried 20% faster.', fx: [{ g: 's', x: 1.2 }], opens: ['fountain'] },
     philosophy: { n: 'Philosophy', tier: 3, row: 0, need: ['writing'], cost: 55, ic: 'book', d: 'Knowledge comes in 15% faster. You can build the Grand Archive.', fx: [{ knowx: 1.15 }], opens: ['archive'] },
-    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Food is gathered 10% faster. You can build the Hanging Orchard and begin the Water Gardens.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard', 'watergarden'] },
-    guilds: { n: 'Guilds', tier: 3, row: 2, need: ['coinage'], cost: 55, ic: 'men', d: 'Wood and gold are gathered 15% faster.', fx: [{ g: 'w', x: 1.15 }, { g: 'g', x: 1.15 }] },
+    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Food is gathered 10% faster. You can build the Hanging Orchard and begin the Water Gardens and dig a swan lake.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard', 'watergarden', 'pond'] },
+    guilds: { n: 'Guilds', tier: 3, row: 2, need: ['coinage'], cost: 55, ic: 'men', d: 'Wood and gold are gathered 15% faster. You can lay out town squares and put up golden lanterns.', fx: [{ g: 'w', x: 1.15 }, { g: 'g', x: 1.15 }], opens: ['lantern', 'square'] },
     caravans: { n: 'Caravans', tier: 3, row: 3, need: ['coinage', 'roads'], cost: 55, ic: 'horse', d: 'Trade routes bring 25% more gold. You can build the Great Exchange and begin the Grand Harbour.', fx: [{ trade: 1.25 }], opens: ['exchange', 'harbour'] },
-    sculpture: { n: 'Sculpture', tier: 3, row: 4, need: ['stonecraft'], cost: 55, ic: 'star', d: 'You can raise statues and begin Cathedral Square.', opens: ['statue', 'cathedral'] },
+    sculpture: { n: 'Sculpture', tier: 3, row: 4, need: ['stonecraft'], cost: 55, ic: 'star', d: 'You can raise statues and bandstands, and begin Cathedral Square.', opens: ['statue', 'cathedral', 'bandstand'] },
     astronomy: { n: 'Astronomy', tier: 4, row: 0, need: ['philosophy'], cost: 90, ic: 'star', d: 'Shows the whole map. You can build the Star Tower.', map: 1, opens: ['observatory'] },
     medicine: { n: 'Medicine', tier: 4, row: 1, need: ['philosophy', 'terraces'], cost: 90, ic: 'light', d: 'Every house has room for one more person.', room: 1 },
-    envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast.', fx: [{ warm: 1.5 }] },
-    architecture: { n: 'Architecture', tier: 4, row: 4, need: ['sculpture', 'guilds'], cost: 90, ic: 'tower', d: 'Everything is built 40% faster, wonders too.', fx: [{ build: 1.4 }] },
+    envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast. You can build an arch of friendship.', fx: [{ warm: 1.5 }], opens: ['arch'] },
+    architecture: { n: 'Architecture', tier: 4, row: 4, need: ['sculpture', 'guilds'], cost: 90, ic: 'tower', d: 'Everything is built 40% faster, wonders too. You can build clock towers and monuments.', fx: [{ build: 1.4 }], opens: ['monument', 'clock'] },
     method: { n: 'The scientific method', tier: 5, row: 0, need: ['astronomy'], cost: 130, ic: 'flask', d: 'Ask, test and write it down. Knowledge comes in 20% faster.', fx: [{ knowx: 1.2 }] },
     botany: { n: 'Botany', tier: 5, row: 1, need: ['medicine'], cost: 130, ic: 'leaf', d: 'Food is gathered 15% faster. You can build the Glass Garden.', fx: [{ g: 'f', x: 1.15 }], opens: ['glasshouse'] },
     press: { n: 'The printing press', tier: 5, row: 2, need: ['astronomy', 'envoys'], cost: 130, ic: 'scroll', d: 'Books are written twice as fast. You can open coffee houses.', books: 2, opens: ['coffee'] },
-    freetrade: { n: 'Free trade', tier: 5, row: 3, need: ['envoys'], cost: 130, ic: 'g', d: 'Trade routes bring 25% more gold. You can build the Grand Opera.', fx: [{ trade: 1.25 }], opens: ['opera'] },
+    freetrade: { n: 'Free trade', tier: 5, row: 3, need: ['envoys'], cost: 130, ic: 'g', d: 'Trade routes bring 25% more gold. You can build the Grand Opera and the Palace of the People.', fx: [{ trade: 1.25 }], opens: ['opera', 'palace'] },
     steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Wood, gold and stone are gathered 20% faster. You can build an engine house.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }], opens: ['engine'] },
     telegraph: { n: 'The telegraph', tier: 6, row: 0, need: ['method', 'press'], cost: 170, ic: 'star', d: 'Friendships grow 20% faster, and you can call the whole world to a World’s Fair.', fx: [{ warm: 1.2 }], opens: ['fair'] },
     steamships: { n: 'Steamships', tier: 6, row: 1, need: ['botany', 'freetrade'], cost: 170, ic: 'ship', d: 'No more waiting for the wind. Great voyages are a third faster, and you can build steam docks.', sea: .67, opens: ['dock'] },
-    manufacture: { n: 'Manufacture', tier: 6, row: 2.5, need: ['steam', 'freetrade'], cost: 170, ic: 'gear', d: 'Many hands, one wheel. You can build factories.', opens: ['factory'] },
+    manufacture: { n: 'Manufacture', tier: 6, row: 2.5, need: ['steam', 'freetrade'], cost: 170, ic: 'gear', d: 'Many hands, one wheel. You can build factories and a carousel.', opens: ['factory', 'carousel'] },
     railways: { n: 'Railways', tier: 6, row: 4, need: ['steam'], cost: 170, ic: 'rail', d: 'Iron roads. You can build stations and lay track between them.', opens: ['station'] },
     golden: { n: 'A golden age', tier: 7, row: 2, need: ['telegraph', 'steamships', 'manufacture', 'railways'], cost: 200, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
   };
@@ -391,6 +406,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

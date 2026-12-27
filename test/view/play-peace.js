@@ -15,7 +15,7 @@ module.exports = async h => {
   await ev(`const v=own('villager')[0];V.select([v.id])`); await wait(200);
   if (phone) await ev(`[...document.querySelectorAll('.cb')].find(b=>/^Town/.test(b.getAttribute('aria-label')||'')).click();return 1`); else await go('#tabs [data-p=town]');
   // every building of the page, and Road
-  await wait(200); T('town page', await ev(`const l=[...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'));return l.length===DATA.CITY_MENU.length+1&&l[0]==='Garden'`), await ev(`return [...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'))`)); await shot('townpage');
+  await wait(200); T('town page', await ev(`const l=[...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'));return l.length===DATA.CITY_MENU.length+2&&l[0]==='Garden'`), await ev(`return [...document.querySelectorAll('.cb:not(.empty)')].map(b=>b.getAttribute('aria-label'))`)); await shot('townpage');
   await go('.cb:not(.empty)', 'garden'); const p = await spot('garden'); if (!phone) { await M('mouseMoved', p.x, p.y); await wait(300); } await shot('hint'); await hit(p); await wait(200); T('garden placed', await ev(`return s.blds.some(b=>b.p===0&&b.t==='garden'&&!b.done)`)); if (!phone) await key('Escape', 'Escape', 0, 27);
   // meet the neighbour, send help, trade
   await ev(`const n=s.blds.find(b=>b.p===1&&b.t==='tc');s.reveal(n.x+2,n.y+2,6);n.seen=true;return 1`); await wait(1700); T('met', await ev(`return !!s.peace.met[1]`)); await shot('met');

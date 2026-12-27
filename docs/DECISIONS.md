@@ -38,6 +38,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | The story of your town | The last of those three additions. The owner asked for an illustrated record of the first cottage, each new age, finished landmarks and new friends, ending in a time-lapse of the town growing. The rest were judgement calls, below |
 | 27th | The Age of Steam | Asked what to build next, the owner chose a sixth age with railways laid across the map, steamships, factories and a World's Fair as its finale, and asked that it work in conquest too. The rest were judgement calls, below. Offered too, and not chosen for now: a realm of several towns, great people, and pieces for designing a capital |
 | 27th | Playtest and polish | The owner asked for a playtest, a UX audit and a polished, production-ready game. What to change was a judgement call, below under The screen |
+| 27th | Fine places | The owner asked for something to do with the gold that piled up late in peaceful games. That it should be pieces for designing a town, rather than less income, was a judgement call, below |
 
 ## Choices behind the rules
 
@@ -58,6 +59,14 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **Projects cost mostly food,** some wood and gold, and little stone, because food is what piles up. In the first bot games more stone stopped the building altogether.
 - **A feast day costs food for each person,** so that it still means something to a large town. It needs a finished project, and waits four minutes for the next.
 - **Two finished projects win, not three,** so that somebody without a shore nearby is not left out.
+- **Late gold gets something to buy instead of being cut.** Traders and trains are fun because they pay. In bot games a town of 70 minutes now holds about 3,000 gold instead of 23,000 to 59,000.
+- **Fine places cost gold and nothing else.** Stone and wood are short late in a game, and a price in those had stopped the great projects in early tests.
+- **Each further one of a kind costs half the first price more** (a lantern a tenth), so that gold never runs out of meaning, and a mixed town is cheaper than a row of the same thing.
+- **None of them brings gold,** or they would feed the pile they are meant to use up. What they do bring counts once for each kind.
+- **They do not count toward the next age,** or gold alone would buy it.
+- **One of every kind wins, nine in all,** for about 19,000 gold. The bot that does most trade gets there at about 52 minutes, close to the World's Fair; slower ones had not by 70.
+- **Fireworks are to gold what feast days are to food:** they cost gold for each person and can be repeated every four minutes.
+- **Computer neighbours do not build fine places.** Their gold still piles up, which nobody sees.
 - **Computer neighbours do not build projects,** so the landmarks on the map are yours.
 - **The pier and the ships are only drawn.** There are no boats to command. Real ships would need their own rules for moving on water.
 - **Voyages cannot fail.** No ship sinks and nobody is lost, a ship waits for ever for an answer, and too little food costs only time. Luck decides how good an outcome is, never whether there is one.
@@ -118,7 +127,6 @@ From the playtest of the 27th. Each of these answers something that went wrong f
 
 Not fixed yet:
 
-- **Gold piles up late in a peaceful game** even more than food. Bots hold 33,000 to 95,000 after 65 minutes, and there is little left to spend it on. Not changed in the polish, because it is a question of balance for the owner.
 - **Food can still pile up very late in a peaceful game,** once all three great projects stand and only feast days are left. After 70 minutes, bots that build projects have between 11,000 and 30,000 food; without them it was more than 80,000.
 - **Browser test scripts look for Chrome only at its Windows path.** [TESTING.md](TESTING.md) has a way round it.
 
@@ -128,6 +136,7 @@ Not fixed yet:
 - The sky: how dark the nights feel, how long days and seasons should be, and how smoothly it runs on a real graphics chip or a phone. Drawn by the processor alone, a night in the big title town takes about twice as long a frame as the plain day did, and a winter's day a little longer; the view lowers its resolution by itself when that is too slow.
 - The Age of Steam: prices and earnings of trains, factories and docks, how strong landships and repeating guns feel, and drawing track by hand on a real touchpad. In bot games rivals reach it at 35 to 44 minutes, and a peaceful town holds its Fair at about 52 to 56, five to seven minutes after beginning it.
 - The story of the town: the writing, whether the film has the right pace and length, and how smoothly it runs on a real graphics chip or a phone.
+- Fine places: whether the prices feel right, and how smoothly the fireworks run on a phone.
 - Two-player games have not been tried between two different networks, and the second player's sounds not between two real computers.
 - Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad. Drawing roads and reading the guide are the parts most worth trying.
 - Balance and pace: campaign difficulty, how strong a fully upgraded army feels, the length of the last age, how much scholars and books bring, how quickly discoveries come, how often neighbours tell a story, how soon homes grow (from about 12 to 17 minutes in bot games), and whether great projects cost the right amount (bots finish the first stage at about 21 minutes, a whole project at about 35, and win by them between 45 and 57).

@@ -124,6 +124,16 @@ Peaceful games only. `PEACE.run` calls `HOMES.run(sim, P)` once a second for eac
 - **Townspeople:** `FOLK.update(sim, seconds, sees)` returns the people to draw. They are not saved, cannot be selected, and differ between two friends' screens.
 - **Tests:** `homes` in sim.test.js; `test/net.js` lays roads in a shared world; `test/peace.js` prints homes and roads.
 
+## Fine places (js/peace.js)
+Town pieces of peaceful games that cost gold alone. They are ordinary entries in `BUILDINGS`, listed in `FINE_MENU`, with these fields:
+- **`fine`:** renown a minute for each one (`PEACE.fineFame`). A building with `fine` never counts toward the next age.
+- **`more`:** how much dearer each further one of the kind gets, as a part of the first price. `sim.costOf('b', t, p)` gives what the next one costs player `p`; without `p` it is the first price. A foundation that cost more keeps it in `b.paid`, for the refund.
+- **`works`:** effects for the whole town, once for each kind, as for the engine house.
+- **`walk: 1`** on the square: like a farm it blocks nobody and is drawn under people. A road may cross it (`canRoad`), and roads under it stay.
+- **Fireworks:** `fireworks` needs a finished `palace`, costs `showCost` (numbers in `SHOW`) and sets `player.show`, the tick from which the next are allowed. `showLock` says why not. `sim.peace.sky[p]` is the tick until which rockets go up; view.js draws them (`rockets`). Event: `fireworks{p,id,x,y}`.
+- **Winning:** one of every kind is the goal `beauty`. Computer towns do not build fine places.
+- **Tests:** `fine` in sim.test.js; `test/net.js` lays out a square and lets off fireworks in a shared world; `test/peace.js` prints the gold in the stores every ten minutes and what was spent on them.
+
 ## Great projects (js/projects.js, `PROJECTS`)
 Landmarks of peaceful games, raised in four stages by villagers. The numbers are `PROJECTS`, `PROJECT_REACH`, `PROJECT_FAME`, `PROJECT_MENU` and `FEAST` in data.js (`DATA.PROJECTS` is the table, the global `PROJECTS` is the module). The building itself is an entry in `BUILDINGS` with `project: 1`, whose cost and time are those of the first stage.
 - **Building fields:** `stage` (stages finished, 1 to 4; set when the foundation is done) and `step` (0 to 1 while people work on the next one, missing otherwise). `!b.done` is still only the first stage. Code that asks "does this need builders" has to look at `!b.done || b.step != null`.

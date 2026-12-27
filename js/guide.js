@@ -6,7 +6,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, FINE_MENU, SHOW, VOYAGE, CRATES, CREW, LANDS, FINDS, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
   const SKY = root.SKY || require('./sky.js');
   const ST = root.STORIES || (inNode ? require('./stories.js') : null);
@@ -25,7 +25,7 @@
   function path(id, seen = []) { DISC[id].need.forEach(k => path(k, seen)); if (!seen.includes(id)) seen.push(id); return seen; }
   const pathCost = id => path(id).reduce((n, k) => n + DISC[k].cost, 0);
   // Buildings that count toward the next age. Same rule as ageReq in sim.js.
-  const COUNTS = a => Object.keys(BUILDINGS).filter(t => BUILDINGS[t].age === a && !['tc', 'house', 'farm', 'palisade', 'wall', 'gate', 'garden', 'fountain'].includes(t));
+  const COUNTS = a => Object.keys(BUILDINGS).filter(t => BUILDINGS[t].age === a && !BUILDINGS[t].fine && !['tc', 'house', 'farm', 'palisade', 'wall', 'gate', 'garden', 'fountain'].includes(t));
   const MARVELS = Object.keys(BUILDINGS).filter(t => BUILDINGS[t].marvel);
   const XP = { ruin: 45, camp: 30, shrine: 25, chest: 15, soldier: 8, strong: 12, hero: 40, wolf: 5, trade: 1 }; // experience, as given in sim.js and peace.js
   const isPeace = t => !!BUILDINGS[t].disc;
@@ -53,7 +53,7 @@ A new age opens new buildings, people, upgrades and discoveries. There are six: 
 3. Select the [[b-tc|town centre]] and press the crown button (\`T\`).
 | To reach | Cost | Build two different ones of these |
 ${[2, 3, 4, 5, 6].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 1).map(t => low(BUILDINGS[t].n)).concat(a === 4 ? 'a second town centre' : [])))).join('\n')}
-Houses, farms, walls, gates, gardens and fountains do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange', 'observatory'].concat(PROJECT_MENU).map(t => BUILDINGS[t].n))} belong to peaceful games only.
+Houses, farms, walls, gates, gardens, fountains and [[fine|fine places]] do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange', 'observatory'].concat(PROJECT_MENU).map(t => BUILDINGS[t].n))} belong to peaceful games only.
 While the town centre is working on the new age it does not train villagers, unless you have a second one.
 The last two are described in [[enlightenment|the Enlightenment Age]] and [[steam|the Age of Steam]].` },
     { id: 'university', g: 'town', n: 'What the University teaches', ask: 'What is the University for?', k: 'university universities professors science ideas discoveries research study school upgrades use purpose teach learn', t: `
@@ -148,7 +148,7 @@ The crowning work of the [[steam|Age of Steam]], and a way to win every kind of 
 Your rivals and neighbours do not build a World’s Fair.` },
     { id: 'win', g: 'start', n: 'Ways to win', ask: 'How do I win?', k: 'victory goal objective finish end game conquest wonder', t: `
 ## Peaceful games
-Reach any one of these eight. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
+Reach any one of these nine. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
 - **A golden age:** work through the [[discoveries|discoveries]] to the last one.
 - **City of wonders:** finish three of the seven [[wonders|wonders]].
 - **One table:** become [[friends|allies]] with every neighbour.
@@ -156,6 +156,7 @@ Reach any one of these eight. You can keep building afterwards and go for the re
 - **A town of renown:** reach 800 [[renown|renown]].
 - **Works of a lifetime:** finish two [[projects|great projects]].
 - **The edge of the map:** chart all nine lands across the sea on [[voyages|great voyages]].
+- **The fairest town of all:** build every kind of [[fine|fine place]], nine of them.
 - **The whole world came:** hold a [[fair|World’s Fair]] in the ${AGES[6]}.
 ## Conquest
 Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too. Or open a [[fair|World’s Fair]] in the ${AGES[6]} and hold it for ${FAIR.open / 60} minutes.
@@ -280,7 +281,7 @@ Everyone except your Captain takes one place. The number beside the house icon s
 In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
     { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several', t: `
 1. Select one or more villagers.
-2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders, and **Great projects** (\`X\`) has the landmarks built in stages. From the ${AGES[5]} on, **Age of Steam** has engines, railways and factories.
+2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders, and **Great projects** (\`X\`) has the landmarks built in stages. **Fine places**, on the Town page, has what [[fine|gold alone]] can buy. From the ${AGES[5]} on, **Age of Steam** has engines, railways and factories.
 3. Pick a building, then click the map. Green ground is fine, red is not.
 - **Faster:** send more villagers. Five build about three and a half times as fast as one.
 - **Several of the same:** hold \`Shift\` while you place them.
@@ -333,7 +334,7 @@ A good order of things:
 4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
 5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]], and [[roads|lay roads]] so that they can [[homes|grow]].
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]], or begin a [[projects|great project]].
-Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|eight ways to win]]. Pick the one you enjoy.
+Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|nine ways to win]]. Pick the one you enjoy.
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
     { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
@@ -368,6 +369,22 @@ A project is a [[comforts|comfort]] for the homes around it, and reaches ${PROJE
 While you place the ${B('harbour')}, golden tiles show where its middle can go. If there are none, explore until you find a lake or a coast. Its pier and its ships look for the open water by themselves. From the first stage on, its ships can sail on [[voyages|great voyages]].
 ## Feast days
 Once a project is finished, select it and press **Hold a feast day**. It costs ${FEAST.head} food for everybody in your town, and at least ${FEAST.least.toLocaleString('en')}. It brings ${FEAST.fame} [[renown|renown]] at once and warms your friendship with every neighbour you have met. You can hold one every ${FEAST.wait / 60} minutes.` },
+    { id: 'fine', g: 'peace', n: 'Fine places', ask: 'What do I do with all this gold?', live: 'beauty', k: 'fine places place gold rich too much gold piles up late game spend use money lantern lamp square plaza bandstand music swan lake pond monument captain statue clock tower arch friendship palace people carousel merry go round fireworks rockets firework beautiful beauty decorate decoration design pretty fairest town', t: `
+Fine places are what the gold of a rich town is for. They cost **gold and nothing else**, please the homes around them and bring [[renown|renown]] for as long as they stand. **Build every kind once** and you have won a peaceful game.
+1. Reach the ${AGES[3]} and learn ${X('guilds')}, ${X('sculpture')} or ${X('terraces')}. Press \`K\` for the discoveries.
+2. Select a villager, press **Town** (\`R\`), then **Fine places**. Or press **Fine places** straight away.
+3. Choose one and click the map. Send more villagers to finish it faster.
+| Place | Discover first | Gold | Renown a minute | For homes nearby |
+${FINE_MENU.map(t => row(B(t), X(BUILDINGS[t].disc), BUILDINGS[t].cost.g.toLocaleString('en'), BUILDINGS[t].fine, CHARMS[BUILDINGS[t].charm])).join('\n')}
+## What they do
+${FINE_MENU.map(t => `- **${BUILDINGS[t].n}:** ${BUILDINGS[t].d}`).join('\n')}
+What the first of a kind brings to the whole town, it brings only once. Renown and [[comforts|comfort]] come from every one.
+## More than one
+You can build as many as you like, except the palace. Each further one of the same kind costs half its first price more, and a lantern a tenth. The button shows the price of the next one.
+A ${B('square')} lies flat: people walk across it, and you can draw a [[roads|road]] over it.
+## Fireworks
+Select the finished ${B('palace')} and press **Let off fireworks**. They cost ${SHOW.head} gold for everybody in your town, and at least ${SHOW.least.toLocaleString('en')}. They bring ${SHOW.fame} renown at once and warm your friendship with every neighbour you have met. You can hold them every ${SHOW.wait / 60} minutes. They are best after dark.
+Your neighbours do not build fine places. They look at yours.` },
     { id: 'voyages', g: 'peace', n: 'Great voyages', ask: 'How do I send ships to unknown lands?', live: 'world', k: 'voyage voyages sail sailing sails ship ships boat boats sea seas ocean explore unknown land lands island islands chart map of the world crew captain sailor pilot cook carpenter naturalist merchant storyteller hold crate crates cargo supplies food timber trade goods treasure treasures animal animals plant plants puffin goat pony fox tortoise find finds log kittiwake evening star harbour l key', t: `
 Ships from your ${B('harbour')} sail to lands that nobody at home has ever seen. They bring back treasures, new plants and animals, and a map of the wider world. **Chart all nine lands** and you have won a peaceful game.
 1. Raise the first stage of a ${B('harbour')}. See [[projects|great projects]].
@@ -555,6 +572,7 @@ Renown is how well known your town is. **800 renown wins** a peaceful game. It n
 | Every minute | Renown |
 | Each [[wonders|wonder]] | 8 |
 | Each finished stage of a [[projects|great project]] | ${PROJECT_FAME} |
+| Each [[fine|fine place]] | ${Math.min(...FINE_MENU.map(t => BUILDINGS[t].fine))} for a lantern, up to ${Math.max(...FINE_MENU.map(t => BUILDINGS[t].fine))} for the palace |
 | Each [[shrines|shrine]] you hold | 2 |
 | Each ${B('statue')}, up to four | 1 |
 | Each step of [[friends|friendship]] | 1 |
@@ -567,6 +585,7 @@ Renown is how well known your town is. **800 renown wins** a peaceful game. It n
 | Finishing a wonder | 60 |
 | Finishing a stage of a great project | ${PROJECTS.cathedral.stages.map(S => S.fame).join(', ').replace(/, (\d+)$/, ', then $1')} |
 | A feast day | ${FEAST.fame} |
+| [[fine|Fireworks]] | ${SHOW.fame} |
 | Charting a new land on a [[voyages|voyage]] | ${VOYAGE.fame.slice(1).join(', ').replace(/, (\d+)$/, ' or $1')} |
 | Bringing home a find | ${Math.min(...Object.values(FINDS).map(f => f.fame))} to ${Math.max(...Object.values(FINDS).map(f => f.fame))} |
 | A new step of friendship | 15, 30, then 45 |
@@ -781,6 +800,8 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 | They need at least … crates of food | Put more food aboard, or take a cook |
 | The ship … Answer at the top right | A ship on a [[voyages|voyage]] waits for you. Press its line there, or in your realm (\`N\`) |
 | Finish a great project first | [[projects|Feast days]] need one that stands complete |
+| Finish the Palace of the People first | [[fine|Fireworks]] go up from its terrace |
+| The next rockets are not ready | Fireworks once every ${SHOW.wait / 60} minutes |
 | Everybody is still full | One feast day every ${FEAST.wait / 60} minutes |
 | You have not met them yet | [[meet|Find their town]] first |
 | They are still enjoying your last gift | One [[friends|gift]] a minute for each neighbour |
@@ -853,10 +874,10 @@ ${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]
   }
   function bldPage(t) {
     const b = BUILDINGS[t], techs = Object.keys(TECHS).filter(k => TECHS[k].at === t);
-    return { id: 'b-' + t, g: 'ref', kind: 'b', art: ['b', t], n: b.n, k: 'building build' + (b.marvel ? ' wonder marvel' : '') + (b.charm ? ' comfort' : '') + (b.project ? ' great project landmark stage' : ''), t: `
+    return { id: 'b-' + t, g: 'ref', kind: 'b', art: ['b', t], n: b.n, k: 'building build' + (b.marvel ? ' wonder marvel' : '') + (b.charm ? ' comfort' : '') + (b.project ? ' great project landmark stage' : '') + (b.fine ? ' fine place gold' : ''), t: `
 ${t === 'wonder' ? 'In a conquest game, finish it and hold it for four minutes to win. In a peaceful game it is one of the seven wonders, and three of them win.' : USES[t] || b.d}
-${facts([[b.project ? 'Cost of the first stage' : 'Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], b.idea && ['In a peaceful game, discover first', X(b.idea)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : STEAM_MENU.includes(t) ? 'Age of Steam' : D.CITY_MENU.includes(t) ? 'Town' : b.project ? 'Great projects' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 5 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
-${b.disc ? 'Peaceful games only. ' : ''}${{ engine: 'See [[steam|the Age of Steam]].', station: 'See [[rails|railways and trains]].', factory: 'See [[crates|factories and crates]].', dock: 'See [[steam|the Age of Steam]].', fair: 'See [[fair|the World’s Fair]].' }[t] || ''}${STEAM_MENU.includes(t) ? '' : b.project ? 'See [[projects|great projects]] for all four stages.' : b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]], [[comforts|happy homes]] and [[homes|homes that grow]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
+${facts([[b.project ? 'Cost of the first stage' : 'Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], b.idea && ['In a peaceful game, discover first', X(b.idea)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : STEAM_MENU.includes(t) ? 'Age of Steam' : D.CITY_MENU.includes(t) ? 'Town' : b.fine ? 'Town, then Fine places' : b.project ? 'Great projects' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 5 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.fine && ['Renown a minute', b.fine], b.more && ['Each further one', `${Math.round(b.cost.g * b.more / 10) * 10} gold more`], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
+${b.disc ? 'Peaceful games only. ' : ''}${{ engine: 'See [[steam|the Age of Steam]].', station: 'See [[rails|railways and trains]].', factory: 'See [[crates|factories and crates]].', dock: 'See [[steam|the Age of Steam]].', fair: 'See [[fair|the World’s Fair]].' }[t] || ''}${STEAM_MENU.includes(t) ? '' : b.fine ? 'See [[fine|fine places]].' : b.project ? 'See [[projects|great projects]] for all four stages.' : b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]], [[comforts|happy homes]] and [[homes|homes that grow]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
   }
   function techPage(t) {
     const q = TECHS[t], next = Object.keys(TECHS).filter(k => TECHS[k].req === t);

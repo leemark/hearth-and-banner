@@ -10,7 +10,7 @@
   const D = root.DATA || require('./data.js');
   const getHomes = () => root.HOMES || require('./homes.js');
   const getProjects = () => root.PROJECTS || require('./projects.js');
-  const { UNITS, BUILDINGS, DISC, BOOKS } = D, { hyp, atan2 } = D.EXACT;
+  const { UNITS, BUILDINGS, DISC, BOOKS, FINE_MENU: FINE, SHOW } = D, { hyp, atan2 } = D.EXACT;
   const TALES = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
@@ -31,6 +31,7 @@
     { id: 'renown', n: 'A town of renown', t: 'Reach 800 renown', now: (s, p = 0) => [Math.floor(s.peace.fame[p]), 800], win: 'They sing about your town in places you have never heard of.' },
     { id: 'works', n: 'Works of a lifetime', t: 'Finish two great projects', now: (s, p = 0) => [getProjects().finished(s, p).length, 2], win: 'Children who carried stones for the first stage bring their own children to see the last. Your town will be remembered for this.' },
     { id: 'world', n: 'The edge of the map', t: 'Chart all nine lands across the sea', now: (s, p = 0) => [getVoyages().charted(s, p), Object.keys(D.LANDS).length], win: 'There is no blank place left on your chart. Somewhere on every shore there is a child who can point to where your town is.' },
+    { id: 'beauty', n: 'The fairest town of all', t: 'Build every kind of fine place', now: (s, p = 0) => [FINE.filter(t => s.own(p, t, true)).length, FINE.length], win: 'Travellers used to ask the way through your town. Now they ask if there is a room for the night, and then for another.' },
     { id: 'fair', n: 'The whole world came', t: 'Hold a World’s Fair', now: (s, p = 0) => { const f = s.blds.find(b => b.p === p && b.t === 'fair' && b.done && !b.dead); return s.players[p].fair ? [D.FAIR.crates, D.FAIR.crates] : [f ? f.got || 0 : 0, D.FAIR.crates]; }, ok: (s, p = 0) => !!s.players[p].fair, win: 'They came by rail and by steamer, with trunks and children and questions. When the last lamp went out, everybody had seen something they will tell their grandchildren about.' },
   ];
   const met = (g, s, p) => { if (g.ok) return g.ok(s, p); const [a, b] = g.now(s, p); return b > 0 && a >= b; };
@@ -42,6 +43,7 @@
   const rank = (s, a, b) => rankOf(friend(s, a, b));
   const marvels = (s, p) => s.blds.filter(b => b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel);
   const sum = (s, p, k) => { let n = 0; for (const m of s.fx(p)) if (m[k]) n += m[k]; return n; };
+  const fineFame = (s, p) => s.blds.reduce((n, b) => n + (b.p === p && b.done && !b.dead && BUILDINGS[b.t].fine || 0), 0); // renown a minute from fine places
   const mul = (s, p, k) => { let n = 1; for (const m of s.fx(p)) if (m[k]) n *= m[k]; return n; };
   const of = (s, p) => (p === 0 ? s.peace : (s.peace.of || {})[p]); // what one person has met, been asked for and won; nothing for computer players
   const who = (s, q) => WHO[s.players[q].name] || 'ysolde';
@@ -134,7 +136,7 @@
   // knowledge a minute, with the parts the panel lists
   function sources(s, p) {
     const P = s.players[p], has = t => s.own(p, t, true), L = [['Your people', 3 + P.pop * .12]], add = (n, v) => { if (v) L.push([n, v]); };
-    const talks = P.techs.lectures ? D.TECHS.lectures.fx[0].know : 0; add('Discoveries', sum(s, p, 'know') - talks); add('Public lectures', talks); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1); add('Townhouses and manors', getHomes().sum(s, p, 'know'));
+    const talks = P.techs.lectures ? D.TECHS.lectures.fx[0].know : 0; const airs = FINE.reduce((n, t) => n + (s.own(p, t, true) ? (BUILDINGS[t].works || []).reduce((a, m) => a + (m.know || 0), 0) : 0), 0); add('Discoveries', sum(s, p, 'know') - talks - airs); add('Fine places', airs); add('Public lectures', talks); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1); add('Townhouses and manors', getHomes().sum(s, p, 'know'));
     add('Friendships', others(s, p).reduce((n, q) => n + rank(s, p, q) * 1.5, 0)); const k = mul(s, p, 'knowx'); if (k > 1) add('Wonders and philosophy', L.reduce((n, l) => n + l[1], 0) * (k - 1)); return L;
   }
   const study = (s, p, dt) => {
@@ -157,7 +159,7 @@
 
   function fameRate(s, p) {
     const P = s.players[p], n = t => s.own(p, t, true);
-    return s.peace.charm[p] * .1 + getHomes().sum(s, p, 'fame') + Math.min(3, n('library')) * .5 + Math.min(4, n('statue')) + marvels(s, p).length * 8 + getProjects().raised(s, p) * D.PROJECT_FAME + (P.age - 1) + s.sites.filter(t => t.t === 'shrine' && t.owner === p).length * 2 + others(s, p).reduce((k, q) => k + rank(s, p, q), 0);
+    return s.peace.charm[p] * .1 + getHomes().sum(s, p, 'fame') + Math.min(3, n('library')) * .5 + Math.min(4, n('statue')) + marvels(s, p).length * 8 + fineFame(s, p) + getProjects().raised(s, p) * D.PROJECT_FAME + (P.age - 1) + s.sites.filter(t => t.t === 'shrine' && t.owner === p).length * 2 + others(s, p).reduce((k, q) => k + rank(s, p, q), 0);
   }
 
   /* ---------- once a second ---------- */
@@ -188,9 +190,21 @@
     if (s.units.filter(u => u.p === P.p && u.t === 'trader').length < Math.min(4, P.age) && P.pop < P.cap) s.cmd(P.p, { c: 'train', b: m.id, id: 'trader' });
   }
 
+  /* ---------- fireworks from the palace ---------- */
+  const showCost = (s, p) => ({ g: Math.max(SHOW.least, s.players[p].pop * SHOW.head) });
+  function showLock(s, p) {
+    if (!s.own(p, 'palace', true)) return 'Finish the Palace of the People first'; const t = (s.players[p].show || 0) - s.tick;
+    return t > 0 ? `The next rockets are not ready. Ask again in ${t > 60 * SEC ? Math.ceil(t / 60 / SEC) + ' minutes' : 'a minute'}` : null;
+  }
+
   /* ---------- orders ---------- */
   function cmd(s, p, o, U) {
     const P = s.players[p], E = of(s, p), q = o.q, Q = s.players[q];
+    if (o.c === 'fireworks') {
+      const why = showLock(s, p), c = showCost(s, p); if (why) return why; if (s.missing(p, c)) return 'Not enough gold';
+      s.pay(p, c); P.show = s.tick + SHOW.wait * SEC; fame(s, p, SHOW.fame); for (const r of others(s, p)) if (knows(s, p, r)) warm(s, p, r, SHOW.warm);
+      const L = s.peace.sky = s.peace.sky || {}, b = s.blds.find(b => b.p === p && b.t === 'palace' && b.done && !b.dead); L[p] = s.tick + SHOW.time * SEC; s.emit('fireworks', { p, id: b.id, x: b.x + 2.5, y: b.y + 2.5 }); return true;
+    }
     if (o.c === 'route') {
       const b = s.ents.get(o.id), l = U.filter(u => u.t === 'trader'); if (!l.length) return 'Only traders can do that'; if (!b || b.k !== 'b' || b.p === p || s.peace.fame[b.p] == null) return 'Choose a neighbour’s town';
       const t = b.t === 'market' && b.done ? b : town(s, b.p); if (!t) return 'They have nowhere to trade'; for (const u of l) send(s, u, t, o.shift); return true;
@@ -217,6 +231,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { say, who, scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, meet, fame };
+  const PEACE = { fineFame, showCost, showLock, say, who, scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, meet, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);

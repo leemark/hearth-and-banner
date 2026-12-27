@@ -32,11 +32,12 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Roads:** choose Road on the Town page and drag to lay them in any direction, or let a home lay its own way to the town centre. People walk faster on them. Drag along a road again to take it up.
 - **Townspeople** come out of happy homes and stroll along your roads to the market and the gardens.
 - **Great projects:** from the Kingdom Age you can begin Cathedral Square, a Grand Harbour or the Water Gardens. Each is built in four stages, for a lot of food and some goods, by villagers you send. Every stage changes the town: a nave, towers and bells, warehouses, a lighthouse and tall ships, a long pool, an orangery and a cascade. Once one is finished you can hold feast days.
+- **Fine places:** what the gold of a rich town is for. Choose **Fine places** on the Town page for golden lanterns, town squares, a bandstand, a swan lake, a monument to your Captain, a clock tower, an arch of friendship, a steam carousel and a Palace of the People. They cost gold and nothing else, please the homes around them and bring renown. From the palace you can let off fireworks.
 - **Great voyages** (`L`): send ships from your Grand Harbour to nine unknown lands. Choose the crew and what they carry, decide what to do about storms, strangers and a very large turtle, and bring home animals, plants and treasures that change your town, and a chart of the wider world. Every ship comes home.
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
 - **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks, and four stories shared with a neighbour are part of becoming allies.
-- **Eight ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, chart all nine lands across the sea, or hold a World's Fair. You can keep building afterwards.
+- **Nine ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, chart all nine lands across the sea, build every kind of fine place, or hold a World's Fair. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
 
