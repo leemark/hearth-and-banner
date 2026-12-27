@@ -216,6 +216,10 @@
   }
 
   /* ---------- orders ---------- */
+  // Where somebody would board to ride to station b, or null when they are quicker on foot. l = the stations linked to b.
+  const stop = (s, u, b, l) => { const c = l.slice().sort((x, y) => s.dist(x, u.x, u.y) - s.dist(y, u.x, u.y) || x.id - y.id)[0]; return !c || s.dist(b, u.x, u.y) < s.dist(c, u.x, u.y) ? null : c; };
+  // Who of these could go to station b by train; the screen asks before it gives the order.
+  function riders(s, p, b, U) { const l = linked(s, b); if (!l.length || !trains(s, p).some(t => t.at === b.id || l.some(c => c.id === t.at))) return []; return U.filter(u => u.t !== 'train' && stop(s, u, b, l)); }
   function cmd(s, p, o, U) {
     const P = s.players[p], own = (id, t) => { const b = s.ents.get(id); return b && b.k === 'b' && b.p === p && !b.dead && b.done && b.t === t ? b : null; };
     if (o.c === 'want') { const b = own(o.b, 'dock'); if (!b || !DOCK.load[o.r]) return 'Choose one of your steam docks'; b.want = o.r; return true; }
@@ -226,7 +230,7 @@
     if (o.c === 'ride') {
       const b = own(o.id, 'station'); if (!b) return 'Choose one of your stations'; const l = linked(s, b); if (!l.length) return 'No track leads there'; const ids = new Set(l.map(c => c.id).concat(b.id));
       if (!trains(s, p).some(t => ids.has(t.at))) return 'You need a train on this line'; const W = U.filter(u => u.t !== 'train'); if (!W.length) return 'Choose who should ride';
-      let n = 0; for (const u of W) { const c = l.slice().sort((x, y) => s.dist(x, u.x, u.y) - s.dist(y, u.x, u.y) || x.id - y.id)[0]; if (s.dist(b, u.x, u.y) < s.dist(c, u.x, u.y)) continue; s.give(u, { t: 'ride', id: c.id, to: b.id }, o.q); n++; }
+      let n = 0; for (const u of W) { const c = stop(s, u, b, l); if (!c) continue; s.give(u, { t: 'ride', id: c.id, to: b.id }, o.q); n++; }
       return n ? true : 'They are quicker on foot';
     }
     const no = s.lock(p, 'b', 'station'); if (no) return no;
@@ -238,6 +242,6 @@
     if (stations(s, p).length < 2) return 'Build a second station first'; const L = link(s, p, b, to); if (!L) return linked(s, b).length === stations(s, p).length - 1 ? 'It is linked to all your stations' : 'There is no way for track from here'; if (!L.length) return 'It is linked already';
     const m = s.missing(p, cost(L.length)); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase(); lay(s, p, L); knit(s, p); return true;
   }
-  const API = { stations, trains, canRail, joined, sketch, set, cost, lay, ring, track, flow, linked, knit, link, at, stride, back, launch, works, fairAt, docks, abroad, price, fare, choose, plan, train, earn, arrive, board, alight, wreck, walk, open, close, run, cmd };
+  const API = { stations, trains, canRail, joined, sketch, set, cost, lay, ring, track, flow, linked, knit, link, at, stride, back, launch, works, fairAt, docks, abroad, price, fare, choose, plan, train, earn, arrive, board, alight, wreck, walk, open, close, run, riders, cmd };
   if (inNode) module.exports = API; else root.RAILS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -154,6 +154,10 @@
     launch: D(.12, 3, .15, 3, 3, 1, b => { crackle(b, 0, .09, 5, 500, 1300, .4); wood(b, .1, .55, 1.2); thump(b, .1, 72, .09, 1.2); tone(b, .1, 150, .12, .4, { f1: 90 }); nz(b, .12, .7, .45, 'bp', 480, 1100, 1.1, { hold: 1, skew: .6 }); }, { rv: .12 }),
     musket: D(.11, 5, .07, 6, 2, .6, b => { const k = rr(.88, 1.15); nz(b, 0, .014, 1, 'hp', 1900 * k, 1400, .7); nz(b, .004, .13, 1, 'bp', 1500 * k, 420, .7); thump(b, 0, 120 * k, .035, .8); nz(b, .05, .4, .22, 'lp', 1100, 260, .7); }, { rv: .16 }),
     cannon: D(.15, 3, .12, 3, 3, 1.4, b => { nz(b, 0, .02, .8, 'hp', 1300, 900, .7); thump(b, 0, 52, .2, 1.5); nz(b, 0, .3, 1, 'lp', 2100, 180, .7); nz(b, .1, .9, .3, 'lp', 600, 120, .7); }, { rv: .28 }),
+    // the Age of Steam: a train leaving, a train letting off steam in the station, a ship's horn. Trains come and go all the time, so these are soft and never close together
+    whistle: D(.045, 3, 9, 1, 2, 1.5, b => { const k = rr(.96, 1.04); for (const [t, d] of [[0, .32], [.42, .85]]) { for (const m of [72, 76, 79]) saw(b, t, hz(m) * k, d, .32, { f1: hz(m) * k * .985, at: .05, rel: .16, c0: 900, c1: 2600, vib: .004, vr: 6 }); nz(b, t, d, .28, 'bp', 1700, 1400, 1.2, { hold: 1, at: .04 }); } }, { rv: .4, pit: .02 }),
+    steam: D(.04, 3, 3, 1, 1, 1.7, b => { nz(b, 0, 1.2, .8, 'hp', 1500, 2600, .7, { hold: 1, skew: .5 }); for (let i = 0; i < 4; i++) nz(b, .1 + i * (.24 + i * .05), .16, .9 - i * .17, 'bp', 520, 300, .9); steel(b, 0, .6, .08, 1); }, { rv: .12 }),
+    shiphorn: D(.07, 2, 8, 1, 2, 2.2, b => { for (const m of [45, 52]) saw(b, 0, hz(m), 1.7, .5, { at: .12, rel: .5, c0: 200, c1: 900, vib: .002 }); nz(b, 0, 1.6, .1, 'bp', 700, 600, 1, { hold: 1 }); }, { rv: .45, pit: .02 }),
     impact: D(.17, 3, .12, 3, 3, 1.2, b => { thump(b, 0, 46, .17, 1.5); nz(b, 0, .4, 1, 'lp', 2400, 160, .7); crackle(b, .05, .75, 22, 500, 2600, .35); }, { rv: .2 }),
     treefall: D(.1, 3, .35, 2, 2, 1.9, b => { for (let i = 0; i < 7; i++) nz(b, .02 + i * .07 * rr(.8, 1.2), .05, .5, 'bp', rr(500, 1100), 500, 3); saw(b, 0, 70, .7, .22, { f1: 120, form: [[520, 1], [980, .6]], at: .1, rel: .3 }); nz(b, .45, .8, .55, 'bp', 900, 2600, .7, { hold: 1, skew: 1.5 }); thump(b, 1.08, 62, .12, 1.5); nz(b, 1.08, .45, .8, 'lp', 2600, 300, .7); }, { rv: .15 }),
     collapse: D(.18, 3, .3, 2, 4, 3, b => { nz(b, 0, 2.7, 1.3, 'lp', 420, 90, .8, { hold: 1, skew: .5 }); for (let i = 0; i < 9; i++) { const t = Math.pow(R(), 1.3) * 1.7; thump(b, t, rr(42, 75), .12, rr(.4, 1)); wood(b, t, rr(.4, .8), .5); } crackle(b, 0, 2.3, 60, 350, 2400, .4); }, { rv: .25 }),
@@ -590,6 +594,12 @@
       case 'defeat': if (mine) finale(now, false); else if (ev.p !== undefined) play('foeout'); break;
       case 'over': finale(now, ev.winner === me); break;
       case 'cast': play('c_' + ev.a, vol, pan); break;
+      case 'traingo': play('whistle', vol, pan); break;
+      case 'trainin': play('steam', vol, pan); break;
+      case 'ship': play('shiphorn', vol, pan); break;
+      case 'crates': if (mine) play('loot', heard * .7, pan); break;
+      case 'railcut': if (mine) play('alert'); break;
+      case 'fair': if (ev.k === 'lost') play('wonderlost', mine ? 1 : .7); else if (ev.k !== 'end') play('wonder', mine ? 1 : .6); break;
       case 'loot': case 'level': if (mine) play(ev.e, heard, pan); break;
       case 'capture': if (mine) play('capture', heard, pan); else if (ev.from === me) play('shrinelost', heard, pan); break;
       case 'herodown': case 'heroback': if (mine) play(ev.e); break;

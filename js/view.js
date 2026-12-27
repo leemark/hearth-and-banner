@@ -87,6 +87,7 @@
     const a = toWorld(sx, sy); cam.z = z; const b = toWorld(sx, sy);
     cam.x += a.x - b.x; cam.y += a.y - b.y; clampCam();
   }
+  const pen = () => V.mode && (V.mode.m === 'road' || V.mode.m === 'rail'); // drawing lines on the ground
   function setMode(m) { V.mode = m || null; drag = null; }
   function select(ids) { V.sel = (ids || []).slice(); if (V.onSelect) V.onSelect(V.sel); }
 
@@ -109,7 +110,7 @@
     return v;
   }
   const foe = e => e && (e.p >= 0 && e.p !== ME) && e.k !== 'r' && (!sim.foe || sim.foe(ME, e.p)); // neighbours in a peaceful game are not targets
-  const isCav = t => t === 'scout' || t === 'knight' || t === 'dragoon' || t === 'trader', isSiege = t => t === 'ram' || t === 'catapult' || t === 'cannon';
+  const isCav = t => t === 'scout' || t === 'knight' || t === 'dragoon' || t === 'trader', isSiege = t => t === 'ram' || t === 'catapult' || t === 'cannon' || t === 'landship' || t === 'repeater' || t === 'train';
   function fogAt(x, y) {
     if (sim.revealed || !sim.fog) return 2;
     const W = sim.W; x |= 0; y |= 0; return x < 0 || y < 0 || x >= W || y >= W ? 0 : sim.fog[y * W + x];
@@ -144,6 +145,8 @@
       const e = it.e, near = it.k !== 'r' && it.k !== 'b' && fogAt(e.x, e.y) === 2; if (it.k === 'b') { if (e.done && e.hp / maxHp(e) < .6) lamps.push({ x: it.x, y: it.y + e.sz * 14, r: 60 + e.sz * 34, a: n * (.65 + .1 * Math.sin(now / 90 + e.id)), c: '255,136,56' }); continue; } if (!near) continue;
       if (e.t === 'lamp') { it.gl = FLAME; it.ga = clamp(n * 1.4 - hash(e.id, 6) * .4, 0, 1); lamps.push({ x: it.x, y: it.y, r: 84, a: it.ga * .58 * pale }); }
       else if (it.k === 'f') { if (!e.pet && hash(e.id, 8) < .6 && e.k > .9) { it.gl = LANTERN; it.ga = n * e.a; lamps.push({ x: it.x + 5, y: it.y, r: 48, a: n * .5 * e.a }); } }
+      else if (it.k === 't') lamps.push({ x: it.x, y: it.y - 6, r: 46, a: n * .42 });
+      else if (it.k === 'u' && e.t === 'train') lamps.push({ x: it.x + (Math.cos(e.f || 0) - Math.sin(e.f || 0)) * 26, y: it.y + (Math.cos(e.f || 0) + Math.sin(e.f || 0)) * 13, r: 96, a: n * .7 });
       else if (it.k === 'u') { if (e.p === ME) lamps.push({ x: it.x, y: it.y - 6, r: e.t === 'hero' ? 82 : 40, a: n * (e.t === 'hero' ? .6 : .26) }); }
       else if (it.k === 's' && ((e.t === 'camp' && !e.done) || e.t === 'shrine' || e.t === 'tables' || (e.t === 'beacon' && e.done))) lamps.push({ x: it.x, y: it.y, r: e.t === 'beacon' ? 210 : 120, a: n * (.62 + .06 * Math.sin(now / 130 + e.id)), c: e.t === 'shrine' ? '190,190,255' : '255,150,66' });
     }
@@ -209,11 +212,25 @@
     const w = isCav(u.t) ? 34 : isSiege(u.t) ? 56 : 14, h = isCav(u.t) ? 38 : isSiege(u.t) ? 34 : 27;
     return placeholder('u' + u.t + col, w, h + 4, w / 2, h, g => { g.fillStyle = col; g.strokeStyle = 'rgba(40,22,14,.7)'; g.beginPath(); g.ellipse(w / 2, h * .62, w / 2 - 1, h * .36, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#e8bd92'; g.beginPath(); g.arc(w / 2, 6, 5, 0, TAU); g.fill(); g.stroke(); });
   }
+  /* A train on the track: the engine is the unit, a coach and a wagon follow along the way it came. */
+  function trainSprite(kind, u, dx, dy) { const A = root.ART_RAILS; return A && attempt(() => A.car(kind, colorOf(u.p), dx, dy, kind === 'wagon' && u.load > 0)); }
+  const engineOf = u => (sim.players[u.p].techs.armoured ? 'armoured' : 'engine');
+  function addTrain(u, live) {
+    const R = root.RAILS, way = u.way, seen = (x, y) => u.p === ME || sim.revealed || !sim.fog || sim.fog[(y | 0) * sim.W + (x | 0)] === 2; if (!R || !way || !way.length) return; const s = u.run ? u.s - (1 - alpha) * (u.v || 0) : u.s;
+    [engineOf(u), 'coach', 'wagon'].forEach((kind, i) => {
+      const q = R.at(sim.W, way, i ? R.back(sim.W, way, s, i * root.ART_RAILS.GAP) : s), [x, y] = q; if (!seen(x, y)) return; const X = isoX(x, y), Y = isoY(x, y); if (X < vx0 - 60 || X > vx1 + 60 || Y < vy0 - 20 || Y > vy1 + 80) return;
+      const l = Math.hypot(q[2], q[3]), c = trainSprite(kind, u, l ? q[2] : Math.cos(u.f || 0), l ? q[3] : Math.sin(u.f || 0)); if (!c) return;
+      if (i) add('t', { id: -u.id * 4 - i, t: 'coach', of: u, p: u.p, x, y }, c, X, Y, x + y); else {
+        add('u', u, c, X, Y, x + y); const f = l ? .32 / l : 0; if (Math.random() < live * (u.run ? 9 : 1.6)) part({ k: 1, x: X + (q[2] - q[3]) * f * TW, y: Y + (q[2] + q[3]) * f * TH, h: 25, vx: R0(2, 8), vy: 0, vh: R0(14, 24), g: 0, life: R0(1.1, 2.2), s: R0(3, 5), c: '244,242,240', a: .6 });
+      }
+    });
+  }
+  const R0 = (a, b) => a + Math.random() * (b - a);
   let warmList = [], warmI = 0, warmAt = -1e9, warmB = 0, warmKey = '';
   function warm() { // a couple of ms a frame spent on sprites before they are needed
     const A = root.ART_UNITS, B = root.ART_BUILDINGS;
     if (A && A.warm) {
-      if (now - warmAt > 3000) { warmAt = now; const m = new Map(); for (const u of sim.units) m.set(u.t + '|' + u.p + '|' + ageOf(u.p), u); warmList = [...m.values()].sort((a, b) => a.p - b.p); warmI = 0; }
+      if (now - warmAt > 3000) { warmAt = now; const m = new Map(); for (const u of sim.units) if (u.t !== 'train') m.set(u.t + '|' + u.p + '|' + ageOf(u.p), u); warmList = [...m.values()].sort((a, b) => a.p - b.p); warmI = 0; }
       if (warmI < warmList.length) { const u = warmList[warmI], done = attempt(() => A.warm(u.t, colorOf(u.p), ageOf(u.p), 2)); if (done !== false) warmI++; return; }
     }
     if (B && B.warm && !(G() && G().demo)) { // this age, then the next
@@ -391,7 +408,7 @@
       case 'hammer': if (vis) { burst(x, y, 3, WOOD, { h: 12, v: 36, s: 1.5 }); if (Math.random() < .4) dust(x, y, 1, 6, 6); } break;
       case 'death': {
         if (!vis) break; const A = root.ART_UNITS;
-        const s = A && A.corpse && attempt(() => A.corpse(ev.t, colorOf(ev.p), ev.f || 0)); decal(s, x, y, 16);
+        const s = A && A.corpse && attempt(() => A.corpse(ev.t === 'train' ? 'landship' : ev.t, colorOf(ev.p), ev.f || 0)); decal(s, x, y, 16);
         burst(x, y, 6, ['#9c2b22', '#6f1b18'], { h: 10, v: 34, s: 1.8 }); if (isSiege(ev.t)) { burst(x, y, 16, WOOD, { h: 12, v: 60, s: 2.6 }); dust(x, y, 6, 16, 11); } else if (isCav(ev.t)) dust(x, y, 3, 10, 8);
         break;
       }
@@ -421,6 +438,11 @@
       case 'herodown': if (vis) { dust(x, y, 6, 12, 10); spell('beam', x, y, 1.8, { col: colorOf(ev.p) }); } if (ev.p === ME) ping(x, y); break;
       case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === ME) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
       case 'raised': if (ev.p === ME) ping(x, y, '#ffd76a'); if (vis) { spell('beam', x, y, 1.6, { col: '#ffd65a' }); motes(x, y, 1.6, 18, ['#ffd76a', '#fff6d0']); } if (ev.t === 'bridge') { terrC = null; miniAt = -1e9; } break;
+      case 'trainin': if (vis) { for (let i = 0; i < 7; i++) part({ k: 1, x: isoX(x, y) + R(-14, 14), y: isoY(x, y) + R(-2, 6), h: R(2, 10), vx: R(-16, 16), vy: 0, vh: R(4, 14), g: 0, life: R(.8, 1.6), s: R(4, 7), c: '244,242,240', a: .55 }); if (ev.n && ev.p === ME) float(x, y, '+' + ev.n + ' gold', '#ffe07a'); } break;
+      case 'crates': if (vis) { float(x, y - .5, `${ev.got} of ${D.FAIR.crates} crates`, '#ffe07a'); motes(x, y, 2, 10, ['#ffd76a', '#fff6d0']); } break;
+      case 'ship': if (vis && ev.p === ME) float(x, y, `+${ev.n} ${D.RES_NAME[ev.r].toLowerCase()}`, '#ffe07a'); break;
+      case 'railcut': if (vis) burst(x, y, 12, WOOD, { h: 6, v: 50, s: 2.4 }); if (ev.p === ME) ping(x, y); break;
+      case 'fair': ping(x, y, '#ffd76a'); if (vis) { const b = sim.ents.get(ev.id); if (b) shimmer(b, ev.k === 'built' ? 60 : 110); } break;
       case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
       case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'university', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
       case 'grown': { const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 26); break; }
@@ -527,6 +549,20 @@
     if (busy || b.stage < 2 || !h.way) return; const go = w.n / .62, all = go * 2 + 26, t = (animT + b.id * 7) % all, out = t < go, back = t > go + 13 && t < all - 13, k = out ? t / go : back ? 1 - (t - go - 13) / go : t <= go + 13 ? 1 : 0, e = k * k * (3 - 2 * k), x = w.a.x + (w.b.x - w.a.x) * e, y = w.a.y + (w.b.y - w.a.y) * e;
     if (seen(x, y, 2)) { float(b.stage > 3 ? 'ship' : 'boat', out || t <= go + 6 ? h.f : (h.f + 2) % 4, x, y, 6); if ((out || back) && Math.random() < dt * 5) decal(wake(), x, y, 2.6); }
   }
+  // A steamship comes and goes at each steam dock, in step with what the rules say it brings
+  function packet(b) {
+    const A = root.ART_BUILDINGS, h = root.PROJECTS && A && A.pier && haven(b); if (!h || h.f < 0) return; const near = (X, Y) => X > vx0 - 90 && X < vx1 + 90 && Y > vy0 - 40 && Y < vy1 + 130;
+    if (h.len) { const s = attempt(() => A.pier(h.ax, h.len)); if (s && seen(h.x, h.y, 1)) decks.push({ e: b, s, x: isoX(h.x, h.y), y: isoY(h.x, h.y) }); }
+    const w = h.sail, all = D.DOCK.time; if (!w || b.sea == null) return; const f = ((sim.tick + 5) % 20 + alpha) / 20, left = clamp(b.sea - f, 0, all), len = clamp(w.n / .55, 6, 18), stay = 12, gone = all - left - stay; // seconds: it lies at the pier, sails out, and is back when `left` runs out
+    let k = 0, home = false; if (gone > 0) { if (gone < len) k = Math.pow(gone / len, 2); else if (left < len) { k = 1 - Math.pow(1 - left / len, 2); home = true; } else return; }
+    const x = w.a.x + (w.b.x - w.a.x) * k, y = w.a.y + (w.b.y - w.a.y) * k, X = isoX(x, y), Y = isoY(x, y); if (!near(X, Y) || !(b.p === ME ? seen(x, y, 1) : seen(x, y, 2))) return; const move = gone > 0;
+    const s = attempt(() => A.ship('steamer', home ? (h.f + 2) % 4 : h.f, colorOf(b.p))); if (s) add('w', { id: -b.id * 8 - 5, t: 'boat', x, y, a: move && !home ? Math.min(1, (1 - gone / len) * 5) : home ? Math.min(1, (1 - left / len) * 5) : 1 }, s, X, Y + Math.sin(animT * 1.2 + b.id) * .9, x + y);
+    if (move && Math.random() < dt * 5) decal(wake(), x, y, 2.6); if (Math.random() < dt * (move ? 7 : 1.5)) part({ k: 1, x: X, y: Y, h: 46, vx: R(4, 12), vy: 0, vh: R(12, 20), g: 0, life: R(1.6, 3), s: R(3.4, 5.4), c: '120,112,116', a: .5 });
+  }
+  function platform(b) { // travellers wait for the train
+    const n = Math.min(7, Math.round(b.folk / 2.2)), F = root.FOLK; if (!F) return;
+    for (let i = 0; i < n; i++) { const x = b.x + .55 + i * .34, y = b.y + 2.42 + hash(b.id, i) * .2, o = { id: -b.id * 16 - i - 5e6, k: .84, a: 1, x: b.x + b.sz, y: b.y + .2, st: 'idle', look: (b.id + i * 5) % 6, age: ageOf(b.p), f: hash(b.id, i + 9) * 6 }, s = folkSprite(o); if (s) add('f', o, s, isoX(x, y), isoY(x, y) - 4, b.x + b.y + b.sz + .1 + i * .01); }
+  }
   let wakeC = null; function wake() { if (wakeC) return wakeC; const c = mk(40, 20), g = c.getContext('2d'); g.strokeStyle = 'rgba(240,252,255,.5)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(20, 10, 15, 6, 0, 0, TAU); g.stroke(); return wakeC = { c, ax: 10, ay: 5, w: 20, h: 10 }; }
   // What the ships have brought home: plants at the doors and in the gardens, treasures by the town centre, animals about the town.
   function finds(live, rev) {
@@ -577,11 +613,12 @@
         for (const [px, py] of [[a, b], [c, b], [c, d], [a, d]]) pts.push([isoX(px, py), isoY(px, py)]);
         for (const [px, py] of [[a + q, b + q], [c - q, b + q], [c - q, d - q], [a + q, d - q]]) pts.push([isoX(px, py) + ox, isoY(px, py) + oy]);
         const p = hull(pts); g.beginPath(); for (let j = 0; j < p.length; j++) g.lineTo(p[j][0], p[j][1]); g.fill();
-      } else if (it.k === 'u') { const t = e.t; if (isSiege(t)) ell(it.x + 8, it.y + 1, 29, 12); else if (isCav(t)) ell(it.x + 6, it.y + 1, 17, 6.5); else ell(it.x + 5, it.y + .5, 10.5, 4); }
+      } else if (it.k === 't' || e.t === 'train') continue; // the sprites bring their own
+      else if (it.k === 'u') { const t = e.t; if (isSiege(t)) ell(it.x + 8, it.y + 1, 29, 12); else if (isCav(t)) ell(it.x + 6, it.y + 1, 17, 6.5); else ell(it.x + 5, it.y + .5, 10.5, 4); }
       else if (e.t === 'tree') { const k = e.y * W + e.x; if (!(at && at[k + 1] && at[k + W] && at[k + W + 1])) ell(it.x + 11, it.y + 1, 21, 7.5); } // deep in a forest the ground is out of sight
       else if (it.k === 'w') continue;
       else if (it.k === 's') { const q = SITE_R[e.t] || 20; ell(it.x + q * .2, it.y + 1, q * .8, q * .32); }
-      else if (it.k === 'f') { if (e.a > .5) ell(it.x + 5 * e.k, it.y + .5, 10.5 * e.k, 4 * e.k); }
+      else if (it.k === 'f') { if (e.a > .5 && e.id > -5e6) ell(it.x + 5 * e.k, it.y + .5, 10.5 * e.k, 4 * e.k); }
       else if (animal(e)) ell(it.x + 3, it.y + .5, 9, 3.6); else ell(it.x + 6, it.y + 2, 20 * (.5 + .5 * Math.min(1, e.n / (e.max || e.n || 1))), 8);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = .27 * sky.shade; ctx.drawImage(shC, 0, 0, w * 2, h * 2); ctx.globalAlpha = 1; ctx.setTransform(S, 0, 0, S, OX, OY);
@@ -651,13 +688,18 @@
   }
   let animT = 0;
   function sails(x, y, p, a) { const o = millOff(); if (o) for (const f of o) { ctx.save(); attempt(() => root.ART_BUILDINGS.sails(ctx, x + f[0], y + f[1], a, colorOf(p), ageOf(p))); ctx.restore(); } }
+  function fete(it, live) { // the World's Fair stands open: rockets, and light rising from the glass
+    if (Math.random() < live * 14) part({ k: 2, x: it.x + R(-150, 150), y: it.y + R(60, 170), h: R(10, 60), vx: R(-4, 4), vy: 0, vh: R(9, 20), g: 0, life: R(1.6, 3), s: R(1.8, 3.2), c: ['#ffd76a', '#ff9a4a', '#fff2c0'][Math.random() * 3 | 0], a: 1, w: R(0, .5) });
+    if (Math.random() < live * .9) { const x = it.x + R(-150, 150), h = R(110, 190), c = ['#ff6a5a', '#7ad0ff', '#ffe06a', '#b48cff', '#8ef08a'][Math.random() * 5 | 0]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = R(34, 52); part({ k: 2, x, y: it.y + 40, h, vx: Math.cos(a) * v, vy: 0, vh: Math.sin(a) * v + 14, g: 34, life: R(.9, 1.5), s: R(1.5, 2.6), c: i % 5 ? c : '#fff6d0', a: 1 }); } }
+  }
   function buildingLife(it, live) {
     const b = it.e, fx = fxOf(artOf(b)), col = colorOf(b.p), room = parts.length < 420;
     if (b.done) {
       if (b.t === 'mill') sails(it.x, it.y, b.p, animT * .8 + hash(b.id, 5) * 6);
       if (fx.flag) for (const f of fx.flag) banner(it.x + f[0], it.y + f[1], col, now / 1000 + hash(b.id, 3) * 9, b.sz > 3 ? 19 : 15, b.sz > 3 ? 11 : 9);
       if (b.stage && b.t !== 'watergarden') birds(it.x, it.y + b.sz * 14 - (b.t === 'cathedral' && b.stage > 2 ? 130 : 84), b.id, b.stage + 1, b.t === 'harbour');
-      if (fx.smoke && room) for (const f of fx.smoke) if (Math.random() < live * 1.7) part({ k: 1, x: it.x + f[0], y: it.y, h: -f[1], vx: R(4, 10), vy: 0, vh: R(13, 20), g: 0, life: R(2, 3.4), s: R(3, 4.6), c: SMOKE[0], a: .42 });
+      if (b.t === 'fair' && b.openT != null && room) fete(it, live);
+      if (fx.smoke && room && !(D.BUILDINGS[b.t].desks && !(b.gar && b.gar.length))) for (const f of fx.smoke) if (Math.random() < live * 1.7) part({ k: 1, x: it.x + f[0], y: it.y, h: -f[1], vx: R(4, 10), vy: 0, vh: R(13, 20), g: 0, life: R(2, 3.4), s: R(3, 4.6), c: SMOKE[0], a: .42 });
     }
     const q = b.hp / maxHp(b); if (!b.done || q > .6) return;
     const n = Math.min(1 + b.sz * 2, 1 + Math.floor((.6 - q) * 14)), s = it.s, F = flames();
@@ -749,7 +791,7 @@
     nItems = 0; farms.length = decks.length = 0; const rev = sim.revealed || !sim.fog, W = sim.W;
     blooms = new Set(sim.peace ? sim.blds.filter(b => b.t === 'watergarden' && b.stage > 3).map(b => b.p) : []);
     for (const b of sim.blds) {
-      if (b.p !== ME && !rev && !sim.saw(b)) continue; if (b.t === 'harbour' && b.stage) sea(b);
+      if (b.p !== ME && !rev && !sim.saw(b)) continue; if (b.t === 'harbour' && b.stage) sea(b); else if (b.t === 'dock' && b.done) packet(b); else if (b.t === 'station' && b.done && b.folk >= 2 && fogAt(b.x + 1, b.y + 3) === 2) platform(b);
       const X = isoX(b.x, b.y), Y = isoY(b.x, b.y), r = b.sz * TW + 40;
       if (X + r < vx0 || X - r > vx1 || Y + b.sz * 32 + 20 < vy0 || Y - 260 > vy1) continue;
       const s = bldSprite(b); if (!inView(s, X, Y)) continue;
@@ -769,6 +811,7 @@
       add('s', e, siteSprite(e), X, Y, e.x + e.y);
     }
     for (const u of sim.units) {
+      if (u.t === 'train') { addTrain(u, live); continue; }
       const x = ux(u), y = uy(u), X = isoX(x, y), Y = isoY(x, y); if (X < vx0 - 60 || X > vx1 + 60 || Y < vy0 - 20 || Y > vy1 + 80) continue;
       if (u.p !== ME && !rev && sim.fog[(y | 0) * W + (x | 0)] < 2) continue;
       add('u', u, unitSprite(u), X, Y, x + y);
@@ -798,7 +841,7 @@
     fogStep(dt); inside = [[0, 0], [vw, 0], [0, vh], [vw, vh]].every(c => { const w = toWorld(c[0], c[1]); return w.x > 1 && w.y > 1 && w.x < sim.W - 1 && w.y < sim.W - 1; });
     ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height);
     drawGround(); collect(live);
-    const base = () => ctx.setTransform(S, 0, 0, S, OX, OY); base(); ctx.lineJoin = 'round'; drawRoads();
+    const base = () => ctx.setTransform(S, 0, 0, S, OX, OY); base(); ctx.lineJoin = 'round'; drawRoads(); drawRails();
     for (const f of farms) putB(f); for (const f of decks) put(f.s, f.x, f.y); // people walk on a bridge, so it lies under them
     drawDecals(live); drawShadows();
     hover();
@@ -861,6 +904,20 @@
     }
     const rev = sim.revealed || !sim.fog; for (const r of roads) if (r.X > vx0 - 50 && r.X < vx1 + 50 && r.Y > vy0 - 50 && r.Y < vy1 + 20 && (rev || r.p === ME || sim.fog[r.y * W + r.x])) put(A.get(r.m, A.look(ageOf(r.p))), r.X, r.Y);
   }
+  let rails = [], railKey = null, railSim = null;
+  function drawRails() {
+    const A = root.ART_RAILS, J = root.RAILS, W = sim.W; if (!sim.railV || !A || !J) return;
+    if (railKey !== sim.railV || railSim !== sim) { railKey = sim.railV; railSim = sim; rails = []; for (let i = 0; i < W * W; i++) if (sim.rail[i]) { const x = i % W, y = (i - x) / W; rails.push({ i, p: sim.rail[i] - 1, X: isoX(x, y), Y: isoY(x, y), m: root.ART_ROADS.DIR.reduce((m, d, n) => m | (J.joined(sim, x, y, d[0], d[1]) ? 1 << n : 0), 0) }); } }
+    const rev = sim.revealed || !sim.fog; for (const r of rails) if (r.X > vx0 - 50 && r.X < vx1 + 50 && r.Y > vy0 - 50 && r.Y < vy1 + 20 && (rev || r.p === ME || sim.fog[r.i])) put(A.get(r.m), r.X, r.Y);
+  }
+  let lineKey = '', lineOn = [];
+  function railGhost() { // the stretch of track being drawn, and which stations trains can leave
+    const J = root.RAILS, A = root.ART_RAILS, W = sim.W, DIR = root.ART_ROADS.DIR, k = [sim.railV, sim.blds.length, sim.tick / 20 | 0].join(); if (k !== lineKey) { lineKey = k; lineOn = J.stations(sim, ME).map(b => [b, J.linked(sim, b).length]); }
+    for (const [b, n] of lineOn) { diamond(b.x, b.y, b.sz, 1); ctx.strokeStyle = n ? 'rgba(168,224,106,.85)' : 'rgba(255,214,110,.95)'; ctx.setLineDash(n ? [] : [6, 5]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
+    if (!mouse.in && !drag) return; const at = tileAt(mouse.x, mouse.y), a = drag && drag.road ? drag.road : at, q = J.sketch(sim, ME, a.x, a.y, at.x, at.y), off = q.off && drag && drag.road, set = new Set(q.lay.map(t => t[1] * W + t[0])), on = (x, y) => set.has(y * W + x) || sim.rail[y * W + x] === ME + 1;
+    for (const [x, y] of q.all) { const ok = set.has(y * W + x), has = sim.rail[y * W + x]; if (ok && !has) { const s = A.get(DIR.reduce((m, d, n) => m | (on(x + d[0], y + d[1]) && !(d[0] && d[1] && (on(x + d[0], y) || on(x, y + d[1]))) ? 1 << n : 0), 0)); ctx.globalAlpha = .8; ctx.drawImage(s.c, isoX(x, y) - s.ax, isoY(x, y) - s.ay, s.w, s.h); ctx.globalAlpha = 1; } diamond(x, y, 1, -.06); ctx.fillStyle = off ? 'rgba(232,92,54,.5)' : ok || has ? 'rgba(126,214,84,.22)' : 'rgba(232,52,34,.5)'; ctx.fill(); }
+    const n = q.lay.length, c = J.cost(n), low = !q.off && sim.missing(ME, c); caption(off ? 'Takes up this track' : q.off ? 'Drag along track to take it up' : !n ? 'Track cannot go here' : `${c.w} wood, ${c.g} gold${low ? ': more than you have' : ''}`, at.x + .5, at.y + 1, !off && n > 0 && !q.off && !low);
+  }
   const tileAt = (sx, sy) => { const w = toWorld(sx, sy); return { x: clamp(Math.floor(w.x), 0, sim.W - 1), y: clamp(Math.floor(w.y), 0, sim.W - 1) }; };
   let homeKey = '', homeOn = [];
   function roadGhost() { // the stretch being drawn, and which homes have a road that leads somewhere
@@ -875,7 +932,7 @@
     const u = 1 / Math.min(1, cam.z), x = isoX(wx, wy), y = isoY(wx, wy) + 20 * u;
     ctx.font = '700 ' + 15 * u + 'px "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,18,.9)'; ctx.lineWidth = 4 * u; ctx.strokeText(s, x, y); ctx.fillStyle = good ? '#ffe07a' : '#f1e6cf'; ctx.fillText(s, x, y);
   }
-  function roadTo(sx, sy) { const a = drag.road, b = tileAt(sx, sy); drag = null; if (typeof cmd({ c: 'road', x: a.x, y: a.y, x2: b.x, y2: b.y }) !== 'string') snd('place'); } // the pen stays in hand for the next stretch
+  function roadTo(sx, sy) { const a = drag.road, b = tileAt(sx, sy); drag = null; if (typeof cmd({ c: V.mode && V.mode.m === 'rail' ? 'rail' : 'road', x: a.x, y: a.y, x2: b.x, y2: b.y }) !== 'string') snd('place'); } // the pen stays in hand for the next stretch
 
   /* ---------- placement ghost ---------- */
   function linePath(a, b) { // L-shaped run of tiles, long axis first
@@ -903,7 +960,7 @@
     if (!sim.canPlace(ME, t, at.x, at.y)) { caption(shoreOk.size ? 'Needs open water beside it. Try the golden tiles.' : 'Needs open water beside it. Explore to find a shore.', at.x + B.sz, at.y + B.sz, false); return true; }
   }
   function ghost() {
-    const m = V.mode; if (m && m.m === 'road') return roadGhost(); if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
+    const m = V.mode; if (m && m.m === 'road') return roadGhost(); if (m && m.m === 'rail') return railGhost(); if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
     const B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t), tiles = B.wall && drag && drag.wall ? linePath(drag.wall, at) : [at], set = new Set(tiles.map(t => t.y * 4096 + t.x));
     tiles.slice().sort((a, b) => a.x + a.y - b.x - b.y).forEach(t => {
       const ok = sim.canPlace(ME, m.t, t.x, t.y);
@@ -927,6 +984,7 @@
       const d = miniC.im.data, f = sim.fog, rev = sim.revealed || !f;
       for (let i = 0; i < W * W; i++) { const v = rev ? 2 : f[i], k = v === 2 ? 1 : v === 1 ? .55 : 0, j = i * 4; d[j] = lerp(DR, terrRGB[j], k); d[j + 1] = lerp(DG, terrRGB[j + 1], k); d[j + 2] = lerp(DB, terrRGB[j + 2], k); d[j + 3] = 255; }
       if (sim.roadV) for (let i = 0; i < W * W; i++) if (sim.road[i] && (rev || f[i])) { const j = i * 4, k = rev || f[i] === 2 ? 1 : .6; d[j] = lerp(DR, 214, k); d[j + 1] = lerp(DG, 190, k); d[j + 2] = lerp(DB, 140, k); }
+      if (sim.railV) for (let i = 0; i < W * W; i++) if (sim.rail[i] && (rev || f[i])) { const j = i * 4, k = rev || f[i] === 2 ? 1 : .6; d[j] = lerp(DR, 58, k); d[j + 1] = lerp(DG, 48, k); d[j + 2] = lerp(DB, 60, k); }
       const NC = { tree: [44, 74, 38], gold: [255, 208, 70], stone: [176, 176, 184], berries: [206, 60, 92], sheep: [244, 240, 226], deer: [176, 120, 66] };
       for (const n of sim.nodes) { const i = (n.y | 0) * W + (n.x | 0), v = rev ? 2 : f[i]; if (!v || (v < 2 && animal(n))) continue; const c = NC[n.t], k = v === 2 ? 1 : .6, j = i * 4; if (c) { d[j] = lerp(DR, c[0], k); d[j + 1] = lerp(DG, c[1], k); d[j + 2] = lerp(DB, c[2], k); } }
       miniC.getContext('2d').putImageData(miniC.im, 0, 0);
@@ -954,7 +1012,7 @@
   function pick(sx, sy, slack) {
     if (!sim) return null; const p = toIso(sx, sy), z = cam.z, tol = (slack || 5) / z; let best = null, bs = 1e9;
     for (let i = order.length - 1; i >= 0; i--) {
-      const it = order[i], e = it.e; if (it.k !== 'u' && !(it.k === 'r' && animal(e))) continue; if (!sim.ents.has(e.id)) continue;
+      const it = order[i], e = it.k === 't' ? it.e.of : it.e; if (it.k !== 'u' && it.k !== 't' && !(it.k === 'r' && animal(e))) continue; if (!sim.ents.has(e.id)) continue;
       const cavy = isCav(e.t), sg = isSiege(e.t), top = it.k === 'r' ? 14 : cavy ? 34 : sg ? 28 : 25, dx = Math.max(0, Math.abs(p.x - it.x) - (sg ? 20 : cavy ? 8 : 3)), dy = p.y > it.y ? p.y - it.y : p.y < it.y - top ? it.y - top - p.y : 0, d = Math.hypot(dx, dy);
       if (d < 1) return e; if (d < tol && d < bs) { best = e; bs = d; }
     }
@@ -973,13 +1031,21 @@
   const own = k => V.sel.map(id => sim.ents.get(id)).filter(e => e && e.p === ME && e.k === k);
   const ids = a => a.map(e => e.id);
   const GO = '#a8e06a', RED = '#ff5a3c', GOLD = '#ffd76a';
-  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.step != null || e.hp < maxHp(e) - .5) || e.t === 'farm' || (e.t === 'library' && e.done) || vils.some(v => carries(v, e)));
-  const carries = (v, b) => b.done && v.carry && v.carry.n > 0 && (D.BUILDINGS[b.t].drop || '').includes(v.carry.r);
+  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.step != null || e.hp < maxHp(e) - .5) || e.t === 'farm' || (D.BUILDINGS[e.t].desks && e.done) || (e.t === 'library' && e.done) || vils.some(v => carries(v, e)));
+  const carries = (v, b) => v.t === 'villager' && b.done && v.carry && v.carry.n > 0 && (D.BUILDINGS[b.t].drop || '').includes(v.carry.r);
   const shelter = e => e && e.k === 'b' && e.p === ME && e.done && D.BUILDINGS[e.t].gar;
-  function garrison(e, q) { const us = own('u'); if (!us.length || !shelter(e)) return false; const r = cmd({ c: 'garrison', ids: ids(us), id: e.id, q: !!q }); if (typeof r !== 'string') { flash(e, GO); snd('order'); } return true; }
+  function garrison(e, q) { const us = own('u').filter(u => u.t !== 'train'); if (!us.length || !shelter(e)) return false; const r = cmd({ c: 'garrison', ids: ids(us), id: e.id, q: !!q }); if (typeof r !== 'string') { flash(e, GO); snd('order'); } return true; }
   function smart(e, w, q) {
-    const us = own('u');
-    if (!us.length) { const bs = own('b').filter(b => D.BUILDINGS[b.t].trains); if (!bs.length) return false; return rally(e, w, bs); }
+    let us = own('u'); const st = e && e.k === 'b' && e.t === 'station' && e.p === ME && e.done && root.RAILS, tr = us.filter(u => u.t === 'train');
+    if (tr.length) { // trains only know stations
+      if (st) { const r = cmd({ c: 'line', ids: ids(tr), id: e.id }); if (typeof r !== 'string') { flash(e, GO); snd('order'); } } else if (us.length === tr.length) { V.say('Trains go to stations. Point at one of yours', 'error'); snd('error'); }
+      us = us.filter(u => u.t !== 'train'); if (!us.length) return true;
+    }
+    if (!us.length && st) { const from = own('b').find(b => b.t === 'station' && b !== e && b.done); if (from) { const r = cmd({ c: 'link', b: from.id, to: e.id }); if (typeof r !== 'string') { flash(e, GO); snd('place'); } return true; } }
+    if (st && e.hp >= maxHp(e) - .5) { // a ride, for those who gain by it; anybody with a full basket empties it first
+      const go = root.RAILS.riders(sim, ME, e, us.filter(u => !carries(u, e))); if (go.length) { const r = cmd({ c: 'ride', ids: ids(go), id: e.id, q }); if (typeof r !== 'string') flash(e, GO); us = us.filter(u => !go.includes(u)); if (!us.length) { snd('order'); return true; } }
+    }
+    if (!us.length) { const bs = own('b').filter(b => D.BUILDINGS[b.t].trains && b.t !== 'station'); if (!bs.length) return false; return rally(e, w, bs); }
     const vils = us.filter(u => u.t === 'villager'), rest = us.filter(u => u.t !== 'villager'); let r;
     const go = (list, x, y, qq) => cmd({ c: 'move', ids: ids(list), x, y, q: !!qq });
     const carts = sim.peace && e && e.k === 'b' && (e.p >= 0 && e.p !== ME) ? us.filter(u => u.t === 'trader') : [];
@@ -997,7 +1063,7 @@
       const full = vils.filter(v => carries(v, e));
       if (!e.done || e.step != null || (e.hp < maxHp(e) - .5 && !full.length)) r = cmd({ c: 'help', ids: ids(vils), id: e.id, q });
       else if (e.t === 'farm') r = cmd({ c: 'gather', ids: ids(vils), id: e.id, q });
-      else if (e.t === 'library') r = cmd({ c: 'garrison', ids: ids(vils), id: e.id, q });
+      else if (e.t === 'library' || D.BUILDINGS[e.t].desks) r = cmd({ c: 'garrison', ids: ids(vils), id: e.id, q });
       else { r = cmd({ c: 'drop', ids: ids(full), q }); const o = vils.filter(v => !full.includes(v)); if (o.length) go(o, w.x, w.y, q); }
       if (rest.length) go(rest, w.x, w.y, q); flash(e, GO);
     } else { r = go(us, clamp(w.x, .1, sim.W - .1), clamp(w.y, .1, sim.W - .1), q); mark(w.x, w.y, GO); }
@@ -1008,10 +1074,11 @@
     cmd({ c: 'rally', ids: ids(bs), x: p.x, y: p.y, id: ok && ok.k !== 's' ? ok.id : null }); if (ok) flash(ok, GOLD); else mark(p.x, p.y, GOLD); snd('order'); return true;
   }
   function modeClick(sx, sy, shift, onMini) { // non-place modes; true when consumed
-    const m = V.mode; if (!m || m.m === 'place' || m.m === 'road') return false; const w = onMini || toWorld(sx, sy), e = onMini ? null : pick(sx, sy);
+    const m = V.mode; if (!m || m.m === 'place' || pen()) return false; const w = onMini || toWorld(sx, sy), e = onMini ? null : pick(sx, sy);
     if (m.m === 'amove') { const us = own('u'); if (us.length) { if (foe(e)) smart(e, w, shift); else { cmd({ c: 'amove', ids: ids(us), x: w.x, y: w.y, q: shift }); mark(w.x, w.y, RED); } snd('order'); } }
     else if (m.m === 'patrol') { const us = own('u'); if (us.length) { cmd({ c: 'patrol', ids: ids(us), x: clamp(w.x, .1, sim.W - .1), y: clamp(w.y, .1, sim.W - .1) }); mark(w.x, w.y, GOLD); snd('order'); } }
-    else if (m.m === 'garrison') { if (!garrison(e, shift)) { V.say('Choose your town centre, a tower or a castle', 'error'); snd('error'); return true; } }
+    else if (m.m === 'line') { if (!e || e.k !== 'b' || e.t !== 'station' || e.p !== ME) { V.say('Choose one of your stations', 'error'); snd('error'); return true; } smart(e, w, shift); }
+    else if (m.m === 'garrison') { if (!garrison(e, shift)) { V.say('Choose your town centre, a tower, a castle or a station', 'error'); snd('error'); return true; } }
     else rally(e, w);
     if (!shift) setMode(null); return true;
   }
@@ -1040,7 +1107,7 @@
   function boxSelect(d, shift) {
     const a = toIso(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1)), b = toIso(Math.max(d.x0, d.x1), Math.max(d.y0, d.y1));
     let u = order.filter(i => i.k === 'u' && i.e.p === ME && sim.ents.has(i.e.id) && i.x + 6 > a.x && i.x - 6 < b.x && i.y > a.y && i.y - 22 < b.y).map(i => i.e);
-    const mil = u.filter(e => e.t !== 'villager' && e.t !== 'trader'), vil = u.filter(e => e.t === 'villager'); if (mil.length) u = mil; else if (vil.length) u = vil; const s = ids(u);
+    const mil = u.filter(e => e.t !== 'villager' && e.t !== 'trader' && e.t !== 'train'), vil = u.filter(e => e.t === 'villager'); if (mil.length) u = mil; else if (vil.length) u = vil; const s = ids(u);
     if (shift) select([...new Set(ownSel('u').concat(s))]); else select(s); if (s.length) snd('select');
   }
 
@@ -1098,7 +1165,7 @@
     }
     if (e.button) return;
     if (V.mode && V.mode.m === 'place') { drag = { wall: placeTile(p.x, p.y, V.mode.t) }; return; }
-    if (V.mode && V.mode.m === 'road') { drag = { road: tileAt(p.x, p.y) }; return; }
+    if (pen()) { drag = { road: tileAt(p.x, p.y) }; return; }
     if (V.mode) { modeClick(p.x, p.y, e.shiftKey); return; }
     drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, sel: true };
   }
@@ -1125,7 +1192,7 @@
     if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
     if (touches.size > 2) return; mouse.x = p.x; mouse.y = p.y;
     if (V.mode && V.mode.m === 'place') { drag = { touch: true, wall: placeTile(p.x, p.y, V.mode.t) }; return; }
-    if (V.mode && V.mode.m === 'road') { drag = { touch: true, road: tileAt(p.x, p.y) }; return; }
+    if (pen()) { drag = { touch: true, road: tileAt(p.x, p.y) }; return; }
     drag = { touch: true, x0: p.x, y0: p.y, x1: p.x, y1: p.y, px: p.x, py: p.y };
     hold = setTimeout(() => { if (drag && drag.touch && !drag.pan && !drag.wall && !drag.road) { drag.sel = drag.box = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { } } }, 380);
   }
@@ -1144,7 +1211,7 @@
     if (d.sel) { if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) > 8) boxSelect(d, false); return; } if (d.pan) return;
     if (V.mode) { modeClick(p.x, p.y, false); return; }
     const t = pick(p.x, p.y, 14), us = own('u');
-    if (us.length && !(t && t.p === ME && t.k === 'u') && !(t && t.k === 'b' && t.p === ME && !wants(us.filter(u => u.t === 'villager'), t))) smart(t, toWorld(p.x, p.y), false); else clickSelect(p.x, p.y, false, false, 14);
+    if (us.length && !(t && t.p === ME && t.k === 'u') && !(t && t.k === 'b' && t.p === ME && !wants(us.filter(u => u.t === 'villager'), t) && !(t.t === 'station' && t.done && us.every(u => u.t === 'train')))) smart(t, toWorld(p.x, p.y), false); else clickSelect(p.x, p.y, false, false, 14);
   }
 
   /* ---------- keyboard and camera ---------- */
@@ -1191,9 +1258,10 @@
     if (!active()) { hov = null; setCur('default'); return; }
     if (!mouse.in || !mouse.onMap || mid || (grab && grab.on) || (drag && drag.box)) { hov = null; return; }
     if (frame % 3 === 0) hov = pick(mouse.x, mouse.y);
-    const m = V.mode; if (m) { setCur(m.m === 'amove' || m.m === 'patrol' ? cursor('attack') : m.m === 'place' || m.m === 'road' ? cursor('build') : cursor('rally')); return; }
+    const m = V.mode; if (m) { setCur(m.m === 'amove' || m.m === 'patrol' ? cursor('attack') : m.m === 'place' || pen() ? cursor('build') : cursor('rally')); return; }
     if (!hov) { setCur(cursor('arrow')); return; }
     const us = own('u'), v = us.filter(u => u.t === 'villager');
+    if (hov.k === 'b' && hov.t === 'station' && hov.p === ME && hov.done && (us.some(u => u.t !== 'villager') || own('b').some(b => b.t === 'station' && b !== hov))) { setCur(cursor('rally')); return; }
     if (hov.k === 's' && us.length) { setCur(cursor('rally')); return; }
     setCur(cursor(us.some(u => u.t !== 'healer') && foe(hov) ? 'attack' : hov.k === 'b' && (hov.p >= 0 && hov.p !== ME) && us.some(u => u.t === 'trader') ? 'rally' : v.length && hov.k === 'r' ? 'gather' : wants(v, hov) ? (hov.t === 'farm' && hov.done ? 'gather' : 'build') : 'select'));
   }

@@ -517,7 +517,7 @@
         case 'cheat': // in every kind of game. Not counted as gathered, so the end screen and the campaign goals stay honest
           if (o.r && !D.RES.includes(o.r)) return 'No such resource';
           for (const r of o.r ? [o.r] : D.RES) P.res[r] += D.CHEAT; return true;
-        case 'stop': for (const u of U) { if (u.t === 'train') { u.stay = true; delete u.next; } else { this.give(u, null); if (u.t === 'trader') u.went = true; } } return true;
+        case 'stop': for (const u of U) { if (u.t === 'train') { if (o.go) delete u.stay; else { u.stay = true; delete u.next; } } else { this.give(u, null); if (u.t === 'trader') u.went = true; } } return true;
         case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'road': case 'lane': case 'grow': case 'stay': return this.peace ? getHomes().cmd(this, p, o) : 'Only in peaceful games';
         case 'stage': case 'feast': return this.peace ? getProjects().cmd(this, p, o) : 'Only in peaceful games';

@@ -206,10 +206,10 @@
     press: { n: 'The printing press', tier: 5, row: 2, need: ['astronomy', 'envoys'], cost: 130, ic: 'scroll', d: 'Books are written twice as fast. You can open coffee houses.', books: 2, opens: ['coffee'] },
     freetrade: { n: 'Free trade', tier: 5, row: 3, need: ['envoys'], cost: 130, ic: 'g', d: 'Trade routes bring 25% more gold. You can build the Grand Opera.', fx: [{ trade: 1.25 }], opens: ['opera'] },
     steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Wood, gold and stone are gathered 20% faster. You can build an engine house.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }], opens: ['engine'] },
-    telegraph: { n: 'The telegraph', tier: 6, row: 0, need: ['method', 'press'], cost: 170, ic: 'light', d: 'News travels faster than any horse. Friendships grow 20% faster, and you can invite the whole world: the World’s Fair.', fx: [{ warm: 1.2 }], opens: ['fair'] },
-    steamships: { n: 'Steamships', tier: 6, row: 1, need: ['botany', 'freetrade'], cost: 170, ic: 'cart', d: 'No more waiting for the wind. Great voyages are a third faster, and you can build steam docks.', sea: .67, opens: ['dock'] },
+    telegraph: { n: 'The telegraph', tier: 6, row: 0, need: ['method', 'press'], cost: 170, ic: 'star', d: 'Friendships grow 20% faster, and you can call the whole world to a World’s Fair.', fx: [{ warm: 1.2 }], opens: ['fair'] },
+    steamships: { n: 'Steamships', tier: 6, row: 1, need: ['botany', 'freetrade'], cost: 170, ic: 'ship', d: 'No more waiting for the wind. Great voyages are a third faster, and you can build steam docks.', sea: .67, opens: ['dock'] },
     manufacture: { n: 'Manufacture', tier: 6, row: 2.5, need: ['steam', 'freetrade'], cost: 170, ic: 'gear', d: 'Many hands, one wheel. You can build factories.', opens: ['factory'] },
-    railways: { n: 'Railways', tier: 6, row: 4, need: ['steam'], cost: 170, ic: 'road', d: 'Iron roads. You can build stations and lay track between them.', opens: ['station'] },
+    railways: { n: 'Railways', tier: 6, row: 4, need: ['steam'], cost: 170, ic: 'rail', d: 'Iron roads. You can build stations and lay track between them.', opens: ['station'] },
     golden: { n: 'A golden age', tier: 7, row: 2, need: ['telegraph', 'steamships', 'manufacture', 'railways'], cost: 200, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
   };
 

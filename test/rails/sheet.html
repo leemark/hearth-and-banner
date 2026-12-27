@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset=utf8><body style="margin:0;background:#738a48"><canvas id=c width=1300 height=760></canvas>
+<script src="../../js/data.js"></script><script src="../../js/art-rails.js"></script><script src="../../js/art-buildings.js"></script>
+<script>
+// every way a car can point, every kind of track, and steamers. Open it in a browser
+const x=c.getContext('2d'),R=ART_RAILS,put=(s,X,Y,k=1)=>x.drawImage(s.c,X-s.ax*k,Y-s.ay*k,s.w*k,s.h*k);
+['engine','armoured','coach','wagon'].forEach((t,j)=>{for(let i=0;i<16;i++){const a=i*Math.PI/8;put(R.car(t,DATA.COLORS[j%4],Math.cos(a),Math.sin(a),i%2),50+i*80,60+j*66)}});
+[[0,4],[2,6],[1,5],[3,7],[0,2],[0,3],[0,5],[2,5],[0],[0,2,4],[0,4,7],[1,4,7],[0,2,4,6],[]].forEach((m,i)=>put(R.get(m.reduce((a,b)=>a|1<<b,0)),60+i*88,330));
+const map=['..............','.#########....','.........#....','.........#....','..........#...','...........#..','...........#..','...#########..'];const on=(i,j)=>(map[j]||'')[i]==='#',D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+map.forEach((r,j)=>[...r].forEach((q,i)=>{if(q!=='#')return;let m=0;D.forEach(([a,b],k)=>{if(on(i+a,j+b)&&!(a&&b&&(on(i+a,j)||on(i,j+b))))m|=1<<k});put(R.get(m),330+(i-j)*32,420+(i+j)*16)}));
+for(let f=0;f<4;f++)put(ART_BUILDINGS.ship('steamer',f,DATA.COLORS[f]),760+f*140,600);
+</script>
