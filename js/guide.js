@@ -92,8 +92,8 @@ Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold 
 Outlive 12 waves of raiders. See [[stand|Last stand]].
 ## Story campaign
 Each mission lists its goals at the top left. See [[campaign|the story campaign]].` },
-    { id: 'modes', g: 'start', n: 'Kinds of game and settings', k: 'mode peaceful conquest last stand difficulty easy normal hard brutal map size opponents neighbours starting stores rich title screen', t: `
-Choose these on the title screen before you start.
+    { id: 'modes', g: 'start', n: 'Kinds of game and settings', k: 'mode peaceful conquest last stand difficulty easy normal hard brutal map size opponents neighbours starting stores rich title screen new game', t: `
+Choose **New game** on the title screen to pick these before you start.
 - **Peaceful:** nobody attacks you. Discover, trade, build and make friends. See [[peace|how a peaceful game works]].
 - **Conquest:** you against one to three rivals.
 - **Last stand:** one town against [[stand|12 waves of raiders]].

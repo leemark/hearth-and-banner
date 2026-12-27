@@ -896,14 +896,14 @@
     const row = w => `<li><span><b>With ${esc(w.friend)}</b><small>${esc(when(w.saved))}</small></span><button type="button" class="plain" data-open="${w.code}">Reopen</button><button type="button" class="plain" data-drop="${w.code}">Remove</button></li>`;
     openDialog('invite', `<h2>Play with a friend</h2><p class="lead">You each run a town in the same peaceful world. You can find each other, trade, send help and become allies.</p>${old.length ? `<p class="lh">Worlds you share</p><ul class="worlds">${old.map(row).join('')}</ul><p class="lh">A new world</p>` : ''}${nameBox()}${peopleSeg()}
       <fieldset class="folk three"><legend>Other neighbours</legend><div>${[0, 1, 2].map(i => `<label><input type="radio" name="extra" value="${i}" ${i === Math.max(0, Math.min(2, n - 1)) ? 'checked' : ''}><span><b>${i || 'None'}</b></span></label>`).join('')}</div></fieldset>
-      <p class="dimp">Land, map size and starting stores come from the title screen: ${D.MAPS[form.map].n}, ${D.SIZES[form.size].n.toLowerCase()}, ${form.rich ? 'rich' : 'standard'}.</p><button type="button" class="big" data-go>Make an invite link</button><button type="button" class="back" data-a="shut">Back</button>`, 'friend');
+      <p class="dimp">Land, map size and starting stores come from your choices under New game: ${D.MAPS[form.map].n}, ${D.SIZES[form.size].n.toLowerCase()}, ${form.rich ? 'rich' : 'standard'}.</p><button type="button" class="big" data-go>Make an invite link</button><button type="button" class="back" data-a="shut">Back</button>`, 'friend');
     $('#dialog').querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => reopen(b.dataset.open, b)));
     $('#dialog').querySelectorAll('[data-drop]').forEach(b => b.addEventListener('click', () => { snd('click'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Remove for good?'; return; } G().dropShared(b.dataset.drop); sharedButton(); invite(); }));
     $('#dialog [data-go]').addEventListener('click', () => { const name = takeName() || 'Your friend', extra = +$('#dialog [name=extra]:checked').value; wake(); G().hostNew({ name, extra, map: form.map, size: form.size, rich: !!form.rich, people: form.people }); waitRoom(); });
   }
   const when = t => { const d = new Date(t || 0), h = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return 'Last played ' + (d.toDateString() === new Date().toDateString() ? 'today at ' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ') + h; };
   function reopen(code, b) { wake(); if (!G().loadShared(code)) { b.textContent = 'Could not be opened'; b.disabled = true; } }
-  function sharedButton() { const w = G().shared()[0], b = $('#t-shared'); b.hidden = !w; b.disabled = false; if (w) { b.textContent = 'Reopen your world with ' + w.friend; b.dataset.code = w.code; } }
+  function sharedButton() { const w = G().shared()[0], b = $('#t-shared'); b.hidden = !w; b.disabled = false; if (w) { b.innerHTML = `<b>Reopen your world with ${esc(w.friend)}</b>`; b.dataset.code = w.code; } }
   const linkBox = () => `<div class="lnk"><input type="text" readonly value="${esc(NET.link())}" aria-label="Invite link"><button type="button" data-copy>Copy</button></div>`;
   function wireLink() {
     const i = $('.lnk input'), c = $('[data-copy]'); i.addEventListener('focus', () => i.select());
@@ -1016,22 +1016,40 @@
     try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound();
     if (G().start) G().start({ map: form.map, size: form.size, opponents: +form.opponents, level: form.mode === 'peace' ? 'normal' : form.level, people: form.people, rich: !!form.rich, mode: form.mode });
   }
+  const EMBLEM = '<svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="em-c" x2="1" y2=".3"><stop stop-color="#e8553a"/><stop offset="1" stop-color="#a82a1e"/></linearGradient><linearGradient id="em-b" x2="0" y2="1"><stop stop-color="#f4d38a"/><stop offset="1" stop-color="#b67d2c"/></linearGradient><linearGradient id="em-f" x2="0" y2="1"><stop stop-color="#fff0b8"/><stop offset="1" stop-color="#f7b13c"/></linearGradient></defs><path d="M9 9H55V61L32 50L9 61Z" fill="url(#em-c)"/><path d="M33 14C35 21 46 26 46 36C46 43 40 47 32 47C24 47 18 43 18 36C18 31 21 28 23 24C24 27 25 28 27 29C28 24 29 19 33 14Z" fill="url(#em-f)"/><path d="M33 30C34 34 38 36 38 40C38 43 35.5 45 32 45C28.5 45 26 43 26 40C26 36 31 34 33 30Z" fill="#d8432b"/><rect x="3" y="4" width="58" height="8" rx="4" fill="url(#em-b)"/></svg>'; // the same banner as icons/favicon.svg
+  let landT = 0;
+  function setup(on, quiet) { // the opening screen has two faces: the menu, and the choices for a new game
+    $('#front').hidden = on; $('#board').hidden = !on; if (!quiet) { const f = on ? $('#board [name=mode]:checked') : $('#t-new'); if (f) f.focus({ preventScroll: true }); }
+  }
   function makeTitle() {
-    const seg = (name, label, opts) => `<fieldset class="seg"><legend>${label}</legend><div>${opts.map(([v, n]) => `<label><input type="radio" name="${name}" value="${v}" ${String(form[name]) === String(v) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
-    $('#title').innerHTML = `<form id="board"><h1>Hearth <i>&amp;</i> Banner</h1><div class="scroll">
-      <button type="button" class="cont" id="t-cont" hidden></button>
-      <button type="button" class="cont story" id="t-towns" hidden><b>Your towns</b><small></small></button>
-      <button type="button" class="cont" id="t-shared" hidden></button>
-      <button type="button" class="cont story" id="t-camp"><b>Story campaign</b><small></small></button>
-      <button type="button" class="cont story" id="t-friend"><b>Play with a friend</b><small>Neighbours in one world</small></button>
-      <fieldset class="maps"><legend>Land</legend><div>${Object.entries(D.MAPS).map(([id, m]) => `<label><input type="radio" name="map" value="${id}" ${form.map === id ? 'checked' : ''}><span>${mapArt(id)}<b>${m.n}</b></span></label>`).join('')}</div><p id="mapd"></p></fieldset>
-      <fieldset class="people"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="people" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<span><b>${p.n}</b><small>${p.d}</small></span></span></label>`).join('')}</div></fieldset>
-      <div class="segs">${seg('mode', 'Game', [['peace', 'Peaceful'], ['conquest', 'Conquest'], ['stand', 'Last stand']]).replace('</fieldset>', '<p id="battled"></p></fieldset>')}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
-      <div class="go"><button type="submit" class="start">Start game</button><button type="button" id="t-help" class="plain">How to play</button></div></form>`;
-    const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', pc = form.mode === 'peace', lv = f.querySelector('[name=level]').closest('fieldset'), op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; lv.hidden = lv.disabled = pc; op.querySelector('legend').textContent = pc ? 'Neighbours' : 'Opponents'; $('#battled').textContent = pc ? 'Build, discover, trade and raise wonders. Nobody attacks' : st ? 'Hold out against 12 waves of raiders' : 'Defeat every rival, or hold a Wonder'; };
-    f.addEventListener('change', e => { const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click'); });
+    const radio = (name, v, html) => `<label><input type="radio" name="${name}" value="${v}" ${String(form[name]) === String(v) ? 'checked' : ''}><span>${html}</span></label>`;
+    const seg = (name, label, opts) => `<fieldset class="seg"><legend>${label}</legend><div>${opts.map(([v, n]) => radio(name, v, n)).join('')}</div></fieldset>`;
+    const MODES = [['peace', 'Peaceful', 'Build, discover and trade. Nobody attacks.'], ['conquest', 'Conquest', 'Defeat every rival, or hold a Wonder.'], ['stand', 'Last stand', 'Hold out against 12 waves of raiders.']];
+    $('#title').innerHTML = `<section id="front"><header>${EMBLEM}<h1>Hearth <i>&amp;</i> Banner</h1><p>Raise a town, from first camp to golden age</p></header>
+      <nav aria-label="Main menu">
+        <button type="button" id="t-cont" hidden></button>
+        <button type="button" id="t-new"><b>New game</b><small>Choose your land and people</small></button>
+        <button type="button" id="t-shared" hidden></button>
+        <button type="button" id="t-camp"><b>Story campaign</b><small></small></button>
+        <button type="button" id="t-friend"><b>Play with a friend</b><small>Neighbours in one world</small></button>
+        <div class="minor"><button type="button" id="t-towns" hidden><b>Your towns</b><small></small></button><button type="button" id="t-help"><b>How to play</b></button></div>
+      </nav></section>
+      <form id="board" aria-label="New game" hidden><header><button type="button" id="t-back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2>New game</h2></header><div class="scroll">
+      <fieldset class="modes"><legend>Kind of game</legend><div>${MODES.map(([v, n, d]) => radio('mode', v, `<b>${n}</b><small>${d}</small>`)).join('')}</div></fieldset>
+      <fieldset class="maps"><legend>Land</legend><p id="mapd"></p><div>${Object.entries(D.MAPS).map(([id, m]) => radio('map', id, `${mapArt(id)}<b>${m.n}</b>`)).join('')}</div></fieldset>
+      <fieldset class="people"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => radio('people', id, `${crest(id)}<span><b>${p.n}</b><small>${p.d}</small></span>`)).join('')}</div></fieldset>
+      <div class="segs">${seg('size', 'Map size', Object.entries(D.SIZES).map(([k, v]) => [k, v.n]))}${seg('opponents', 'Opponents', [[1, '1'], [2, '2'], [3, '3']])}${seg('rich', 'Starting stores', [[false, 'Standard'], [true, 'Rich']])}${seg('level', 'Difficulty', Object.entries(D.LEVELS).map(([k, v]) => [k, v.n]))}</div></div>
+      <div class="go"><button type="submit" class="start">Start game</button></div></form>`;
+    const f = $('#board'), desc = () => { $('#mapd').textContent = D.MAPS[form.map].d + '.'; const st = form.mode === 'stand', pc = form.mode === 'peace', lv = f.querySelector('[name=level]').closest('fieldset'), op = f.querySelector('[name=opponents]').closest('fieldset'); op.hidden = op.disabled = st; lv.hidden = lv.disabled = pc; op.querySelector('legend').textContent = pc ? 'Neighbours' : 'Opponents'; };
+    f.addEventListener('change', e => {
+      const n = e.target.name; form[n] = n === 'opponents' ? +e.target.value : n === 'rich' ? e.target.value === 'true' : e.target.value; store.set('form', form); desc(); snd('click');
+      if (n === 'map') { clearTimeout(landT); landT = setTimeout(() => { if (G().demo && document.body.classList.contains('title')) G().startDemo(form.map); }, 180); } // show the land just chosen
+    });
     f.addEventListener('submit', e => { e.preventDefault(); start(); });
-    $('#t-towns').addEventListener('click', () => { snd('click'); towns(); }); $('#t-camp').addEventListener('click', () => { snd('click'); campAt = -1; campaign(); }); $('#t-help').addEventListener('click', () => { snd('click'); guide(); }); $('#t-friend').addEventListener('click', () => { snd('click'); invite(); }); $('#t-shared').addEventListener('click', e => reopen(e.currentTarget.dataset.code, e.currentTarget)); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
+    const on = (id, go) => $(id).addEventListener('click', () => { snd('click'); go(); });
+    on('#t-new', () => setup(true)); on('#t-back', () => setup(false)); on('#t-towns', towns); on('#t-camp', () => { campAt = -1; campaign(); }); on('#t-help', () => guide()); on('#t-friend', () => invite());
+    $('#t-shared').addEventListener('click', e => reopen(e.currentTarget.dataset.code, e.currentTarget)); $('#t-cont').addEventListener('click', () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); act('load'); }); desc();
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !f.hidden && !dialogKind && document.body.classList.contains('title')) { e.preventDefault(); setup(false); } });
   }
 
   /* ---------- public ---------- */
@@ -1118,7 +1136,8 @@
         case 'farmdry': if (mineEv && once('farm', 12)) UI.toast('A farm lies bare. Replanting takes 60 wood.', 'bad'); break;
       }
     },
-    showMenu() { document.body.classList.add('title'); closeDialog(); hideTip(); savedButton(); sharedButton(); const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
+    land: () => form.map,
+    showMenu() { document.body.classList.add('title'); setup(false, true); closeDialog(); hideTip(); savedButton(); sharedButton(); const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
     hideMenu() { document.body.classList.remove('title'); $('#hud').inert = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
     over(s) {
       if (ended || G().demo) return; ended = true; if (s) sim = s; if (sim.mission) { talk = []; $('#talk').hidden = true; missionOver(); return; } const win = sim.over && sim.over.winner === ME, wd = sim.over && sim.over.why === 'wonder';

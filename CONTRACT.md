@@ -5,7 +5,7 @@ The technical reference: what each file owns, its fields, orders, events and fun
 Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, guide, art-terrain, art-buildings, art-roads, art-units, folk, audio, view, ui, net, main.
+Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, guide, front, art-terrain, art-buildings, art-roads, art-units, folk, audio, view, ui, net, main.
 
 | file | global | what it does | runs in node |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, 
 | js/peace.js | PEACE | peaceful games: discoveries, friendship, trade, renown | yes |
 | js/stories.js | STORIES | the stories neighbours tell in peaceful games | yes |
 | js/guide.js | GUIDE | help pages and their search | yes |
+| js/front.js | FRONT | `stage(map)` -> { sim, home }: the grown town behind the opening screen, a peaceful game nobody plays | yes |
 | js/art-terrain.js, js/art-buildings.js, js/art-roads.js, js/art-units.js | ART_TERRAIN, ART_BUILDINGS, ART_ROADS, ART_UNITS | paint sprites and ground, and cache them | no |
 | js/folk.js | FOLK | townspeople out for a stroll; only for the eye | no |
 | js/audio.js | AUDIO | makes and plays all sound and music | no |
@@ -36,6 +37,7 @@ Screen right = world (+x,-y). Light comes from the screen LEFT: faces toward low
 Depth sort key: x+y of an entity's CENTRE. In a game for one the person is p=0. In a shared world the second person is p=1, and `sim.me` says who is at this screen.
 
 ## Look
+Opening screen: `#front` (the menu) or `#board` (the choices for a new game), never both; `UI.showMenu()` always opens the menu. `GAME.startDemo(map)` puts up the town behind it, on the land last chosen (`UI.land()`), and choosing another land shows that one. While `GAME.demo` is true nothing on the map has bars. Its panels are plain and dark, with the body font; the blackletter is kept for the game's name.
 Rich, painterly, warm storybook miniatures with crisp dark-brown soft outlines (rgba(40,22,14,.6)), like a hand-painted 1990s isometric RTS seen at retina resolution. Never flat clip-art. Player colour is on cloth, banners, trims, shields, roof edges.
 HUD: dark wine wood (#34182a / #4a2438), brass (#d9a441), bone text (#f1e6cf). Title font "Grenze Gotisch", body "Alegreya Sans" (Google Fonts link, with local fallbacks, must work offline).
 

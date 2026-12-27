@@ -757,8 +757,10 @@
     festLife(live); drawProj(); drawAbove(); drawParts(live);
     drawFog(); base();
     if (hpSeen.size > 900) for (const k of hpSeen.keys()) if (!sim.ents.has(k)) hpSeen.delete(k);
-    for (const it of farms) bar(it, selSet.has(it.e.id) || hov === it.e || !it.e.done);
-    for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && (!it.e.done || it.e.step != null) && it.e.p === ME));
+    if (!(g && g.demo)) { // the town behind the opening screen is a picture, without bars
+      for (const it of farms) bar(it, selSet.has(it.e.id) || hov === it.e || !it.e.done);
+      for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && (!it.e.done || it.e.step != null) && it.e.p === ME));
+    }
     for (const it of order) if (it.k === 'b' && it.e.gar) badge(it);
     if (floats.length) drawFloats();
     ghost(); base();

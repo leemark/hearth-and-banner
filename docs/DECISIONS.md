@@ -32,6 +32,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 26th | The second player hears their own sounds (#11) | Until then, a friend who joined heard the host's news |
 | 27th | Great projects (#13) | Asked what to improve next in peaceful games, the owner chose landmarks built in stages that use up late food and goods and change the town. Offered too, and not chosen for now: more pieces for designing a town, such as squares and avenues |
 | 27th | Seven more ideas at the University | The owner asked for a few more University discoveries. Which ones was a judgement call |
+| 27th | A new opening screen | The owner asked for it to look more professional. One long form became a short menu and a page for a new game, the wood and rivets went, and a grown town replaced two computer players starting out, whose raiders, health bars and black map corners showed. The town is laid out by hand in `front.js` |
 
 ## Choices behind the rules
 
