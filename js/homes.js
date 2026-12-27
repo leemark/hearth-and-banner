@@ -81,7 +81,7 @@
   }
   function pave(s, P, H) { // computer neighbours lead a road to one pleasant home at a time
     if (P.age < 2 || P.res.w < 200) return; const on = linked(s, P.p), b = H.find(b => (b.ch || []).length >= 2 && b.noway !== s.blds.length && beside(s, b, on) < 2); if (!b) return;
-    const L = lane(s, P.p, b, on); if (L && L.length <= 24) lay(s, P.p, L); else b.noway = s.blds.length; // try again once the town has changed
+    const L = lane(s, P.p, b, on); if (L && L.length <= Math.min(48, Math.max(24, P.res.w / 16))) lay(s, P.p, L); else b.noway = s.blds.length; // try again once the town has changed
   }
 
   /* ---------- orders ---------- */

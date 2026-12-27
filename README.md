@@ -28,8 +28,12 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Discoveries** (`K`): 24 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
 - **Libraries:** select villagers and right-click a finished library to send up to four inside. Each scholar brings 1.5 knowledge a minute, or they write a book you choose: lasting help with farming, gathering, trade or building, a town chronicle for renown, or copies that warm every friendship. They go back to their old work when you send them out.
 - **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues, coffee houses and wonders. While you place one, the homes it would please light up.
+- **Homes that grow:** a cottage with two comforts near it, a road, a mill and a market becomes a townhouse, and later, with four comforts and a library, a manor. Larger homes hold more people and bring knowledge and renown. They grow by themselves when the stores allow it, or when you ask.
+- **Roads:** choose Road on the Town page and drag to lay them in any direction, or let a home lay its own way to the town centre. People walk faster on them. Drag along a road again to take it up.
+- **Townspeople** come out of happy homes and stroll along your roads to the market and the gardens.
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
+- **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks, and four stories shared with a neighbour are part of becoming allies.
 - **Five ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
@@ -37,7 +41,7 @@ Bandits still sit in their camps out in the wild, but they stay there.
 ## Playing with a friend
 Choose **Play with a friend** on the title screen, make an invite link and send it. You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
 
-- The world is saved in both browsers, apart from the ordinary save. Either of you can open it again from the title screen or the link, and it waits until the other is back. You can also carry on alone, and your friend gets the newer version when they return. If you both carried on alone, you choose together which version to keep.
+- The world is saved in both browsers, apart from your own towns. Either of you can open it again from the title screen or the link, and it waits until the other is back. You can also carry on alone, and your friend gets the newer version when they return. If you both carried on alone, you choose together which version to keep.
 - Time only passes while at least one of you has the world open.
 - The two browsers connect directly with [PeerJS](https://peerjs.com), loaded only when you invite or join. Its free public service introduces them, so nobody needs an account. The two players can see each other's internet address, and the service sees both. Some office or mobile networks block such connections.
 
@@ -66,8 +70,10 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend.
 
-Tests: `node test/sim.test.js` (rules), `node test/guide.js` (the guide: links, searches and numbers), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
+To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
-Games save themselves every minute and when you leave the page; use Continue on the title screen.
+Tests: `node test/sim.test.js` (rules), `node test/guide.js` (the guide) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
+
+Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them.

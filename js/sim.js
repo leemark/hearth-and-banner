@@ -10,6 +10,7 @@
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
   const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null), getHomes = () => root.HOMES || (inNode ? require('./homes.js') : null);
+  const getStories = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
   // Distance from a point to a rectangle.
@@ -116,7 +117,7 @@
         const home = this.starts[P.p]; if (h.hp < mx * .3 && home && hyp(h.x - home.x, h.y - home.y) > 12 && (!h.ord || h.ord.t !== 'move')) { const f = this.nearFree(home.x + 2, home.y + 5, P.p, 20); if (f) this.give(h, { t: 'move', x: f[0], y: f[1] }); }
         else if (!h.ord && (this.tick < 13000 || P.rove) && h.hp > mx * .8) { // early on it goes looking for treasure
           if (this.sites.some(t => !t.done && t.owner !== P.p && (t.t === 'ruin' || t.t === 'shrine') && hyp(t.x - h.x, t.y - h.y) < 1.5)) continue; // busy exploring
-          let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.owner === P.p || (t.t === 'camp' && h.lv < 2) || (!P.rove && town(t.x, t.y, 20))) continue; const d = hyp(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
+          let best = null, bd = 60; for (const t of this.sites) { if (t.done || t.tale || t.owner === P.p || (t.t === 'camp' && h.lv < 2) || (!P.rove && town(t.x, t.y, 20))) continue; const d = hyp(t.x - h.x, t.y - h.y) + (t.t === 'shrine' ? 12 : 0); if (d > 1.2 && d < bd) { bd = d; best = t; } } if (best) this.give(h, { t: 'amove', x: best.x, y: best.y });
         }
       }
       for (const u of this.units) if (this.players[u.p].wild && !u.ord) { const m = UNITS[u.t].hp; if (u.hp < m) u.hp = Math.min(m, u.hp + 2); }
@@ -152,7 +153,7 @@
     siteTick() { // four times a second
       const w = this.players.findIndex(P => P.wild);
       for (const s of this.sites) {
-        if (s.done) continue; const R = s.t === 'shrine' ? 2.6 : 1.7, who = new Set(); let hero = null;
+        if (s.done || s.tale) continue; const R = s.t === 'shrine' ? 2.6 : 1.7, who = new Set(); let hero = null;
         this.around(s.x, s.y, R, u => { if (hyp(u.x - s.x, u.y - s.y) > R || u.t === 'villager') return; who.add(u.p); if (u.t === 'hero') hero = u; });
         let band = false; for (const q of who) if (this.players[q].raid) { who.delete(q); band = true; } // raiders take nothing, but they stand in the way
         const guarded = band || who.has(w) || s.guard.some(g => this.ents.has(g)); who.delete(w); const p = who.size === 1 ? [...who][0] : -1;
@@ -220,7 +221,7 @@
     fx(p) {
       const P = this.players[p]; let out = PEOPLES[P.people].fx.slice();
       for (const t in P.techs) if (TECHS[t] && TECHS[t].fx) out = out.concat(TECHS[t].fx);
-      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } }
+      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); for (const t in P.boons) if (D.BOONS[t]) out = out.concat(D.BOONS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } }
       return out;
     }
     us(p, t) {
@@ -309,8 +310,8 @@
       for (let j = y; j < y + sz; j++) for (let i = x; i < x + sz; i++) {
         const k = j * W + i;
         if (!this.players[p].level && !this.revealed && !F[k]) return false;
-        if (this.terr[k] === 4 || this.nodeAt[k]) return false;
-        for (const c of this.sites) if (Math.abs(c.x - i - .5) < 1.6 && Math.abs(c.y - j - .5) < 1.6) return false;
+        if (this.terr[k] >= 4 || this.nodeAt[k]) return false;
+        for (const c of this.sites) if (c.box ? i >= c.box[0] - 2 && i < c.box[2] + 2 && j >= c.box[1] - 2 && j < c.box[3] + 2 : Math.abs(c.x - i - .5) < 1.6 && Math.abs(c.y - j - .5) < 1.6) return false; // the banks beside a bridge stay clear
         if (this.bldAt[k]) { const b = this.ents.get(this.bldAt[k]); if (!(t === 'gate' && b && b.p === p && BUILDINGS[b.t].wall)) return false; }
         else if (this.block[k]) return false;
       }
@@ -504,6 +505,11 @@
         case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
         case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'road': case 'lane': case 'grow': case 'stay': return this.peace ? getHomes().cmd(this, p, o) : 'Only in peaceful games';
+        case 'tale': return this.peace ? getStories().cmd(this, p, o) : 'Only in peaceful games';
+        case 'aid': { // villagers work at the place of a neighbour's story
+          const c = this.ents.get(o.id); if (!c || c.k !== 's' || !c.work) return 'There is no work to do there'; if (!vil.length) return 'Only villagers can help there';
+          for (const u of vil) this.give(u, { t: 'aid', id: c.id, prev: this.prevJob(u) }, o.q); return true;
+        }
         case 'patrol': for (const u of U) { const f = this.nearFree(o.x, o.y, p) || [u.x, u.y]; this.give(u, { t: 'patrol', x: f[0], y: f[1], x2: u.x, y2: u.y }, o.q); } return true;
         case 'hold': for (const u of U) { u.hold = !!o.on; if (o.on && u.ord && u.ord.t !== 'attack') this.give(u, null); } return true;
         case 'garrison': {
@@ -587,6 +593,12 @@
           const r = this.goTo(u, b.x, b.y, b.x + b.sz, b.y + b.sz, REACH); if (r < 0) this.resume(u, o);
           if (r > 0) { if (u.carry && (BUILDINGS[b.t].drop || '').includes(u.carry.r)) this.deposit(u); u.back = o.prev || null; u.ord = null; u.q = []; this.drop(u); b.gar.push(u); this.emit('garrison', { p: u.p, x: u.x, y: u.y, id: b.id }); }
           break;
+        }
+        case 'aid': {
+          const c = this.ents.get(o.id); if (!c || !c.work) { this.resume(u, o); break; }
+          const r = this.goTo(u, ...(c.box || [c.x - .4, c.y - .4, c.x + .4, c.y + .4]), 1.1); if (r < 0) this.next(u); if (r <= 0) break;
+          u.f = atan2(c.y - u.y, c.x - u.x); u.st = 'work'; u.wk = 'build'; c.prog = Math.min(1, c.prog + DT * this.hands(u.p) / c.work);
+          if ((this.tick + u.id * 3) % 16 === 0) this.emit('hammer', { x: u.x, y: u.y, p: u.p }); break;
         }
         case 'drop': {
           if (!u.carry) { this.resume(u, o); break; }

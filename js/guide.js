@@ -6,7 +6,9 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, HOMES, HOME_KEEP, ROAD } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD } = D; // BOOKS: what scholars write in libraries, in versions that have them
+
+  const ST = root.STORIES || (inNode ? require('./stories.js') : null);
 
   /* ---------- words made from the data ---------- */
   const low = s => s.toLowerCase();
@@ -245,7 +247,7 @@ A good order of things:
 4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
 5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]], and [[roads|lay roads]] so that they can [[homes|grow]].
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]].
-There are [[win|five ways to win]]. Pick the one you enjoy.
+Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|five ways to win]]. Pick the one you enjoy.
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
     { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
@@ -371,13 +373,34 @@ Every neighbour you have met has a friendship bar at the top right, from 0 to 10
 | Send what they ask for (**Send it**) | 8 |
 | **Gift** of 100 gold, once a minute each | 4 |
 | Each visit by a trader, yours or theirs | 0.6 |
+| A [[stories|story]] you share | 3 to 18 |
 ${X('envoys')} makes all of this grow half again as fast.
 | Step | At | What they do for you |
 | Good neighbours | 20 | Show you their town on the map |
 | Friends | 50 | Teach you an upgrade, or send 200 gold |
-| Allies | 85 | Send 250 of everything |
+| Allies | 85, and ${ST.BOND_NEED} [[stories|stories]] shared | Send 250 of everything |
 Every step also makes trade with them pay 15% more, and brings 1.5 knowledge and 1 renown a minute.
-A request stays open for four minutes, so help when you see one. Being allies with **every** neighbour wins the game, and friendship never fades.` },
+A request stays open for four minutes, so help when you see one. Being allies with **every** neighbour wins the game, and you never slip back a step. Taking sides in a quarrel can cost a little friendship, but no more than that.
+If the bar is nearly full and nothing happens, you still need to share more [[stories|stories]] with them. Hold the pointer over the bar to see how many.` },
+    { id: 'stories', g: 'peace', n: 'Neighbours’ stories', ask: 'What are the stories neighbours tell?', k: 'story stories tale tales quest quests event events choice choices festival fair harvest caravan lost wagon bridge build together riddle wedding flock sheep beacon mine mason border stone quarrel winter scroll answer lasting thanks boon give up not now', t: `
+Neighbours you have met tell you what is going on in their lives, and ask what you would do. There are ${Object.keys(ST.ALL).length} stories, and some come back later in the game.
+1. A scroll with the story’s name appears under the neighbour at the top right. Press it, or click the neighbour’s words at the bottom of the screen. On a phone, open your realm.
+2. Read it and choose an answer. Every answer shows what it costs and what it brings. You can also press its number.
+3. Some answers start a small job. The scroll turns into an hourglass that says what to do.
+Take your time. A story waits until you answer, and **Not now** costs nothing.
+## The jobs
+- **Find something:** press \`Y\` and send the Captain to the place. Press the story and then **Show me the place** if you cannot find it. The Captain earns ${STORY_XP} experience. Sometimes wolves are there first.
+- **Work together:** select villagers and {rc} the bridge, mine or beacon. More villagers are quicker, and your neighbour’s people help while yours are there.
+- **Plant a garden, or study:** build it anywhere in your town, or keep [[library|scholars]] in a library.
+- **A fair or a feast:** it runs by itself once you have paid for it.
+You can press the story and **Give this up**. What you paid is not returned.
+## What you win
+Friendship, [[renown|renown]], resources, knowledge, or new villagers. A bridge shortens the road for everybody and stays for good. Some answers bring **lasting thanks**:
+| Thanks | What it does |
+${Object.values(BOONS).map(b => row(b.n, b.d)).join('\n')}
+What you chose can come back to you later in another story.
+## Stories and allies
+A neighbour becomes your ally only once you have shared **${ST.BOND_NEED} stories** with them, however good the friendship is. Any answer except Not now and giving up counts. A friend playing with you tells no stories and needs none.` },
     { id: 'trade', g: 'peace', n: 'Trade routes', ask: 'How do I set up a trade route?', live: 'trade', k: 'trade route routes trader traders caravan cart merchant market neighbour establish start set up gold income trader not moving idle merchant town 3000', t: `
 A trader walks to a neighbour’s town and brings back gold, again and again, without more orders.
 1. Reach the ${AGES[2]} and build a [[b-market|market]] (${bc('market')}).
@@ -416,6 +439,7 @@ Renown is how well known your town is. **800 renown wins** a peaceful game. It n
 | Meeting a neighbour | 15 |
 | A discovery | 5 to 25, more for later ones |
 ${BOOKS ? `| Finishing a [[library|book]] | ${D.BOOK_FAME}, and ${BOOKS.chronicle.fame} more for the chronicle |\n` : ''}| Sending what a neighbour asks for | 10 |
+| A neighbour’s [[stories|story]] | Up to 90, for a feast |
 | Treasure, camp or ruin | 8 |
 | Each trader arriving | 1 |
 Wonders are the strongest source. Press \`N\` to see what you earn now.` },
@@ -438,6 +462,7 @@ The Captain earns experience from exploring and fighting. In a peaceful game **e
 | Picking up [[treasure|treasure]] | ${XP.chest} |
 | Each bandit or ordinary soldier beaten | ${XP.soldier} |
 | Each wolf beaten | ${XP.wolf} |
+| Reaching the place in a neighbour’s [[stories|story]] | ${STORY_XP} |
 | Each time a trader of yours reaches a neighbour | ${XP.trade} |
 **The Captain has to be close by,** within about ten tiles, but does not have to do it alone. Anything your scout or soldiers do far away from the Captain teaches nothing. Trade is the exception: it counts wherever the Captain is.
 | Level | Experience in all | New |
