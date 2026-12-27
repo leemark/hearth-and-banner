@@ -1,0 +1,55 @@
+# Decisions and open questions
+
+What was chosen, so that nobody undoes it by accident. "Owner" marks a request or choice made by the owner of the game. The rest were judgement calls made while building, and can be changed for a good reason. Dates are from December 2026.
+
+## Direction (owner)
+
+- Hands-on town building comes first: directing individual villagers, gathering, building and designing a town, with a peaceful sense of progress through discoveries and wonders.
+- No visible tile grid, and no constant need to defend. Peaceful is the mode chosen on the title screen by default.
+- It has to be comfortable on a touchpad, and Easy has to be gentle.
+- Nothing that costs money, such as a paid server, without asking first.
+- Merging to `main` publishes the game, so merging waits for the owner's yes.
+
+## What was built, in order
+
+| When | What | Notes |
+|---|---|---|
+| 25th | The game, the Captain, exploration, the campaign | The owner chose a hero and places to explore, and left out random surprise events |
+| 25th | Touchpad controls and a gentler Easy | On Easy, rivals wait (`calm`), first attacks are small raids (`raids`), and rival Captains never outgrow yours |
+| 25th | Peaceful games | Requested with rival civilisations and trade routes. Neighbours never attack; bandits stay in their camps |
+| 25th | Playing with a friend | Peaceful games only, two people. Direct connection between browsers, with the world saved in both |
+| 25th | Searchable guide (#2) | Replaced the single help page |
+| 25th | Libraries with scholars and books (#1) | The owner asked for something active to do with libraries. Computer neighbours do not use scholars or books |
+| 26th | Cheats (#3, #6) | First for conquest, then for every mode at the owner's request. Cheated goods do not count as gathered, so goals and the trade win stay honest |
+| 26th | 18 troop upgrades (#4) | Rivals on Easy, in the campaign and in peaceful games do not buy them |
+| 26th | A fifth age, the Enlightenment (#5) | The owner chose a full age for both kinds of game |
+| 26th | Neighbours' stories | The owner asked for small stories with choices, such as a festival, a lost caravan or a bridge to build together, because later in a peaceful game there was little left to do with neighbours |
+
+## Choices behind the rules
+
+- **The Wonder stays in the Crown Age**, although there is a later age.
+- **A golden age needs all five Enlightenment discoveries.** In bot games this moved that win from about 31 to 37 minutes.
+- **On Easy, rivals never train soldiers with guns or build bastions.** Campaign rivals stop at the Crown Age, so that the missions stay as they were tuned.
+- **Allies need four shared stories** (`BOND_NEED` in `stories.js`), because in bot games trade and gifts alone made every neighbour an ally by about 20 minutes. Bots now get there between 17 and 33 minutes, depending on the seed and the number of neighbours. Only neighbours run by the computer count, and allies in older saves stay allies.
+- **Stories never punish.** They wait for ever, Not now is free, and a quarrel cannot cost a whole step of friendship. Only bandit country and wolves can hurt anybody.
+- **Stories ask for food where they can**, because peaceful towns pile it up. They only dent it: bots still have over 100,000 after 70 minutes.
+- **Libraries are not shelters.** The town bell leaves scholars at their desks.
+- **A peaceful game goes on after a win.** Reaching a goal never sets `sim.over`.
+- **The host's browser owns the clock** in a shared world, and both browsers run the whole simulation. This needs no game server, and it is why the sim must repeat exactly.
+- **The view lowers its resolution when frames are slow** (`adapt` in `view.js`) and puts it back when that did not help.
+- **All sound is synthesised** in `audio.js`. There are no sound files.
+
+## Known problems
+
+Found while writing these documents and not fixed yet:
+
+- **The second player hears the wrong sounds.** `handle` in `audio.js` decides what is yours with `ev.p === 0`, and `main.js` passes most events on unchanged. In a shared world one of the two people is player 1. They miss the sounds for their own finished buildings, new units and upgrades, and hear the other person's instead.
+- **Three checks in `test/view/play-peace.js` are out of date** since the fifth age. See [TESTING.md](TESTING.md).
+- **Browser test scripts look for Chrome only at its Windows path.** TESTING.md has a way round it.
+
+## Not judged by a person yet
+
+- Sounds have only been measured, never tuned by ear. That includes muskets and cannon.
+- Two-player games have not been tried between two different networks.
+- Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad.
+- Balance and pace: campaign difficulty, how strong a fully upgraded army feels, the length of the last age, how much scholars and books bring, how quickly discoveries come, and how often neighbours tell a story.
