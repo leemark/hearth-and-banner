@@ -131,7 +131,7 @@
   // knowledge a minute, with the parts the panel lists
   function sources(s, p) {
     const P = s.players[p], has = t => s.own(p, t, true), L = [['Your people', 3 + P.pop * .12]], add = (n, v) => { if (v) L.push([n, v]); };
-    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1); add('Townhouses and manors', getHomes().sum(s, p, 'know'));
+    const talks = P.techs.lectures ? D.TECHS.lectures.fx[0].know : 0; add('Discoveries', sum(s, p, 'know') - talks); add('Public lectures', talks); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1); add('Townhouses and manors', getHomes().sum(s, p, 'know'));
     add('Friendships', others(s, p).reduce((n, q) => n + rank(s, p, q) * 1.5, 0)); const k = mul(s, p, 'knowx'); if (k > 1) add('Wonders and philosophy', L.reduce((n, l) => n + l[1], 0) * (k - 1)); return L;
   }
   const study = (s, p, dt) => {

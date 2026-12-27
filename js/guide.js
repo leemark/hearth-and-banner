@@ -55,14 +55,21 @@ ${[2, 3, 4, 5].map(a => row(AGES[a], cost(TECHS['age' + a].cost), or(COUNTS(a - 
 Houses, farms, walls, gates, gardens and fountains do not count. ${and(['library', 'statue', 'archive', 'orchard', 'exchange', 'observatory'].concat(PROJECT_MENU).map(t => BUILDINGS[t].n))} belong to peaceful games only.
 While the town centre is working on the new age it does not train villagers, unless you have a second one.
 The last step is described in [[enlightenment|the Enlightenment Age]].` },
+    { id: 'university', g: 'town', n: 'What the University teaches', ask: 'What is the University for?', k: 'university universities professors science ideas discoveries research study school upgrades use purpose teach learn', t: `
+The ${B('university')} opens in the ${AGES[4]}. You pay for its ideas with goods, not with knowledge, and each one helps your whole town at once. Select it and press a button.
+| Idea | What it does | From | Cost |
+${Object.keys(TECHS).filter(t => TECHS[t].at === 'university').sort((a, b) => TECHS[a].age - TECHS[b].age).map(t => row(T(t), TECHS[t].d + (TECHS[t].peace ? ' Peaceful games only.' : ''), AGES[TECHS[t].age], cost(TECHS[t].cost))).join('\n')}
+${T('languages')} appears once you have ${T('lectures')}.
+In a peaceful game several of them ask for food, so they are a good use for full stores. They are not part of the [[discoveries|discovery tree]], and ${X('golden')} does not need them.` },
     { id: 'enlightenment', g: 'town', n: 'The Enlightenment Age', k: 'fifth age five last age enlightenment science university foundry guns gunpowder brick new late game end', t: `
 The fifth and last age. Your town turns to brick and slate, and new ideas arrive from all sides.
 To get there, finish two different buildings of the ${AGES[4]}. In a peaceful game the ${B('university')} and the ${B('foundry')} are the cheapest two. Then pay ${cost(TECHS.age5.cost).replace(', ', ' and ')} at the town centre.
 ## In every game
-- The ${B('university')} (${AGES[4]}) has ${and(Object.keys(TECHS).filter(t => TECHS[t].at === 'university').map(T))}.
+- The ${B('university')} (${AGES[4]}) has ${and(Object.keys(TECHS).filter(t => TECHS[t].at === 'university' && !TECHS[t].peace).map(T))}. See [[university|what the University teaches]].
 - The ${B('foundry')} (${AGES[4]}) casts tools that speed up all gathering, and later ${U('cannon').replace('Cannon]]', 'cannon]]')}. It is under **Defence**.
 - The mill, lumber camp and mining camp each get one more upgrade: ${and(['seeddrill', 'watersaws', 'pumps'].map(T))}.
 ## In a peaceful game
+- ${T('lectures')} and ${T('languages')} at the ${B('university')}.
 - Five more [[discoveries|discoveries]]: ${and(Object.keys(DISC).filter(t => DISC[t].tier === 5).map(X))}. Learning all five opens the way to ${X('golden')}.
 - Two more [[wonders|wonders]], the ${B('glasshouse')} and the ${B('opera')}.
 - The ${B('coffee')}, a new kind of [[comforts|comfort]] that also brings knowledge.
@@ -190,7 +197,8 @@ Everyone except your Captain takes one place. The number beside the house icon s
 - A [[b-house|house]] costs ${bc('house')} and has room for ${BUILDINGS.house.pop}.
 - A town centre has room for ${BUILDINGS.tc.pop}, and a castle for ${BUILDINGS.castle.pop}.
 - ${X('medicine')} makes room for one more in every house, in peaceful games.
-- The most you can have is ${D.POP_MAX}.
+- ${T('cleanwater')}, from the University, makes room for ${TECHS.cleanwater.fx[0].pop} more.
+- The most you can have is ${D.POP_MAX}, or ${D.POP_MAX + TECHS.cleanwater.fx[0].pop} with ${T('cleanwater')}.
 **No room for more people** means training waits until you build a house.
 - In a peaceful game, homes in a good spot [[homes|grow into townhouses and manors]], which have room for ${HOMES[2].pop} and ${HOMES[3].pop} more.
 In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
@@ -236,6 +244,7 @@ In any kind of game you can give yourself resources whenever you like.
 Select a [[b-market|market]] (${AGES[2]}, ${bc('market')}) to swap goods in lots of 100.
 - Food and wood start at 115 gold to buy and bring 80 when you sell. Stone starts at 150 to buy and brings 104.
 - Each purchase raises that price a little, and each sale lowers it.
+- ${T('measures')}, from the University, makes buying cheaper and selling worth more.
 - Hold \`Shift\` to trade five lots at once.
 This is handy when one thing holds you up. To earn gold steadily, send [[trade|traders]] to a neighbour instead.` },
 
@@ -300,6 +309,7 @@ The number under the discovery tree (\`K\`) shows how much knowledge you get eac
 | ${B('library')} | 4 each, up to three |
 ${BOOKS ? `| [[library|Scholars]] in libraries | ${D.SCHOLAR} each, up to ${D.SCHOLARS_MAX} |\n` : ''}| ${B('chapel')} | 1.5 each, up to two |
 | ${B('university')} | 6, for the first one |
+| ${T('lectures')} at the University | ${TECHS.lectures.fx[0].know} |
 | ${B('coffee')} | 2 each, up to three |
 | [[comforts|Happy homes]] | 0.1 for each comfort near each home |
 | [[homes|Townhouses and manors]] | ${HOMES[2].know} and ${HOMES[3].know} each |
@@ -669,7 +679,7 @@ Towns are kept in this browser on this computer, and clearing its site data dele
     wall: 'A strong wall that only siege engines break quickly. Drag to draw a line.',
     gate: 'Lets your own people through a wall and nobody else. In a peaceful game everybody may pass. You can place it over a wall you already have.',
     siege: 'Builds the machines that break walls and castles. You only need it for war, but it counts toward the Crown Age.',
-    university: 'Researches ideas that help the whole town. In a peaceful game your first one also brings 6 knowledge a minute, and it makes homes nearby happier, just as a library does.',
+    university: 'Researches ideas that help the whole town. In a peaceful game your first one also brings 6 knowledge a minute, and it makes homes nearby happier, just as a library does. See [[university|what the University teaches]].',
     foundry: 'Casts iron: tools that speed up all gathering, and cannon once you reach the Enlightenment Age. You will find it on the Defence page.',
     bastion: 'A low, thick fort with cannon on the roof. It reaches further than a watchtower and hits groups of soldiers hard. People can shelter inside.',
     coffee: 'Brings 2 knowledge a minute, for up to three coffee houses, and gives homes nearby a kind of comfort nothing else does.',
@@ -703,7 +713,7 @@ ${b.disc ? 'Peaceful games only. ' : ''}${b.project ? 'See [[projects|great proj
     return { id: 't-' + t, g: 'ref', kind: 't', icon: q.ic, n: q.n, k: 'upgrade research technology', t: `
 ${q.d}
 ${facts([['Researched at', B(q.at)], ['Cost', cost(q.cost)], ['From', AGES[q.age]], q.req && ['Needs', T(q.req)], ['Takes', q.time + ' seconds'], next.length && ['Leads to', and(next.map(T))]])}
-See [[upgrades|upgrades]].` };
+${q.peace ? 'Peaceful games only. ' : ''}${q.at === 'university' ? 'See [[university|what the University teaches]].' : 'See [[upgrades|upgrades]].'}` };
   }
   function discPage(t) {
     const q = DISC[t], way = path(t), next = Object.keys(DISC).filter(k => DISC[k].need.includes(t));
@@ -716,7 +726,7 @@ ${t === 'roads' ? 'This works everywhere, on [[roads|roads you lay]] and off the
   const LISTS = [
     { id: 'ref-units', g: 'ref', n: 'All units', k: 'list table units soldiers cost people', t: '\n' + table(['Unit', 'Cost', 'Age'], Object.keys(UNITS).filter(t => !['hero', 'wolf'].includes(t)).map(t => row(U(t), uc(t), AGES[UNITS[t].age].replace(' Age', '')))) + `\nThe ${U('trader')} belongs to peaceful games. You also have your ${U('hero')}, and there are ${link('u-wolf', 'wolves')} in the wild.` },
     { id: 'ref-blds', g: 'ref', n: 'All buildings', k: 'list table buildings cost structures', t: '\n' + table(['Building', 'Cost', 'Age'], Object.keys(BUILDINGS).filter(t => !isPeace(t)).map(t => row(B(t), bc(t), AGES[BUILDINGS[t].age].replace(' Age', '')))) + '\n## Peaceful games only\n' + table(['Building', 'Cost', 'Discover first'], Object.keys(BUILDINGS).filter(isPeace).map(t => row(B(t), bc(t), X(BUILDINGS[t].disc)))) },
-    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d, B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the five ages, see [[ages|moving to the next age]].' },
+    { id: 'ref-techs', g: 'ref', n: 'All upgrades', k: 'list table upgrades research technology', t: '\n' + table(['Upgrade', 'What it does', 'At', 'Cost'], Object.keys(TECHS).filter(t => !TECHS[t].to).map(t => row(T(t), TECHS[t].d + (TECHS[t].peace ? ' Peaceful games only.' : ''), B(TECHS[t].at), cost(TECHS[t].cost)))) + '\nFor the five ages, see [[ages|moving to the next age]].' },
     { id: 'ref-discs', g: 'ref', n: 'All discoveries', k: 'list table discoveries tree', t: [1, 2, 3, 4, 5, 6].map(a => `\n## ${AGES[a] || 'The end of the road'}\n` + table(['Discovery', 'What it does', 'Needs'], Object.keys(DISC).filter(t => DISC[t].tier === a).map(t => row(X(t), DISC[t].d, and(DISC[t].need.map(X)) || 'Nothing')))).join('') },
     { id: 'peoples', g: 'ref', n: 'Peoples', k: 'civilization civilisation faction nation choose people bonus ' + Object.values(PEOPLES).map(p => p.n).join(' '), t: `
 You choose your people on the title screen. Each has one advantage, and everything else is the same.

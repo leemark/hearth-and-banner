@@ -31,11 +31,14 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 26th | Documents for whoever works on it next (#8) | The owner wants everything documented in the repository, so every change updates them |
 | 26th | The second player hears their own sounds (#11) | Until then, a friend who joined heard the host's news |
 | 27th | Great projects (#13) | Asked what to improve next in peaceful games, the owner chose landmarks built in stages that use up late food and goods and change the town. Offered too, and not chosen for now: more pieces for designing a town, such as squares and avenues |
+| 27th | Seven more ideas at the University | The owner asked for a few more University discoveries. Which ones was a judgement call |
 
 ## Choices behind the rules
 
 - **The Wonder stays in the Crown Age**, although there is a later age.
 - **A golden age needs all five Enlightenment discoveries.** In bot games this moved that win from about 31 to 37 minutes.
+- **University ideas are bought with goods and do not count toward a golden age.** They are extra help for a late town, not more steps to that win. Several cost food, because food is what piles up. Rivals and neighbours do not buy the seven newer ones, so their strength is unchanged.
+- **Clean water raises the population limit** from 120 to 130, because a town that late is often full.
 - **On Easy, rivals never train soldiers with guns or build bastions.** Campaign rivals stop at the Crown Age, so that the missions stay as they were tuned.
 - **Allies need four shared stories** (`BOND_NEED` in `stories.js`), because in bot games trade and gifts alone made every neighbour an ally by about 20 minutes. Bots now get there between 17 and 33 minutes, depending on the seed and the number of neighbours. Only neighbours run by the computer count, and allies in older saves stay allies. The owner accepted this for now, to be looked at again after playing.
 - **Stories never punish.** They wait for ever, Not now is free, and a quarrel cannot cost a whole step of friendship. Only bandit country and wolves can hurt anybody.

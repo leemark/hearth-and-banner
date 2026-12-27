@@ -11,7 +11,7 @@
  if(h=='wonder')B('wonder',1,{wonderT:133});
  const sim={W:72,tick:9400,map:'green',units,blds,nodes:[node],ents,players,over:null,us:(p,t)=>D.UNITS[t],bs:(p,t)=>D.BUILDINGS[t],costOf:(k,i)=>({u:D.UNITS,b:D.BUILDINGS,t:D.TECHS})[k][i].cost,
   missing:(p,c)=>D.RES.find(r=>(c[r]||0)>players[0].res[r])||null,lock:(p,k,i)=>{const o=({u:D.UNITS,b:D.BUILDINGS,t:D.TECHS})[k][i];return o.age>players[0].age?'Needs '+D.AGES[o.age]:null},
-  techsAt:(p,t)=>Object.keys(D.TECHS).filter(i=>D.TECHS[i].at==t&&!D.TECHS[i].req&&(!D.TECHS[i].to||D.TECHS[i].to==players[0].age+1)),workers:()=>({f:8,w:6,g:2,s:0,idle:3,build:1}),nearestNode:()=>node,cmd:()=>true,sellPrice:null};
+  techsAt:(p,t)=>Object.keys(D.TECHS).filter(i=>D.TECHS[i].at==t&&!D.TECHS[i].req&&(!D.TECHS[i].to||D.TECHS[i].to==players[0].age+1)),workers:()=>({f:8,w:6,g:2,s:0,idle:3,build:1}),nearestNode:()=>node,cmd:()=>true,buyPrice:(p,r)=>Math.round(players[0].price[r]*1.15),sellPrice:(p,r)=>Math.round(players[0].price[r]*.8),most:()=>D.POP_MAX};
  delete sim.sellPrice;
  const S={vil:[v],build:[v],walls:[v],army:arr,sol:[arr[1]],tc:[tc],site:[bar],market:[mk],smithy:[sm],range:[rg],enemy:[en],node:[node],mode:[v],adv:[]};
  window.VIEW={sel:(S[h]||[v]).map(e=>e.id),mode:h=='mode'?{m:'place',t:'house'}:null,setMode(m){this.mode=m},select(i){this.sel=i;this.onSelect&&this.onSelect()},centerOn(){}};
