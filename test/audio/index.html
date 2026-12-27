@@ -27,6 +27,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  let miss=[];for(const x of ev){const n=names.length;AUDIO.event({e:x,p:x==='defeat'?1:0,t:'knight',k:'m',winner:0,id:'mail'},.8,.2);if(names.length===n)miss.push(x)}
  L.push('events with no sound: '+(miss.join()||'none'));L.push('played '+names.join());
  names.length=0;for(const x of ['built','trained','tech','noroom','alert'])AUDIO.event({e:x,p:1,t:'knight'},1,0);L.push('enemy news sounds: '+names.length);
+ {const own=['built','trained','tech','noroom','farmdry','loot','level','capture','herodown','heroback'],hear=(p,me)=>{names.length=0;for(const x of own)AUDIO.event({e:x,p,t:'knight',id:'mail'},1,0,me);return names.length};
+  for(const me of [0,1]){const a=hear(me,me),b=hear(1-me,me);L.push('player '+me+' hears own news '+a+'/'+own.length+', the other person\'s '+b);if(a!==own.length||b)errs.push('wrong news for player '+me)}}
  for(let i=0;i<30;i++)AUDIO.event({e:'hit',p:0,k:'m'},NaN,undefined);L.push('tense '+E.isTense+' voices '+E.voices.length);
  await E.ctx.suspend();names.length=0;AUDIO.event({e:'chop'},1,0);L.push('while suspended plays '+names.length);AUDIO.start();await wait(500);L.push('after resume '+E.ctx.state);AUDIO.event({e:'chop'},1,0);
  AUDIO.setMusic(0);AUDIO.setSfx(0);await wait(500);

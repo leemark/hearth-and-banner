@@ -569,8 +569,8 @@
     if (hits.length > 40) hits.shift();
     if (eng.isTense || hits.length >= 7) { tenseTill = Math.max(tenseTill, now + (eng.isTense ? 10 : 16)); if (!eng.isTense && musV > .001) eng.setTense(true, now); }
   }
-  function handle(ev, vol, pan) {
-    const now = eng.ctx.currentTime, mine = ev.p === 0;
+  function handle(ev, vol, pan, me) { // me: the player at this screen, 1 for a friend who joined
+    const now = eng.ctx.currentTime, mine = ev.p === me;
     const heard = Math.max(num(vol, 1), .5); // own news carries even when it happens off screen
     switch (ev.e) {
       case 'chop': case 'mine': case 'dig': case 'hammer': case 'treefall': case 'collapse': case 'impact': play(ev.e, vol, pan); break;
@@ -588,10 +588,10 @@
       case 'wonder': play('wonder', mine ? 1 : .6); break;
       case 'wonderlost': play('wonderlost', mine ? 1 : .7); break;
       case 'defeat': if (mine) finale(now, false); else if (ev.p !== undefined) play('foeout'); break;
-      case 'over': finale(now, ev.winner === 0); break;
+      case 'over': finale(now, ev.winner === me); break;
       case 'cast': play('c_' + ev.a, vol, pan); break;
       case 'loot': case 'level': if (mine) play(ev.e, heard, pan); break;
-      case 'capture': if (mine) play('capture', heard, pan); else if (ev.from === 0) play('shrinelost', heard, pan); break;
+      case 'capture': if (mine) play('capture', heard, pan); else if (ev.from === me) play('shrinelost', heard, pan); break;
       case 'herodown': case 'heroback': if (mine) play(ev.e); break;
       case 'noroom': if (mine) play('noroom'); break;
       case 'farmdry': if (mine) play('farmdry', heard, pan); break;
@@ -605,7 +605,7 @@
 
   const AUDIO = {
     start,
-    event(ev, vol, pan) { if (ev && ready()) try { handle(ev, vol, pan); } catch (x) { /* sound must never stop the game */ } },
+    event(ev, vol, pan, me = 0) { if (ev && ready()) try { handle(ev, vol, pan, me); } catch (x) { /* sound must never stop the game */ } },
     ui(name) { if (ready() && ['click', 'select', 'order', 'error', 'place'].includes(name)) try { play(name); } catch (x) { /* as above */ } },
     setSfx(v) { sfxV = clamp(num(v, sfxV), 0, 1); if (eng) levels(eng, eng.ctx.currentTime); },
     setMusic(v) { musV = clamp(num(v, musV), 0, 1); if (eng) levels(eng, eng.ctx.currentTime); },

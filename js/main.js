@@ -165,8 +165,8 @@
         if (e.p === sim.me && ['loot', 'capture', 'level', 'herodown', 'heroback'].includes(e.e)) vol = Math.max(vol, .8);
         if (['age', 'wonder', 'alert', 'wave', 'built', 'trained', 'tech', 'raid'].includes(e.e)) vol = Math.max(vol, .7);
       }
-      if (SOFT[e.e]) { if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: 0 }, e.e === 'thanks' ? .5 : .8, 0); continue; }
-      if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? 0 : e.p }) : e, Math.min(1, vol), pan);
+      if (SOFT[e.e]) { if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: sim.me }, e.e === 'thanks' ? .5 : .8, 0, sim.me); continue; }
+      if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? sim.me : e.p }) : e, Math.min(1, vol), pan, sim.me);
     }
     if (sim.over && !GAME.demo && !sim.told) { sim.told = true; const sh = GAME.opts && GAME.opts.shared; if (!sh && slot) { const id = slot.id; slot = null; GAME.dropTown(id); } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
   }
