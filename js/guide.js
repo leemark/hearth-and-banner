@@ -87,7 +87,7 @@ Reach any one of these seven. You can keep building afterwards and go for the re
 - **Merchant town:** earn 3,000 gold from [[trade|trade routes]].
 - **A town of renown:** reach 800 [[renown|renown]].
 - **Works of a lifetime:** finish two [[projects|great projects]].
-- **The edge of the map:** chart all ${Object.keys(LANDS).length} lands across the sea on [[voyages|great voyages]].
+- **The edge of the map:** chart all nine lands across the sea on [[voyages|great voyages]].
 ## Conquest
 Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too.
 ## Last stand
@@ -297,7 +297,7 @@ While you place the ${B('harbour')}, golden tiles show where its middle can go. 
 ## Feast days
 Once a project is finished, select it and press **Hold a feast day**. It costs ${FEAST.head} food for everybody in your town, and at least ${FEAST.least.toLocaleString('en')}. It brings ${FEAST.fame} [[renown|renown]] at once and warms your friendship with every neighbour you have met. You can hold one every ${FEAST.wait / 60} minutes.` },
     { id: 'voyages', g: 'peace', n: 'Great voyages', ask: 'How do I send ships to unknown lands?', live: 'world', k: 'voyage voyages sail sailing sails ship ships boat boats sea seas ocean explore unknown land lands island islands chart map of the world crew captain sailor pilot cook carpenter naturalist merchant storyteller hold crate crates cargo supplies food timber trade goods treasure treasures animal animals plant plants puffin goat pony fox tortoise find finds log kittiwake evening star harbour l key', t: `
-Ships from your ${B('harbour')} sail to lands that nobody at home has ever seen. They bring back treasures, new plants and animals, and a map of the wider world. **Chart all ${Object.keys(LANDS).length} lands** and you have won a peaceful game.
+Ships from your ${B('harbour')} sail to lands that nobody at home has ever seen. They bring back treasures, new plants and animals, and a map of the wider world. **Chart all nine lands** and you have won a peaceful game.
 1. Raise the first stage of a ${B('harbour')}. See [[projects|great projects]].
 2. Press \`L\`, or select the harbour and press **Open the chart**. Choose a land with a **?** and press **Fit out a ship**.
 3. Choose who goes and what they carry, then press **Set sail**.
