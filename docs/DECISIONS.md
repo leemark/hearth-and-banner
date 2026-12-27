@@ -23,7 +23,7 @@ What was chosen, so that nobody undoes it by accident. "Owner" marks a request o
 | 26th | Cheats (#3, #6) | First for conquest, then for every mode at the owner's request. Cheated goods do not count as gathered, so goals and the trade win stay honest |
 | 26th | 18 troop upgrades (#4) | Rivals on Easy, in the campaign and in peaceful games do not buy them |
 | 26th | A fifth age, the Enlightenment (#5) | The owner chose a full age for both kinds of game |
-| 26th | Neighbours' stories | The owner asked for small stories with choices, such as a festival, a lost caravan or a bridge to build together, because later in a peaceful game there was little left to do with neighbours |
+| 26th | Neighbours' stories (#9) | The owner asked for small stories with choices, such as a festival, a lost caravan or a bridge to build together, because later in a peaceful game there was little left to do with neighbours |
 
 ## Choices behind the rules
 
