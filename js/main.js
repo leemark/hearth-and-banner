@@ -1,12 +1,33 @@
 'use strict';
 /* Glue: the frame loop, starting, pausing, saving and leaving games. */
 (function () {
-  const KEY = 'hearth-and-banner-save', SHARED = 'hearth-and-banner-shared-', STEP = SIM.DT * 1000;
-  let acc = 0, last = 0, uiAt = 0, autoAt = 0, memSave = null;
+  const OLD = 'hearth-and-banner-save', TOWN = 'hearth-and-banner-town-', LIST = 'hearth-and-banner-towns', SHARED = 'hearth-and-banner-shared-', STEP = SIM.DT * 1000;
+  let acc = 0, last = 0, uiAt = 0, autoAt = 0, noSpace = false; const mem = {}; // the last copy of a game this browser would not store
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
-  const SOFT = { found: 'tech', book: 'tech', marvel: 'wonder', friends: 'level', met: 'capture', thanks: 'loot', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
+  const SOFT = { found: 'tech', book: 'tech', marvel: 'wonder', friends: 'level', met: 'capture', thanks: 'loot', tale: 'level', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
   const RIVALS = ['Lady Ysolde', 'Baron Hask', 'Queen Maerwen'];
+
+  /* Saved games ("your towns"). Each solo game has an id and is stored whole under TOWN + id. LIST holds one short line about
+     each, so that listing them does not mean reading them all; it can always be made again from the saves. */
+  const NAMES = ['Alderbrook', 'Fernhollow', 'Larkfield', 'Stonewick', 'Merrivale', 'Oakhaven', 'Winterbourne', 'Applecross', 'Hearthstead', 'Swallowford', 'Thistledown', 'Amberley', 'Foxmere', 'Highmeadow', 'Bramblewood', 'Willowmere', 'Goldenmoor', 'Rookhurst', 'Honeywell', 'Kestrelgate'];
+  const box = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage blocked */ } } };
+  let slot = null; // { id, name } of the game being played
+  const about = (j, saved) => { const s = j.sim, P = s.players[0], o = j.opts || {}; return { id: j.id, name: j.name, kind: s.mission ? 'mission' : s.peace ? 'peace' : s.wave ? 'stand' : 'conquest', mission: s.mission ? s.mission.id : undefined, map: s.map, people: P.people, age: P.age, secs: Math.round(s.tick * SIM.DT), saved: saved || o.saved || 0 }; };
+  function index() { // what is saved, checked against what is really there
+    let l = null; try { l = JSON.parse(box.get(LIST)); } catch (e) { /* made again below */ } if (!Array.isArray(l)) l = []; const have = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(TOWN)) have.push(k.slice(TOWN.length)); } } catch (e) { /* storage blocked */ }
+    l = l.filter(t => t && have.includes(t.id)); for (const id of have) if (!l.some(t => t.id === id)) try { const j = JSON.parse(box.get(TOWN + id)); l.push(about(Object.assign(j, { id }), j.saved)); } catch (e) { l.push({ id, name: 'A town that cannot be read', kind: 'bad', saved: 0 }); }
+    return l;
+  }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function newName() { const used = GAME.towns().map(t => t.name), l = NAMES.filter(n => !used.includes(n)); return l.length ? l[Math.random() * l.length | 0] : 'Town ' + (used.length + 1); }
+  function moveIn() { // until December 2026 there was one save, which the next game replaced: it becomes the first town
+    const t = box.get(OLD); if (!t) return; let j; try { j = JSON.parse(t); if (!j.sim) return; } catch (e) { return; }
+    j.id = j.sim.mission ? 'mission-' + j.sim.mission.id : newId(); j.name = j.sim.mission ? '' : newName(); j.saved = Date.now(); const s = JSON.stringify(j);
+    let ok = box.set(TOWN + j.id, s); if (!ok) { box.del(OLD); ok = box.set(TOWN + j.id, s); if (!ok) box.set(OLD, t); } // no room for both at once
+    if (ok) { box.del(OLD); box.set(LIST, JSON.stringify(index().filter(q => q.id !== j.id).concat(about(j, j.saved)))); }
+  }
 
   const GAME = window.GAME = {
     sim: null, speed: 1, paused: false, demo: false,
@@ -15,7 +36,7 @@
       const players = [{ people: o.people, level: null, name: 'You' }];
       for (let i = 0; i < (o.opponents || 1); i++) players.push({ people: folk[(seed + i) % folk.length], level: o.level || 'normal', name: RIVALS[i] });
       GAME.opts = o; use(new SIM.Sim({ map: o.map, size: o.size, seed, players, rich: o.rich, mode: o.mode, level: o.level }), false);
-      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2);
+      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); slot = { id: newId(), name: newName(), fresh: true };
       VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); save(true);
     },
     /* The campaign. hero[i] is the Captain who begins mission i, so replaying a mission is always fair. */
@@ -28,7 +49,7 @@
       const M = CAMPAIGN.MISSIONS[i], R = GAME.progress(); if (!M || i > R.done) return false; if (level) { R.level = level; GAME.keepProgress(); }
       const xp = R.xp[i] || 0; let lv = 1; while (lv < 5 && xp >= DATA.HERO_XP[lv + 1]) lv++;
       GAME.opts = { mission: i }; use(CAMPAIGN.create({ id: M.id, level: R.level, lv, xp, perks: R.perks.slice(0, i).filter(Boolean) }), false);
-      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); save(true); return true;
+      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; slot = { id: 'mission-' + M.id, name: '' }; prime(); save(true); return true; // one save for each mission
     },
     missionWon(sim) { // the Captain takes at least one level from every mission
       const R = GAME.progress(), i = CAMPAIGN.indexOf(sim.mission.id), M = CAMPAIGN.MISSIONS[i]; if (i < 0) return;
@@ -52,30 +73,42 @@
     loadShared(code) {
       try {
         const j = JSON.parse(localStorage.getItem(SHARED + code)), n = j && j.net; if (!n) return false; const s = SIM.load(j.sim); s.me = n.me === 1 ? 1 : 0;
-        NET.leave(); j.live = s; restore(j); NET.resume({ room: n.room, name: n.name, friend: n.friend, past: n.past, sim: s, speed: GAME.speed }); UI.net('state', 'title'); return true;
+        NET.leave(); j.live = s; restore(j); slot = null; NET.resume({ room: n.room, name: n.name, friend: n.friend, past: n.past, sim: s, speed: GAME.speed }); UI.net('state', 'title'); return true;
       } catch (e) { console.error(e); NET.leave(); return false; }
     },
     dropShared(code) { try { localStorage.removeItem(SHARED + code); } catch (e) { /* storage blocked */ } },
     cmd(o) {
       if (!GAME.sim || GAME.demo) return 'No game';
-      const r = net() ? NET.cmd(GAME.sim.me, o) : GAME.sim.cmd(0, o);
+      const r = net() ? NET.cmd(GAME.sim.me, o) : GAME.sim.cmd(0, o); if (slot && r === true) slot.fresh = false;
       if (typeof r === 'string') { if (has('UI', 'toast')) UI.toast(r, 'error'); if (has('AUDIO', 'ui')) AUDIO.ui('error'); }
       return r;
     },
     save() { return save(false); },
-    hasSave() { try { return !!(localStorage.getItem(KEY) || memSave); } catch (e) { return !!memSave; } },
-    load() {
-      let t = memSave; try { t = localStorage.getItem(KEY) || memSave; } catch (e) { /* storage blocked */ }
-      if (!t) return false;
-      try { return restore(JSON.parse(t)); } catch (e) { console.error(e); return false; }
+    // Solo games that can be opened again, newest first: { id, name, kind, mission, map, people, age, secs, saved }. `here` marks the one being played.
+    towns() {
+      const l = index(); for (const id in mem) { const j = JSON.parse(mem[id]), i = l.findIndex(t => t.id === id); if (i >= 0) l.splice(i, 1); l.push(Object.assign(about(j, j.saved), { loose: true })); }
+      for (const t of l) if (slot && !GAME.demo && t.id === slot.id) t.here = true; return l.sort((a, b) => b.saved - a.saved);
     },
+    hasSave() { return GAME.towns().length > 0; },
+    load(id) { // without an id, the newest
+      const t = id || (GAME.towns()[0] || {}).id, s = t && (mem[t] || box.get(TOWN + t)); if (!s) return false;
+      try { const j = JSON.parse(s); if (!j.id) j.id = t; return restore(j); } catch (e) { console.error(e); return false; }
+    },
+    dropTown(id) { if (slot && !GAME.demo && slot.id === id) return false; delete mem[id]; box.del(TOWN + id); box.set(LIST, JSON.stringify(index())); noSpace = false; return true; },
+    renameTown(id, name) {
+      name = String(name).replace(/\s+/g, ' ').trim().slice(0, 28); if (!name) return false; if (slot && slot.id === id) slot.name = name;
+      if (mem[id]) mem[id] = JSON.stringify(Object.assign(JSON.parse(mem[id]), { name })); const t = box.get(TOWN + id); if (t) try { box.set(TOWN + id, JSON.stringify(Object.assign(JSON.parse(t), { name }))); } catch (e) { return false; }
+      box.set(LIST, JSON.stringify(index().map(q => (q.id === id ? Object.assign(q, { name }) : q)))); return true;
+    },
+    townName() { return slot && !GAME.demo ? slot.name : ''; },
     resign() { // give up: everything falls, and the end screen follows
       const m = GAME.sim; if (!m || GAME.demo || m.over) return;
       for (const b of m.blds.slice()) if (b.p === 0) m.killB(b, -1);
       for (const u of m.units.slice()) if (u.p === 0) m.killU(u, -1);
       m.flush(); m.judge(); GAME.paused = false;
     },
-    quit() { if (GAME.sim && !GAME.demo && !GAME.sim.over) save(true); if (window.NET) NET.leave(); if (/join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu(); },
+    quit() { if (GAME.sim && !GAME.demo && !GAME.sim.over) { if (slot && slot.fresh && GAME.sim.tick < 1200) { const id = slot.id; slot = null; GAME.dropTown(id); } else save(true); } // left at once, without a single order: not worth a line in the list
+      if (window.NET) NET.leave(); if (/join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu(); },
   };
   let hosting = null, noRoom = false; const net = () => !!window.NET && NET.active && !GAME.demo;
   function makeShared() {
@@ -93,16 +126,19 @@
     if (kind === 'state' && !NET.role && !GAME.demo && GAME.opts && GAME.opts.shared) GAME.quit(); // turned away
   }
   function restore(j) {
-    use(j.live || SIM.load(j.sim), false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; prime(); return true;
+    use(j.live || SIM.load(j.sim), false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; slot = { id: j.id || newId(), name: j.name || (j.sim && j.sim.mission ? '' : newName()) }; prime(); return true;
   }
-  function pack() { return { v: 1, sim: GAME.sim.toJSON(), opts: GAME.opts, cam: { x: VIEW.cam.x, y: VIEW.cam.y, z: VIEW.cam.z }, speed: GAME.speed }; }
-  function save() {
+  function pack() { return { v: 1, id: slot ? slot.id : undefined, name: slot ? slot.name : undefined, saved: Date.now(), sim: GAME.sim.toJSON(), opts: GAME.opts, cam: { x: VIEW.cam.x, y: VIEW.cam.y, z: VIEW.cam.z }, speed: GAME.speed }; }
+  // true: stored. 'full': only kept until this page is closed, because the browser has no room or does not allow it.
+  function save(quiet) {
     if (!GAME.sim || GAME.demo || GAME.sim.over) return false;
     if (GAME.opts && GAME.opts.shared) { // both people keep a copy
       if (!net()) return false; const me = GAME.sim.me, F = GAME.sim.players[1 - me];
       try { localStorage.setItem(SHARED + NET.room.code, JSON.stringify(Object.assign(pack(), { net: { room: NET.room, name: NET.name, friend: F.name, me, past: NET.core.past, saved: Date.now() } }))); return true; } catch (e) { if (!noRoom) { noRoom = true; UI.toast('This browser has no room to save the world you share', 'bad'); } return false; }
     }
-    const t = JSON.stringify(pack()); memSave = t; try { localStorage.setItem(KEY, t); } catch (e) { /* kept in memory for this visit */ } return true;
+    if (!slot) slot = { id: newId(), name: newName() }; const j = pack(), t = JSON.stringify(j);
+    if (!box.set(TOWN + slot.id, t)) { mem[slot.id] = t; if (quiet && !noSpace) { noSpace = true; setTimeout(() => UI.toast(GAME.towns().length > 1 ? 'No room to save this game. Remove an old one under Your towns.' : 'This browser does not let the game be saved', 'bad'), 1500); } return 'full'; }
+    delete mem[slot.id]; noSpace = false; box.set(LIST, JSON.stringify(index().filter(q => q.id !== slot.id).concat(about(j, j.saved)))); return true;
   }
   function demoCam(now) { const h = GAME.home, a = now / 26000; const d = innerWidth > 900 ? innerWidth * .27 / VIEW.cam.z / 64 : 0; VIEW.cam.x = h.x - d + Math.sin(a) * 2; VIEW.cam.y = h.y + d + Math.cos(a * 1.3) * 2; } // keep the town beside the menu
   function prime() { // paint the ground in view before the first frame shows
@@ -117,7 +153,7 @@
     const ev = sim.ev; if (!ev.length) return; sim.ev = [];
     const c = VIEW.cam;
     for (const e of ev) {
-      if (e.e === 'raid' || e.e === 'ping') VIEW.ping(e.x, e.y, e.e === 'ping' ? '#ffd76a' : undefined);
+      if (e.e === 'raid' || (e.e === 'ping' && (e.p == null || e.p === sim.me))) VIEW.ping(e.x, e.y, e.e === 'ping' ? '#ffd76a' : undefined);
       VIEW.event(e); if (GAME.demo) continue;
       UI.event(e);
       if (!has('AUDIO', 'event')) continue;
@@ -132,7 +168,7 @@
       if (SOFT[e.e]) { if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: 0 }, e.e === 'thanks' ? .5 : .8, 0); continue; }
       if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? 0 : e.p }) : e, Math.min(1, vol), pan);
     }
-    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; const sh = GAME.opts && GAME.opts.shared; if (!sh) memSave = null; try { if (!sh) localStorage.removeItem(KEY); } catch (e) { /* fine */ } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
+    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; const sh = GAME.opts && GAME.opts.shared; if (!sh && slot) { const id = slot.id; slot = null; GAME.dropTown(id); } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
   }
   let bad = 0;
   function frame(now) {
@@ -157,7 +193,7 @@
   }
   function boot(state) {
     VIEW.init(document.getElementById('view'), document.getElementById('mini')); UI.init();
-    let ok = false; if (state && state.v === 1) { try { ok = restore(state); } catch (e) { console.error(e); } }
+    moveIn(); let ok = false; if (state && state.v === 1) { try { ok = restore(state); } catch (e) { console.error(e); } }
     if (!ok) { GAME.startDemo(); UI.showMenu(); }
     requestAnimationFrame(t => { last = t; frame(t); });
     if (window.NET) {

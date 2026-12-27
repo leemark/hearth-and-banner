@@ -1,0 +1,54 @@
+'use strict';
+/* Townspeople out for a stroll, in peaceful games. They are only to look at: the rules know nothing of them, they are not
+   saved, and two friends sharing a world each see their own. So this file may use Math.random, but must never change the sim.
+   They leave their home, follow the roads to a garden, a market or another pleasant place, look around and walk back.
+   FOLK.update(sim, seconds, sees) -> the people to draw: { x, y, f (facing), st, look, age, k (size), a (0..1 how solid) } */
+(function (root) {
+  const D = root.DATA, PER = [0, .5, 1, 1.5], MOST = 34, FAR = 20, PACE = .85;
+  let list = [], of = null, wait = 0, n = 0;
+  const pick = l => l[Math.random() * l.length | 0], free = (s, x, y) => x >= 0 && y >= 0 && x < s.W && y < s.W && s.block[y * s.W + x] !== 1;
+  // The easiest way from one building to another over open ground, much preferring roads. Looks only at a square around them.
+  function way(s, a, b) {
+    const x0 = Math.max(0, Math.min(a.x, b.x) - 6), y0 = Math.max(0, Math.min(a.y, b.y) - 6), w = Math.min(s.W, Math.max(a.x, b.x) + 10) - x0, h = Math.min(s.W, Math.max(a.y, b.y) + 10) - y0;
+    const cost = new Float32Array(w * h).fill(1e9), from = new Int32Array(w * h).fill(-1), B = [], push = (i, c) => { const k = c * 2 | 0; (B[k] = B[k] || []).push(i); };
+    const near = (o, x, y) => x >= o.x - 1 && y >= o.y - 1 && x <= o.x + o.sz && y <= o.y + o.sz;
+    for (let y = a.y - 1; y <= a.y + a.sz; y++) for (let x = a.x - 1; x <= a.x + a.sz; x++) if (x >= x0 && y >= y0 && x < x0 + w && y < y0 + h && free(s, x, y)) { const i = (y - y0) * w + x - x0, c = s.road[y * s.W + x] ? 0 : 3; if (c < cost[i]) { cost[i] = c; push(i, c); } }
+    for (let k = 0; k < B.length; k++) for (let q = 0; B[k] && q < B[k].length; q++) {
+      const i = B[k][q], x = i % w + x0, y = (i / w | 0) + y0, c = cost[i]; if ((c * 2 | 0) !== k) continue;
+      if (near(b, x, y) && free(s, x, y)) { const L = []; for (let j = i; j >= 0; j = from[j]) L.push([j % w + x0 + .5, (j / w | 0) + y0 + .5]); return L.reverse(); }
+      for (let d = 0; d < 8; d++) {
+        const p = [1, 1, 0, -1, -1, -1, 0, 1][d], r = [0, 1, 1, 1, 0, -1, -1, -1][d], X = x + p, Y = y + r; if (X < x0 || Y < y0 || X >= x0 + w || Y >= y0 + h || !free(s, X, Y) || (p && r && (!free(s, X, y) || !free(s, x, Y)))) continue;
+        const j = (Y - y0) * w + X - x0, e = c + (p && r ? 1.42 : 1) * (s.road[Y * s.W + X] ? .5 : 1.7); if (e < cost[j] - .001) { cost[j] = e; from[j] = i; push(j, e); }
+      }
+    }
+    return null;
+  }
+  function round(L) { // cut the corners, so nobody turns on their heel
+    if (L.length < 3) return L; const out = [L[0]]; for (let i = 1; i < L.length - 1; i++) { const [a, b, c] = [L[i - 1], L[i], L[i + 1]]; out.push([b[0] + (a[0] - b[0]) * .3, b[1] + (a[1] - b[1]) * .3], [b[0] + (c[0] - b[0]) * .3, b[1] + (c[1] - b[1]) * .3]); } out.push(L[L.length - 1]); return out;
+  }
+  function invite(s, sees) { // somebody opens their door
+    const homes = s.blds.filter(b => b.t === 'house' && b.done && sees(b.x + 1, b.y + 1)); if (!homes.length) return;
+    const want = Math.min(MOST, homes.reduce((k, b) => k + PER[b.lv || 1], 0) + 1 | 0); if (list.length >= want) return;
+    const h = pick(homes); if (Math.random() > PER[h.lv || 1] / 1.5) return;
+    const to = s.blds.filter(b => b.p === h.p && b.done && (D.BUILDINGS[b.t].charm || b.t === 'tc') && Math.hypot(b.x - h.x, b.y - h.y) < FAR); if (!to.length) return;
+    const t = pick(to), L = way(s, h, t); if (!L || L.length < 3) return;
+    const o = { path: round(L), i: 1, x: L[0][0], y: L[0][1], f: 0, st: 'walk', look: Math.random() * 6 | 0, age: s.players[h.p].age, k: 1, a: 0, side: (Math.random() - .5) * .34, to: t.id, back: false, rest: 0, id: -(++n), pace: PACE * (.85 + Math.random() * .3) };
+    list.push(o); if (Math.random() < .22) list.push(Object.assign({}, o, { k: .72, look: Math.random() * 6 | 0, side: o.side > 0 ? o.side - .3 : o.side + .3, id: -(++n), rest: .5 })); // a child comes along
+  }
+  function walk(s, o, dt) {
+    o.a = Math.min(1, o.a + dt * 2); if (o.rest > 0) { o.rest -= dt; o.st = 'idle'; if (o.rest <= 0 && o.turn) { o.turn = false; o.path.reverse(); o.i = 1; o.back = true; } return true; }
+    if (o.i >= o.path.length) {
+      if (o.back) { o.gone = true; return true; } const t = s.ents.get(o.to); o.rest = 3 + Math.random() * 6; o.turn = true; if (t) o.f = Math.atan2(t.y + t.sz / 2 - o.y, t.x + t.sz / 2 - o.x); return true;
+    }
+    const p = o.path[o.i], q = o.path[o.i - 1], l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, tx = p[0] - (p[1] - q[1]) / l * o.side, ty = p[1] + (p[0] - q[0]) / l * o.side; // a little to one side of the middle
+    if (!free(s, p[0] | 0, p[1] | 0)) return false; // something was built here
+    const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy), step = o.pace * dt * (s.road[(o.y | 0) * s.W + (o.x | 0)] ? 1.15 : 1); o.st = 'walk'; if (d > .02) o.f = Math.atan2(dy, dx);
+    if (d <= step) { o.x = tx; o.y = ty; o.i++; } else { o.x += dx / d * step; o.y += dy / d * step; } return true;
+  }
+  function update(s, dt, sees) {
+    if (of !== s) { of = s; list = []; wait = 0; } if (!s.peace || !dt) return list;
+    dt = Math.min(dt, .5); if ((wait -= dt) <= 0) { wait = .35; invite(s, sees); }
+    list = list.filter(o => { if (o.gone || !walk(s, o, o.gone ? 0 : dt)) o.gone = true; if (o.gone) { o.a -= dt * 2; return o.a > 0; } return true; }); return list;
+  }
+  root.FOLK = { update, way, LOOKS: ['#8f5f48', '#64804e', '#ab8a45', '#735f8e', '#527a80', '#a65f56'] };
+})(typeof window !== 'undefined' ? window : globalThis);

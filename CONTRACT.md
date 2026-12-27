@@ -1,21 +1,30 @@
 # Hearth & Banner: module contract
 
-Single-player isometric RTS for the browser, inspired by the classic genre. All art, names and sound are original and made in code.
+The technical reference: what each file owns, its fields, orders, events and functions. New here? Read [AGENTS.md](AGENTS.md) first; [docs/ADDING.md](docs/ADDING.md) has step-by-step recipes. The parts follow the order the game was built in, and a later part adds to the earlier ones.
+
+Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, art-terrain, art-buildings, art-units, audio, view, ui, main.
+Script order: data, mapgen, sim, ai, campaign, homes, peace, stories, guide, art-terrain, art-buildings, art-roads, art-units, folk, audio, view, ui, net, main.
 
-| file | global | owner |
-|---|---|---|
-| js/data.js | DATA | lead (read only) |
-| js/mapgen.js, js/art-terrain.js | MAPGEN, ART_TERRAIN | world |
-| js/sim.js, js/main.js | SIM, GAME | lead |
-| js/ai.js | AI | ai |
-| js/art-buildings.js | ART_BUILDINGS | buildings |
-| js/art-units.js | ART_UNITS | units |
-| js/view.js | VIEW | view |
-| js/ui.js, index.html, style.css | UI | ui |
-| js/audio.js | AUDIO | audio |
+| file | global | what it does | runs in node |
+|---|---|---|---|
+| js/data.js | DATA | every number and name of the game | yes |
+| js/mapgen.js | MAPGEN | makes maps | yes |
+| js/sim.js | SIM | the rules, the clock, saving and loading | yes |
+| js/ai.js | AI | computer players | yes |
+| js/campaign.js | CAMPAIGN | the six missions | yes |
+| js/homes.js | HOMES | homes that grow, and roads (peaceful games) | yes |
+| js/peace.js | PEACE | peaceful games: discoveries, friendship, trade, renown | yes |
+| js/stories.js | STORIES | the stories neighbours tell in peaceful games | yes |
+| js/guide.js | GUIDE | help pages and their search | yes |
+| js/art-terrain.js, js/art-buildings.js, js/art-roads.js, js/art-units.js | ART_TERRAIN, ART_BUILDINGS, ART_ROADS, ART_UNITS | paint sprites and ground, and cache them | no |
+| js/folk.js | FOLK | townspeople out for a stroll; only for the eye | no |
+| js/audio.js | AUDIO | makes and plays all sound and music | no |
+| js/view.js | VIEW | camera, drawing, fog, minimap, map input | no |
+| js/ui.js, index.html, style.css | UI | panels, menus, windows, tooltips, keys | no |
+| js/net.js | NET | playing with a friend | for its test |
+| js/main.js | GAME | the frame loop, starting, saving, passing on events | no |
 
 Test pages and scripts live in test/, one folder per module.
 The browser tab icon is icons/favicon.svg (a banner with a hearth fire). favicon-48.png (for browsers without SVG icons) and apple-touch-icon.png (180 px on wine wood, for phone home screens) are rendered from it: remake both when it changes.
@@ -23,30 +32,30 @@ The browser tab icon is icons/favicon.svg (a banner with a hearth fire). favicon
 ## Coordinates
 World = tile floats (x,y), map is W x W. Screen iso at zoom 1: sx=(x-y)*32, sy=(x+y)*16 (tile 64x32). Height z in tiles raises by z*26 px.
 Screen right = world (+x,-y). Light comes from the screen LEFT: faces toward lower-left (+y side) are light, faces toward lower-right (+x side) are darker. Shadows fall to screen right.
-Depth sort key: x+y of an entity's CENTRE. Human player is always p=0.
+Depth sort key: x+y of an entity's CENTRE. In a game for one the person is p=0. In a shared world the second person is p=1, and `sim.me` says who is at this screen.
 
 ## Look
 Rich, painterly, warm storybook miniatures with crisp dark-brown soft outlines (rgba(40,22,14,.6)), like a hand-painted 1990s isometric RTS seen at retina resolution. Never flat clip-art. Player colour is on cloth, banners, trims, shields, roof edges.
 HUD: dark wine wood (#34182a / #4a2438), brass (#d9a441), bone text (#f1e6cf). Title font "Grenze Gotisch", body "Alegreya Sans" (Google Fonts link, with local fallbacks, must work offline).
 
 ## MAPGEN.generate({map:'green', W, seed, players:n}) -> {terr:Uint8Array(W*W), nodes:[{t,x,y}], starts:[{x,y}]}
-terr: 0 ground a, 1 ground b, 2 earth c, 3 sand, 4 water (blocks). Index y*W+x. starts = integer top-left tile of each 4x4 town centre.
+terr: 0 ground a, 1 ground b, 2 earth c, 3 sand, 4 water (blocks); the sim adds 5, a bridge over water (see Neighbour stories). Index y*W+x. starts = integer top-left tile of each 4x4 town centre.
 Nodes with integer tile x,y for tree/gold/stone/berries (block their tile); sheep/deer have float centre positions. Deterministic from seed. Fair starts, all land-connected.
 
 ## SIM (js/sim.js)  20 ticks per second, SIM.DT=0.05
-`sim = new SIM.Sim({map,size,seed,players:[{people,level|null,name}],rich:bool})` (level null = human). `sim.step()`; `sim.toJSON()`; `SIM.load(json)`.
-Fields: W, tick, map (theme key), terr, block (0 free,1 blocked,2 gate), nodeAt (Int32Array tile -> node id or 0), blds arrays below, fog (Uint8Array for player 0: 0 unexplored,1 explored,2 visible), over (null or {winner:p, why:'conquest'|'wonder'}), revealed (bool: no fog).
+`sim = new SIM.Sim({map,size,seed,players:[{people,level|null,name,human}],rich:bool,mode,level,revealed,tame})` (level null = a person; `human` marks a person other than player 0; mode 'peace', 'stand' or, for conquest, anything else; `level` at the top is the strength of the Last stand waves; `tame` leaves out the wilds). `sim.step()`; `sim.toJSON()`; `SIM.load(json)`.
+Fields: W, tick, map (theme key), terr, block (0 free,1 blocked,2 gate), nodeAt (Int32Array tile -> node id or 0), blds arrays below, fog (Uint8Array for whoever is looking; `sim.fogs[p]` for each person: 0 unexplored,1 explored,2 visible), over (null or {winner:p, why:'conquest'|'wonder'|'stand'|'mission'}), revealed (bool: no fog).
 sim.units, sim.blds, sim.nodes: arrays. sim.ents: Map id->entity. sim.proj: projectiles. sim.players: array.
 - unit {id,k:'u',t,p,x,y,px,py (previous-tick position, interpolate),hp,f (facing, radians, world atan2(dy,dx)),st:'idle'|'walk'|'attack'|'work', at (tick the last swing started), wk ('w','g','s','f','farm','build': kind of work when st='work'), carry:{r,n}|null, ord:{t,...}|null, q:[]}
-- building {id,k:'b',t,p,x,y (integer top-left tile),sz,hp,done:bool,prog 0..1,queue:[{k:'u'|'t',id,left,total}],rally:{x,y,id}|null,food (farm),seen (human has seen it), wonderT, hurt (tick last hit)}
+- building {id,k:'b',t,p,x,y (integer top-left tile),sz,hp,done:bool,prog 0..1,queue:[{k:'u'|'t',id,left,total}],rally:{x,y,id}|null,food (farm),seen (one bit for each person who has seen it; ask `sim.saw(e)`), wonderT, hurt (tick last hit)}
 - node {id,k:'r',t,x,y,n (left),max}  (animals: float centre x,y, plus px,py,f; others integer tile)
 - projectile {x,y,tx,ty,sx,sy (start),k:'arrow'|'javelin'|'rock'|'bullet'|'ball' (a unit's or building's `shell`, else by class; speeds in SPEED, sim.js),t (0..1 progress),dist}
 - player {i,p:index,people,level,name,color (hex),res:{f,w,g,s},age 1..5,techs:{id:true},pop,cap,out:bool,stats:{kills,lost,razed,trained,gathered:{f,w,g,s}},ai:{} (free for AI, plain JSON),price:{f,w,s} (gold per 100),alert:{x,y,tick}|null (last time hit)}
-Queries: sim.us(p,type) final unit stats {hp,atk,ma,pa,rng,spd,time,...}; sim.bs(p,type) building stats {hp,...}; sim.costOf('u'|'b'|'t',id) -> cost; sim.afford(p,cost); sim.missing(p,cost)->res key or null; sim.canPlace(p,type,x,y)->bool (human: explored only); sim.free(x,y,p) tile walkable; sim.lock(p,'u'|'b'|'t',id) -> null if available, else short reason string (e.g. "Needs Kingdom Age"); sim.techsAt(p,btype) -> tech ids not yet done and not superseded; sim.enemyNear(p,x,y,r) -> nearest visible enemy unit; sim.workers(p) -> {f,w,g,s,idle,build}; sim.dist(entity,x,y); sim.nearestNode(kindRes or type,x,y,maxR) reachable node; sim.dropFor(p,res,x,y) nearest drop building.
-Commands: `sim.cmd(p, o)` returns true or an error string. ids = unit ids, q = append to the order queue:
+Queries: sim.us(p,type) final unit stats {hp,atk,ma,pa,rng,spd,time,...}; sim.bs(p,type) building stats {hp,...}; sim.costOf('u'|'b'|'t',id) -> cost; sim.afford(p,cost); sim.missing(p,cost)->res key or null; sim.canPlace(p,type,x,y)->bool (people: explored ground only); sim.free(x,y,p) tile walkable; sim.lock(p,'u'|'b'|'t',id) -> null if available, else short reason string (e.g. "Needs Kingdom Age"); sim.techsAt(p,btype) -> tech ids not yet done and not superseded; sim.enemyNear(p,x,y,r) -> nearest visible enemy unit; sim.workers(p) -> {f,w,g,s,idle,build}; sim.dist(entity,x,y); sim.nearestNode(kindRes or type,x,y,maxR) reachable node; sim.dropFor(p,res,x,y) nearest drop building.
+Commands: `sim.cmd(p, o)` returns true or an error string. ids = unit ids, q = append to the order queue (later parts add more orders):
 {c:'move',ids,x,y,q} {c:'amove',ids,x,y,q} {c:'attack',ids,id,q} {c:'gather',ids,id,q} (node or own farm) {c:'build',ids,t,x,y,q} places a foundation, pays, sends builders {c:'help',ids,id,q} build or repair {c:'drop',ids} return cargo {c:'stop',ids} {c:'delete',ids:[any own]} {c:'train',b,id} {c:'research',b,id} {c:'cancel',b,i} {c:'rally',ids:[buildings],x,y,id} {c:'trade',buy:'f'|'w'|'s'} (100 for price gold) {c:'trade',sell:..}
 Events: sim.ev array of {e,x,y,p,...}, drained by GAME each frame and given to VIEW.event, AUDIO.event, UI.event:
-hit{x,y,p(victim),k:'m'|'p'|'siege',b:bool building} shot{k} chop|mine|dig|hammer (work strokes, x,y) death{t,x,y,p,f} collapse{t,x,y,sz,p} treefall{x,y} placed{t,x,y,sz} built{t,x,y,sz,p,id} trained{t,x,y,p,id} tech{id,p} age{age,p} alert{x,y,p,k:'unit'|'bld'} wonder{p,x,y} (completed) wonderlost{p} defeat{p} over{winner,why} noroom{p} farmdry{p} impact{x,y} (rock lands)
+hit{x,y,p(victim),k:'m'|'p'|'siege',b:bool building} shot{k} chop|mine|dig|hammer (work strokes, x,y) death{t,x,y,p,f} collapse{t,x,y,sz,p} treefall{x,y} placed{t,x,y,sz} built{t,x,y,sz,p,id} trained{t,x,y,p,id} tech{id,p} age{age,p} alert{x,y,p,k:'unit'|'bld'} wonder{p,x,y} (completed, not in peaceful games) wonderlost{p} defeat{p} over{winner,why} noroom{p} farmdry{p} impact{x,y} (rock lands)
 
 ## AI: `AI.think(sim, p)` called by SIM once every 10 ticks per computer player (it staggers itself more by level). Uses only sim queries and sim.cmd. State in sim.players[p].ai (plain JSON).
 
@@ -59,35 +68,61 @@ sprite = {c:canvas, ax, ay, w, h}: logical px sizes; draw with ctx.drawImage(c, 
 - ART_*.icon use: UI draws get(...) sprites scaled into buttons.
 
 ## VIEW: `VIEW.init(canvas, miniCanvas)`, `VIEW.setSim(sim)`, `VIEW.draw(alpha, now, sim)`, `VIEW.event(ev)`, `VIEW.cam {x,y,z}` (world tile centre, zoom .5..2.2), `VIEW.centerOn(x,y)`, `VIEW.pick(sx,sy)` -> entity|null, `VIEW.toWorld(sx,sy)` -> {x,y}. Owns rendering, particles, fog, minimap, selection rings, hp bars, mouse/touch/keyboard camera and map input.
-State shared with UI: `VIEW.sel` (array of ids; entities can die), `VIEW.mode` (null | {m:'place',t} | {m:'amove'} | {m:'rally'} | {m:'gatherpoint'}), `VIEW.setMode(m)`, `VIEW.select(ids)`, `VIEW.onSelect` callback, `VIEW.say(text)` = UI.toast. `VIEW.inputOn` bool.
+State shared with UI: `VIEW.sel` (array of ids; entities can die), `VIEW.mode` (null | {m:'place',t} | {m:'amove'} | {m:'rally'}, {m:'road'}, and two more below), `VIEW.setMode(m)`, `VIEW.select(ids)`, `VIEW.onSelect` callback, `VIEW.say(text)` = UI.toast. `VIEW.inputOn` bool. Also `VIEW.toScreen(x,y)`, `VIEW.ping(x,y,colour)`, `VIEW.zoom(factor)`, `VIEW.prefs {scroll,speed,edge}` (the Map controls), `VIEW.fresh()` (the same world was sent again) and `VIEW.quality` (.65 to 1, lowered by itself when frames are slow).
 ## UI: `UI.init()`, `UI.setSim(sim)`, `UI.update(sim)` (called ~10x/s; cheap diffing, never rebuild a button under the pointer), `UI.event(ev)`, `UI.toast(text,kind)`, `UI.showMenu()`, `UI.hideMenu()`, `UI.over(sim)`, `UI.key(e)` -> true if handled. Calls GAME.
 DOM ids made by index.html: #view (full-window canvas), #mini (minimap canvas), #hud. The map canvas is full-window under the HUD.
 ## AUDIO: `AUDIO.start()` (from first click), `AUDIO.event(ev, vol 0..1, pan -1..1)`, `AUDIO.ui(name:'click'|'select'|'order'|'error'|'place')`, `AUDIO.setSfx(0..1)`, `AUDIO.setMusic(0..1)`.
-## GAME (main.js): `GAME.start(opts)`, `GAME.sim`, `GAME.speed` (1,1.5,2,3), `GAME.setSpeed`, `GAME.pause(bool)`, `GAME.paused`, `GAME.save()`->bool, `GAME.hasSave()`, `GAME.load()`->bool, `GAME.quit()` (to title), `GAME.cmd(o)` -> sim.cmd(0,o) with error toast + sound, `GAME.demo` (bool: title-screen backdrop is running).
-opts: {map,size,opponents:1..3,level,people,rich,seed?}
+## GAME (main.js): `GAME.start(opts)`, `GAME.sim`, `GAME.speed` (1,1.5,2,3), `GAME.setSpeed`, `GAME.pause(bool)`, `GAME.paused`, `GAME.save()`->true, 'full' (the browser has no room; the town is kept in memory until the page closes) or false, `GAME.hasSave()`, `GAME.load(id)`->bool (the latest town without an id), `GAME.towns()` (the list, latest first), `renameTown`, `dropTown`, `townName` (see Saving), `GAME.quit()` (to title), `GAME.cmd(o)` -> sim.cmd(0,o) with error toast + sound, `GAME.demo` (bool: title-screen backdrop is running). In a shared world `GAME.cmd`, `setSpeed` and `pause` go through NET. Also `startMission(i,level)`, `missionWon(sim)`, `pickPerk(i,k)`, `progress()` (campaign), `hostNew`, `hostNow`, `shared`, `loadShared`, `dropShared` (with a friend), `resign()`, `startDemo()`.
+opts: {map,size,opponents:1..3,level,people,rich,mode,seed?}
 
 ## Second round (binding)
-- data.js: new building `chapel` (3x3, trains `healer`), new unit `healer` (cls 'healer', heals nearby own units; st 'work' with wk 'heal'). BUILD_MENU has 14 entries, WALL_MENU is now defences: palisade, wall, gate, tower, castle (tab name "Defence").
-- Sheltering: BUILDINGS[t].gar = capacity (tc 15, tower 5, castle 20). b.gar = array of unit objects inside (not in sim.units/ents). Each archer or villager inside adds an arrow (up to 5). They heal inside.
+- data.js: new building `chapel` (3x3, trains `healer`), new unit `healer` (cls 'healer', heals nearby own units; st 'work' with wk 'heal'). BUILD_MENU has 15 entries, which is all a page can show. WALL_MENU is the "Defence" tab: palisade, wall, gate, tower, castle, foundry, bastion.
+- Sheltering: BUILDINGS[t].gar = capacity (tc 15, tower 5, castle 20, bastion 8). b.gar = array of unit objects inside (not in sim.units/ents). Each archer or villager inside adds an arrow (up to 5). They heal inside.
   sim.cmd: {c:'garrison',ids,id,q} walk in; {c:'ungarrison',b} everyone out (they return to their old job); {c:'ungarrison',b,i} just one; {c:'bell'} = all villagers shelter, or if the bell is already rung (player.bell true) all come out and go back to work.
 - {c:'patrol',ids,x,y} walks between here and there, attacking on the way. {c:'hold',ids,on:bool} sets u.hold: fights only what is in reach, never chases.
 - VIEW.mode adds {m:'garrison'} (click own shelter), {m:'patrol'} (click ground). Alt+right-click a shelter = garrison.
 - Events: garrison{p,x,y,id} bell{p,on} heal{x,y,p} (small, about once a second per healer).
-- Mode 'stand' (Last stand): sim.wave {n,total,at}; players[1].raid; event wave{n,total,x,y,p}; over.why 'stand'. GAME.start opts.mode 'conquest'|'stand'.
+- Mode 'stand' (Last stand): sim.wave {n,total,at}; players[1].raid; event wave{n,total,x,y,p}; over.why 'stand'. GAME.start opts.mode 'conquest'|'stand'|'peace'.
 
 ## Third round: Captain and exploration (binding)
 data.js: units `hero` (the Captain) and `wolf`; SPELLS (cry, strike, light), HERO_XP, HERO_BACK, SITES (chest, camp, ruin, shrine).
 - Every real player starts with one hero. hero unit extra fields: lv 1..5, xp, cds:{cry,strike,light} = tick when ready again. player.heroId = id or 0; player.heroAt = tick when a fallen hero returns (0 if alive). Heroes cannot be trained.
 - `sim.cmd(p,{c:'cast',id,a:'cry'|'strike'|'light'})` -> true or error string ("Not ready yet", "Needs level 2").
 - Any unit may have `buff` = tick until which War cry works on it, and `stun` = tick until which it is stunned (compare with sim.tick).
-- Sites: `sim.sites` array and in sim.ents: {id,k:'s',t:'chest'|'camp'|'ruin'|'shrine',x,y (float centre, feet), done:bool (looted/explored; shrines never), owner:p|-1 (shrine), cap:{p,v 0..1}|null (capture or exploring progress), seen:bool (human has seen it)}. They do not block; not attackable, not selectable for orders except being looked at. Right-click a site = move there (amove for soldiers).
+- Sites: `sim.sites` array and in sim.ents: {id,k:'s',t:'chest'|'camp'|'ruin'|'shrine',x,y (float centre, feet), done:bool (looted/explored; shrines never), owner:p|-1 (shrine), cap:{p,v 0..1}|null (capture or exploring progress), seen (bits, as for buildings), by:p (who took it), guard:[ids]}. They do not block; not attackable, not selectable for orders except being looked at. Right-click a site = move there (amove for soldiers).
 - A neutral player exists as the LAST entry of sim.players: {wild:true, name:'The wilds', color:'#8b7f6c'}; owns wolves and bandits (footman/spearman/archer). Never show it in tables, scores or opponent lists. It has no town.
 - Events: cast{a,x,y,p,id,r} loot{t:'chest'|'camp'|'ruin',x,y,p,text} (text is a ready sentence for the player, e.g. "The Captain found 150 gold") capture{x,y,p,from} level{x,y,p,lv,id} herodown{x,y,p} heroback{x,y,p,id}
 - ART_BUILDINGS.site(t, color|null, done) -> sprite (anchor = ground centre). ART_UNITS.get handles 'hero' (extra.lv 1..5 richer gear) and 'wolf' (idle, walk, attack); hero st 'work' wk 'cast' = weapon raised high.
 
 ## Peaceful mode (js/peace.js, `mode:'peace'`)
-`sim.peace` (plain JSON: friendship `f`, `met`, `want`, `won`, renown `fame`, trade `earned`) exists only in this mode, so `if (sim.peace)` is the test everywhere. `sim.foe(p,q)` answers who may fight whom; nothing else should compare owners for hostility. Players carry `disc` (known) and `study` (current, progress, plan). Commands: `route {ids,id}`, `study {id}`, `send {q}`, `gift {q}`. `write {b,id}` (a book from DATA.BOOKS). Events: found, book, marvel, met, friends, want, thanks, traded, peacewin. Discoveries and charms live in DATA (`DISC`, `CHARMS`, `CITY_MENU`); goals and ranks in PEACE.
+`sim.peace` (plain JSON: friendship `f`, `met`, `want`, `won`, renown `fame`, trade `earned`) exists only in this mode, so `if (sim.peace)` is the test everywhere. `sim.foe(p,q)` answers who may fight whom; nothing else should compare owners for hostility. Players carry `disc` (known) and `study` (current, progress, plan). Commands: `route {ids,id}` (traders to a neighbour's town), `study {id}` (a far one plans the way), `send {q}` (what neighbour q asked for), `gift {q}` (100 gold; to a person, 100 of `r`), `ask {q,r}` (a person only), `write {b,id}` (a book from DATA.BOOKS). Events: found{id,p} book{id,p,b} marvel{t,p,id} met{q,p,text} friends{q,p,rank,text,gift} want{q,p} thanks{q,p,text} gifted{q,p,text} (from the other person) traded{p,x,y,n} peacewin{id,p,n}. Reaching a way to win does not set `sim.over`. Discoveries and charms live in DATA (`DISC`, `CHARMS`, `CITY_MENU`); goals and ranks in PEACE.
 Libraries have `gar` (4 villagers, sent in with `garrison`, out with `ungarrison`). Scholars add `DATA.SCHOLAR` knowledge a minute each, up to `SCHOLARS_MAX`, unless their library is writing: a queue entry `{k:'w',id,left,total}` whose `left` is seconds of one scholar's work. Finished books are in `player.books` (missing in older saves). Libraries are not shelters for the town bell.
+
+## Homes and roads (js/homes.js, `HOMES`)
+Peaceful games only. `PEACE.run` calls `HOMES.run(sim, P)` once a second for each town. The numbers are `HOMES`, `HOME_KEEP` and `ROAD` in data.js (`DATA.HOMES` is the table, the global `HOMES` is the module).
+- **House fields:** `lv` (missing or 1 cottage, 2 townhouse, 3 manor), `grow` (seconds of work left on the next step), `noway` (computer towns: how many buildings there were when no road was found), `ch` (the comforts near it, kept by peace.js). A home never shrinks. `player.stay` means homes wait to be asked.
+- **A step needs** the age, enough comforts, a road that reaches the town centre or a market, a finished building for each of `goods`, and food and gold paid once. `needs(sim, b)` returns `{to, list:[{ok,t}], ready, short}`, or null for a manor. The words in `list` are shown to the player. At most two homes at a time begin by themselves, and only while `HOME_KEEP` stays in the stores (twice that for computer towns).
+- **Brings:** `pop` through `room` in `sim.count()`, `know` and `fame` through `sum` in `sources` and `fameRate` (peace.js).
+- **Roads:** `sim.road` is a Uint8Array of owner + 1 for each tile, and `sim.roadV` goes up with every change so that VIEW can cache. They block nothing, a building placed on one removes it (gates do not), and units go `ROAD.speed` times as fast on them, whoever laid them. Saved as `roads`, a flat list of index and owner + 1. Not on water or bridges, trees, or another town's road.
+- **Commands:** `road {x,y,x2,y2}` a straight line in any direction, up to `ROAD.max` tiles; it lays what is missing as far as the wood goes, or takes the road up when there is nothing to lay. `lane {ids}` lays the shortest road from these homes. `grow {ids}`. `stay {on}`.
+- **Event:** `grown{id,p,lv,x,y}`.
+- **For the screen:** `sketch` says what a drag would do, `linked` which road tiles reach the town, `beside(sim, b, on)` 0 no road, 1 one that leads nowhere, 2 a good one.
+- **Computer towns** `pave` one pleasant home every 12 seconds.
+- **Drawing:** `ART_ROADS.get(mask, look)`, with `look(age)` earth, cobbles or flagstones; bit n of the mask is the n-th of `ART_ROADS.DIR`. Larger homes are the sprites `townhouse` and `manor` in art-buildings.js, chosen by `artOf(b)` in view.js; they are not entries in BUILDINGS.
+- **Townspeople:** `FOLK.update(sim, seconds, sees)` returns the people to draw. They are not saved, cannot be selected, and differ between two friends' screens.
+- **Tests:** `homes` in sim.test.js; `test/net.js` lays roads in a shared world; `test/peace.js` prints homes and roads.
+
+## Neighbour stories (js/stories.js, `STORIES`)
+Small tales with choices, told by computer-run towns in peaceful games. No DOM, and exactly repeatable like the rest of the sim. `PEACE.run` calls `STORIES.run(sim, p, E)` once a second for each person.
+- **The words and choices are data** in `ALL`; the comment above it lists every field. To add a story, add an entry: `nodes.start` with a `line` (spoken), a `text` and 2 to 4 `choices` (ending with `OFF`, so the person can say Not now). A choice either ends the story (`gain` and `say`), or leads on (`to`), and may first need a `job`. Then run `node test/stories.js`, which plays every answer of every story to its end. New lasting rewards go in `DATA.BOONS`, new places in `DATA.SITES` plus a drawing in `SITE` and `SITE_SZ` (art-buildings.js) and a size in `SITE_R` (view.js).
+- **State** is in `PEACE.of(sim, p)`: `tales`, `told`, `later`, `bond`, `taleAt` (described at the top of the file), and `player.boons`, whose `fx` count in `sim.fx`. All are missing in older saves and made on first use. `sim.peace.fest = {town: tick}` says where a fair is on, for VIEW only.
+- **Pace:** a new story every 130 to 200 seconds, one at a time from each neighbour, starting with whoever has told least. Follow-ups first, then stories not heard yet, then those with `again`. Unanswered stories wait for ever.
+- **Allies:** `PEACE.warm` holds friendship just under the last step until `BOND_NEED` stories are shared with that neighbour. `STORIES.short` says how many are missing. It does not apply between two people, or to those who were allies in an older save.
+- **Commands:** `tale {q, i, at}` answers neighbour q with choice i (`i: -1` gives up a job; `at` = `view().at`, so a late click in a shared world cannot answer the next part). `aid {ids, id, q}` sends villagers to work at a site with `work`.
+- **Events:** `tale{p,q,k:'ask'|'end',text}`, `raised{p,x,y,t}` (a job at a place is done), and `say` with `tale: q` when a click on the words should open the story. `STORIES.view(sim, p, q)` has everything the window shows; `story(q)` in ui.js draws it.
+- **Sites of a story** have `tale: {p, q}`. `siteTick` and computer Captains leave them alone. Work sites have `work` (villager-seconds) and `prog` 0..1 until finished. All but the bridge, beacon and border stone disappear afterwards.
+- **Bridges:** `terr` value **5** is water with a bridge over it: walkable, never buildable, painted as water. The site has `box` [x0,y0,x1,y1] and `ax`. `crossing()` looks for water two tiles wide and up to eight long with a long way around; the story is skipped where there is none. VIEW draws bridges (`decks`) before units, because people walk on them.
+- **Tests:** `node test/stories.js`; `node test/peace.js 5 medium 2` lets a bot answer stories in a whole game (`NOTALES=1` leaves them unanswered); `node test/net.js` answers them in a shared world.
 
 ## The guide (js/guide.js, `GUIDE`)
 Help pages and search, no DOM. Hand-written pages are in `PAGES`; every unit, building, upgrade and discovery gets a page from data.js by itself. `GUIDE.search(q)` returns pages, best first; `GUIDE.html(page, touch)` renders one. ui.js draws the window (`guide(id)`). A new rule, message or button needs a line in the right page, and a new building a line in `USES`. Costs and effects are read from DATA; experience amounts live in sim.js and are repeated in `XP`, which `node test/guide.js` checks against the rules.
@@ -98,10 +133,23 @@ Help pages and search, no DOM. Hand-written pages are in `PAGES`; every unit, bu
 ## Playing together (js/net.js)
 - The host's browser owns the clock. It applies every order at once, logs `[tick, player, order]` and streams it; the guest runs the same sim and steps only up to the newest tick it has heard of. Joining, rejoining and repair all send the whole world (`sim.adopt`). A hash every 100 ticks finds drift.
 - Both people save the world under `hearth-and-banner-shared-CODE`, with their seat (`me`) and its past. Either can reopen it: whoever claims the code first is the host, whatever their seat, and the other one calls. `compare()` in net.js picks the copy to go on with from the two pasts, or asks both people. A reopened world rests until both are there, unless someone carries on alone (`NET.alone`).
-- So the sim must be exactly repeatable: no `Math.random`, `Date`, `Math.sin/cos/atan2/hypot` or viewer state in data/mapgen/sim/ai/peace. Use `DATA.EXACT` and `sim.rng`.
+- So the sim must be exactly repeatable: no `Math.random`, `Date`, `Math.sin/cos/atan2/hypot` or viewer state in sim/ai/peace. Use `DATA.EXACT` and `sim.rand()`. (mapgen and campaign do use `Math.cos` and the like. That is safe only because the host makes the map and sends the whole world, and missions are for one player.)
 - `sim.me` is who is looking (0, or 1 for a guest) and is never saved. Never assume player 0 in ui/view/main. `sim.fog` is the viewer's; rules use `sim.fogs[p]` and `sim.saw(e)`. `players[i].human` marks a person other than player 0. `PEACE.of(sim, p)` is a person's own goals, meetings and requests.
 - All orders go through `GAME.cmd`. In a shared world it can only report a refusal later, as a toast.
 - Tests: `node test/net.js [seed] [minutes]`, and `node --experimental-websocket test/view/friend.js outPrefix [phone|again]` (two browser profiles through the real service).
 
 ## Campaign
 js/campaign.js (CAMPAIGN, no DOM, loaded after ai.js) holds the six missions as data plus small scripts. `CAMPAIGN.create({id,level,lv,xp,perks})` returns a Sim whose `sim.mission = {id,level,k,guards,got,seen,v}` is saved with the game. `sim.step` calls `CAMPAIGN.run(sim)` once a second; the mission alone decides `sim.over` (why 'mission', words in `mission.text`). `CAMPAIGN.goals(sim)` is what the goals panel draws. Events: say{who,text} raid{x,y,p,text} ping{x,y} goal{id,text,opt} goalnew{id,text}. Player fields: perks, lvCap, rove; `bare` players start without a town. Progress lives in localStorage under `hearth-and-banner-campaign` (GAME.progress, startMission, missionWon, pickPerk).
+
+## Saving
+`sim.toJSON()` and `SIM.load(json)` carry a whole world; paths, caches and fog helpers are rebuilt. The fields of the sim itself are listed by name in both, so a new one has to be added to both. Units, buildings and players are saved whole. main.js wraps the world as `{v:1, sim, opts, cam, speed}`, and shared worlds add `net` (room, names, seat, past).
+
+| localStorage key | What |
+|---|---|
+| `hearth-and-banner-town-ID` | One game: the world, with its `id`, `name` and time `saved`. A mission is `mission-` and its id, so each mission has one save. Conquest games and missions are removed when they are over; a new game left within its first minute without an order is not kept |
+| `hearth-and-banner-towns` | The list for the title screen (name, kind, map, age, time). Made again from the towns if it is lost |
+| `hearth-and-banner-save` | The single save of older versions. `moveIn()` in main.js turns it into a town the first time |
+| `hearth-and-banner-shared-CODE` | One world shared with a friend |
+| `hearth-and-banner-campaign` | Missions won, keepsakes, the Captain's experience |
+| `hearth-and-banner-friend` | A random id, so that a host can tell one friend from another |
+| `hb.prefs`, `hb.cam`, `hb.form`, `hb.name`, `hb.adviser` | Sound, map controls, last choices on the title screen, your name, adviser on or off |

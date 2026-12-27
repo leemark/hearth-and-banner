@@ -311,6 +311,7 @@
   function sails(ctx, x, y, angle, color, age) { const kg = g, a = Math.max(1, Math.min(5, age || 1)), key = color + a; let k = inks[key]; if (!k) { const kA = A, kT = T; A = a; T = hex(color || '#2f74d8'); k = inks[key] = sailInk(); A = kA; T = kT; } g = ctx; const p = P(HUB[0], HUB[1], HUB[2]); g.save(); g.translate(x + p[0], y + p[1]); drawSails(angle, k); g.restore(); g = kg; }
 
   /* ---------- the buildings ---------- */
+  const BLOOM = [[236, 120, 110], [250, 220, 120], [240, 236, 226]];
   const B = {
     house(v) {
       const w = .82, h = .8, sx = v === 1;
@@ -324,6 +325,30 @@
         gable('x', x0, y0, x1, y1, w, h, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6) }); chimney(1, 1, .11, 1.42, 1.86);
         if (v) { logPile(1.0, 1.7, .34, 2, .06, 'x'); pot(.5, 1.8, [180, 96, 60], .9); } else { bush(.5, 1.8, 6, [250, 220, 120]); bush(.8, 1.84, 4.5, [250, 220, 120]); sack(1.8, 1.0); }
       }
+    },
+    townhouse(v) { // a cottage that has done well: two storeys, narrow and tall
+      const w = 1.32, up = (n, t) => (W, H) => { for (let i = 0; i < n; i++) { const x = W * (i + .5) / n - 3; win(x, 5.5, 6, 7.5, { sh: n < 3 }); if (!t || i !== t - 1) win(x, H - 14.5, 6, 7.5); } rect(0, H * .52, W, 1.6, A >= 3 ? mul(stoneCol(), 1.12) : DWOOD); if (t) door(W * (t - .5) / n - 4, 8, 15, H, { team: 1, open: 0 }); };
+      if (v === 1) {
+        const [x0, y0, x1, y1] = [.42, .3, 1.58, 1.66]; floorShade(x0, y0, x1, y1);
+        box(x0, y0, x1, y1, 0, w, wallTex(), 0, up(2, 1), up(2)); gable('y', x0, y0, x1, y1, w, .78, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6.5) }); chimney(.82, .72, .11, 1.7, 2.34);
+        bed(1.62, .35, 1.84, 1.6, BLOOM); bush(.4, 1.84, 5, [236, 120, 110]); pot(1.5, 1.84, [180, 96, 60], .9);
+      } else {
+        const [x0, y0, x1, y1] = [.32, .42, 1.68, 1.58]; floorShade(x0, y0, x1, y1);
+        box(x0, y0, x1, y1, 0, w, wallTex(), 0, up(3, v ? 1 : 2), up(2)); gable('x', x0, y0, x1, y1, w, .76, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6.5) }); chimney(v ? .7 : 1.3, 1, .11, 1.7, 2.34);
+        if (v) { bush(1.2, 1.82, 5.5, [250, 220, 120]); bush(1.5, 1.8, 4.5); } else { bed(.34, 1.64, .84, 1.86, BLOOM); bed(1.2, 1.64, 1.66, 1.86, BLOOM); }
+      }
+    },
+    manor(v) { // the best address in town: a hall with a wing, dormers and a clipped front garden
+      const w = 1.42, face = (n, t) => (W, H) => { for (let i = 0; i < n; i++) { const x = W * (i + .5) / n - 3; win(x, 5.5, 6, 8.5, { gilt: 1, sh: n < 4 }); if (!t || i !== t - 1) win(x, H - 16, 6, 9, { gilt: 1 }); } rect(0, H * .5, W, 1.8, A >= 3 ? mul(stoneCol(), 1.16) : LWOOD); if (t) { const x = W * (t - .5) / n; door(x - 4.5, 9, 17, H, { gilt: 1, team: 1, arch: 1 }); } };
+      const dormer = x => { box(x, 1.02, x + .3, 1.42, w + .1, w + .38, gableTex(), 0, (W, H) => win(W / 2 - 1.8, 1.4, 3.6, 4.4)); gable('y', x, .94, x + .3, 1.42, w + .38, .2, { ov: .04 }); };
+      const [x0, y0, x1, y1] = v === 1 ? [.2, .24, 1.8, 1.36] : [.2, .28, 1.74, 1.38]; floorShade(x0, y0, x1, y1);
+      box(x0, y0, x1, y1, 0, w, wallTex(), 0, face(v === 1 ? 5 : 4, v === 1 ? 3 : 2), face(2));
+      if (v === 1) hip(x0, y0, x1, y1, w, .72); else gable('x', x0, y0, x1, y1, w, .8, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6.5, { gilt: 1 }) });
+      if (v === 1) { dormer(.62); dormer(1.08); } else dormer(.42);
+      chimney(v === 1 ? .5 : .45, .8, .11, 1.8, 2.5); chimney(1.45, .8, .11, 1.8, 2.5);
+      if (v !== 1) { const a = 1.12, b = 1.72; floorShade(a, 1.3, b, 1.66); box(a, 1.3, b, 1.66, 0, 1.2, wallTex(), 0, (W, H) => { win(W / 2 - 3.5, 5, 7, 8, { gilt: 1 }); win(W / 2 - 3.5, H - 15, 7, 9, { gilt: 1 }); }, (W, H) => win(W / 2 - 2, H * .4, 4, 7)); gable('y', a, 1.1, b, 1.66, 1.2, .5, { ov: .08, deco: (W, H) => win(W / 2 - 2, H * .45, 4, 5) }); }
+      const green = [58, 104, 52]; for (const [a, b, c, d] of v === 1 ? [[.2, 1.8, .82, 1.88], [1.18, 1.8, 1.8, 1.88]] : [[.14, 1.8, .5, 1.88], [.86, 1.8, 1.8, 1.88]]) box(a, b, c, d, 0, .15, plain(green), mul(green, 1.25));
+      if (v === 1) { bed(.24, 1.5, .8, 1.74, BLOOM); bed(1.2, 1.5, 1.76, 1.74, BLOOM); } else { bed(.18, 1.5, .5, 1.74, BLOOM); if (v) bush(1.0, 1.6, 5, [236, 150, 170]); else pot(1.02, 1.62, [180, 96, 60], .9); }
     },
     tc() {
       yard(.25, 2.0, 3.75, 3.75); yard(2.4, .3, 3.75, 2.2); floorShade(.35, .35, 2.65, 2.2);
@@ -768,6 +793,8 @@
   const META = {
     tc: { h: 3.95, mass: [[.35, .35, 2.65, 2.2, 1.15], [2.5, .45, 3.4, 1.35, 2.05]], flag: [[2.95, .9, 3.95]], sh: 2.3 },
     house: { h: 2, mass: [[.35, .35, 1.65, 1.65, .82]], smoke: [[1, 1, 1.96]], sh: 1.4 },
+    townhouse: { h: 2.5, mass: [[.35, .4, 1.65, 1.6, 1.32]], smoke: [[1, .95, 2.4]], sh: 1.9 },
+    manor: { h: 2.8, mass: [[.2, .28, 1.76, 1.38, 1.42]], smoke: [[1.45, .8, 2.56], [.47, .8, 2.56]], sh: 2.1 },
     mill: { h: 2.7, mass: [[.5, .5, 1.45, 1.45, 1.35]], sh: 2 },
     lumber: { h: 1.6, mass: [[.3, .32, 1.7, 1.0, .92]], sh: 1.1 },
     mine: { h: 1.6, mass: [[.3, .3, 1.4, 1.05, .82]], sh: 1.1 },
@@ -799,8 +826,8 @@
     wonder: { h: 7.1, mass: [[.6, .6, 4.4, 4.4, 1.2], [1.0, 1.0, 4.0, 4.0, 2.4]], sh: 4.6 },
   };
   const NEST = new Set(['castle', 'wonder', 'archive', 'orchard', 'observatory', 'glasshouse', 'opera']); // drawn as one mass inside another
-  const MIN_AGE = { tower: 2, wall: 2, gate: 2, castle: 3, wonder: 4, siege: 3, range: 2, stable: 2, smithy: 2, market: 2, fountain: 2, library: 2, statue: 3, archive: 3, orchard: 3, exchange: 3, observatory: 4, university: 4, foundry: 4, bastion: 5, coffee: 5, glasshouse: 5, opera: 5 };
-  const SZ = { tc: 4, castle: 4, wonder: 5, house: 2, mill: 2, lumber: 2, mine: 2, tower: 1, palisade: 1, wall: 1, gate: 1 };
+  const MIN_AGE = { townhouse: 2, manor: 3, tower: 2, wall: 2, gate: 2, castle: 3, wonder: 4, siege: 3, range: 2, stable: 2, smithy: 2, market: 2, fountain: 2, library: 2, statue: 3, archive: 3, orchard: 3, exchange: 3, observatory: 4, university: 4, foundry: 4, bastion: 5, coffee: 5, glasshouse: 5, opera: 5 };
+  const SZ = { tc: 4, castle: 4, wonder: 5, house: 2, townhouse: 2, manor: 2, mill: 2, lumber: 2, mine: 2, tower: 1, palisade: 1, wall: 1, gate: 1 };
   const sizeOf = t => (typeof DATA !== 'undefined' && DATA.BUILDINGS[t] ? DATA.BUILDINGS[t].sz : SZ[t]) || 3;
   const cache = new Map();
 
@@ -821,7 +848,7 @@
   function warm(color, age, ms) { const t0 = performance.now(); for (const [t, o] of warmList(age || 1)) { fresh = false; const s = get(t, color, age, o); if (!fresh) continue; if (root.createImageBitmap) createImageBitmap(s.c, 0, 0, 1, 1).then(b => b.close(), () => {}); /* paints it without waiting for the graphics chip */ if (performance.now() - t0 >= (ms || 8)) return false; } return true; }
   function get(type, color, age, o) {
     o = o || {}; if (!META[type]) type = 'house'; color = color || '#2f74d8'; const a = Math.max(MIN_AGE[type] || 1, Math.min(5, age || 1)), prog = o.prog === undefined ? 1 : o.prog, stage = prog >= 1 ? 3 : prog < .33 ? 0 : prog < .66 ? 1 : 2;
-    const farm = type === 'farm', wl = type === 'palisade' || type === 'wall' || type === 'gate', v = type === 'house' ? Math.abs(o.seed | 0) % 3 : 0, food = farm ? Math.round(Math.max(0, Math.min(1, o.food === undefined ? 1 : o.food)) * 6) : 0;
+    const farm = type === 'farm', wl = type === 'palisade' || type === 'wall' || type === 'gate', v = type === 'house' || type === 'townhouse' || type === 'manor' ? Math.abs(o.seed | 0) % 3 : 0, food = farm ? Math.round(Math.max(0, Math.min(1, o.food === undefined ? 1 : o.food)) * 6) : 0;
     const nb = wl ? (o.nb === undefined || o.nb === null ? (o.icon ? 3 : 0) : o.nb & 15) : 0, key = [type, color, farm || type === 'palisade' ? 1 : a, stage, v, food, nb, o.icon ? 1 : 0, type === 'mill' && o.nosails ? 1 : 0].join('|'); let s = cache.get(key); if (s) { cache.delete(key); cache.set(key, s); return s; }
     fresh = true; stamps = {}; noSails = !!o.nosails; const keep = g; s = begin(sizeOf(type), META[type].h); A = a; T = hex(color); bare = false; rnd = rng(strHash(type) + v * 977); paint(type, stage, v, food / 6, nb, o.icon); finish(s); if (o.icon) s = crop(s); g = keep; cache.set(key, s);
     if (cache.size > 420) cache.delete(cache.keys().next().value); return s;
@@ -906,11 +933,80 @@
         else { contact(x, y, 8); const h = .46 + hash(i, 3) * .22, s = .12; box(x - s, y - s, x + s, y + s, 0, h, stone0(mul(c, .92), 8, 14, .06), mul(c, 1.14)); if (i % 2) ivy(x + .02, y + .1, h * .8, 2.4, 6); } T = keep;
     },
   };
-  const SITE_SZ = { chest: [2, 1.2], camp: [3, 2.2], ruin: [3, 2.4], shrine: [3, 3] };
-  function site(t, color, done) {
-    if (!SITE[t]) t = 'chest'; if (t !== 'shrine') color = null; else done = false; const key = ['site', t, color || '', done ? 1 : 0].join('|'); let s = cache.get(key); if (s) { cache.delete(key); cache.set(key, s); return s; }
-    const keep = g, [sz, h] = SITE_SZ[t]; s = begin(sz, h); A = 3; T = hex(color || '#96928c'); bare = false; stamps = {}; rnd = rng(strHash(t)); ground(sz, t === 'shrine' ? .32 : .42); SITE[t](!!done, color); finish(s); g = keep; s.ay += sz * TH; cache.set(key, s); return s;
+  /* Places from neighbour stories (js/stories.js). stage 0..1 is how far the work has come. */
+  Object.assign(SITE, {
+    caravan() {
+      grass(8, 2); const c = [226, 210, 176], x0 = .45, x1 = 1.5, y0 = .55, y1 = 1.15; contact(1, .95, 34, 16); wheel(1, .66, .5, .24, 8);
+      poly([[x0, y1, .42], [x1, y1, .12], [x1, y1, .4], [x0, y1, .7]], [126, 78, 46]); poly([[x1, y0, .12], [x1, y1, .12], [x1, y1, .4], [x1, y0, .4]], [96, 58, 36]);
+      const top = (u, z) => [x0 + (x1 - x0) * u, z - .3 * u]; // canvas over hoops, sagging toward the broken axle
+      for (let i = 0; i < 8; i++) { const [a, za] = top(i / 8, .68), [b, zb] = top((i + 1.06) / 8, .68), k = jit(c, .05); poly([[a, y1 + .03, za], [b, y1 + .03, zb], [b, y1 - .08, zb + .5], [a, y1 - .08, za + .5]], mul(k, 1.02), 0); poly([[a, y1 - .08, za + .5], [b, y1 - .08, zb + .5], [b, .85, zb + .68], [a, .85, za + .68]], mul(k, 1.12), 0); if (i % 2) line([[a, y1 + .03, za], [a, y1 - .08, za + .5], [a, .85, za + .68]], 'rgba(90,60,40,.45)', .8); }
+      poly([[x1 + .02, y1 + .03, .38], [x1 + .02, y1 - .08, .88], [x1 + .02, .85, 1.06], [x1 + .02, y0 + .06, .88], [x1 + .02, y0 - .02, .38]], [92, 62, 48]); sack(1.6, .92, .14, [196, 168, 120]); wheel(1, .72, 1.2, .24, 8); wheel(0, 1.62, 1.42, .05, 8); beam([1.5, .98, .1], [1.92, .82, .04], WOOD, 2.4);
+      crate(.42, 1.42, 0, .26, [90, 120, 196]); crate(.78, 1.56, 0, .2); barrel(1.2, 1.62); lightPool(1.15, 1.4, 26, [255, 206, 120], .3);
+    },
+    fold() {
+      grass(16, 3); for (const [x, y] of [[.7, .8], [2.2, .6], [.6, 2.1], [2.4, 1.9]]) bush(x, y, 5); fence(.5, .45, 1.6, .4, .3); beam([1.75, .4, .02], [2.2, .62, .1], WOOD, 2);
+      const sheep = (x, y, k, f) => { contact(x, y, 8 * k); at(x, y, 0, () => { g.scale(f ? -k : k, k); for (const q of [-4, -1.5, 2, 4.4]) seg(q, -3, q, .5, [58, 44, 42], 1.5); disc(0, -6.4, 7.6, 5.2, [240, 234, 218], 1); for (let i = 0; i < 9; i++) disc(rr(-6, 6), rr(-10, -4), 2.2, 1.8, jit([250, 246, 234], .05)); disc(-7.6, -8, 2.9, 2.5, [70, 54, 50], 1); disc(-8.4, -8.6, .5, .5, '#fff'); }); };
+      for (const [x, y, k, f] of [[1.1, .9, 1, 0], [1.9, 1, 1, 1], [.8, 1.4, .95, 1], [1.5, 1.45, 1.05, 0], [2.2, 1.55, .95, 0], [1.05, 1.9, 1, 1], [1.75, 2.05, 1, 0], [1.4, 1.75, .6, 1], [2.05, 2.05, .6, 1]].sort((a, b) => a[0] + a[1] - b[0] - b[1])) sheep(x, y, k, f);
+    },
+    tables() { // laid for a fair; not a place on the map, only drawn while one is on
+      const seat = [[206, 72, 60], [70, 118, 190], [226, 178, 70], [96, 150, 84], [150, 92, 170]], cloth = [236, 226, 204]; lightPool(1.5, 1.5, 62, [255, 196, 96], .38);
+      const who = (x, y, i) => { contact(x, y, 5); at(x, y, 0, () => { shape([[-4.4, 0], [-3.4, -9], [3.4, -9], [4.4, 0], [0, 1.6]], seat[i % 5]); disc(0, -12, 3, 3.2, [232, 190, 152], 1); disc(0, -13.6, 3.2, 2.1, jit([96, 62, 40], .3)); }); };
+      for (const [k, x0] of [[0, .55], [1, 1.75]]) {
+        for (let i = 0; i < 5; i++) who(x0 - .2, .45 + i * .48, i + k * 2); box(x0, .3, x0 + .5, 2.7, 0, .38, plain(cloth), mul(cloth, 1.05), 0, 0, { ao: .1 });
+        for (let i = 0; i < 13; i++) { const p = P(x0 + rr(.1, .4), .42 + i * .175, .4); disc(p[0], p[1], rr(1.8, 3), rr(1.1, 1.7), jit([[196, 124, 58], [214, 70, 58], [240, 214, 120], [124, 160, 74], [246, 240, 226]][i % 5], .08), 1); }
+        for (let i = 0; i < 5; i++) who(x0 + .72, .5 + i * .48, i + 3 + k);
+      }
+      barrel(2.75, 1.2); barrel(2.8, 1.6);
+    },
+    outcrop() {
+      grass(8, 2); lightPool(1, 1.1, 40, [180, 90, 220], .4); const c = [128, 74, 150];
+      for (const [x, y, s, k] of [[.8, .7, 12, .9], [1.3, .75, 15, 1], [.6, 1.15, 10, 1.1], [1.1, 1.2, 13, 1.15], [1.55, 1.3, 8, .95]]) { contact(x, y, s * 1.1); rock(x, y, 0, s, mul(c, k)); at(x, y, 0, () => { for (let i = 0; i < 4; i++) disc(rr(-.5, .5) * s, -rr(.2, .9) * s, 1, 1, [236, 190, 250]); }); }
+      rocks(1.5, 1.65, 5, .2, c, 3);
+    },
+    stone(done) {
+      grass(12, 2); contact(1, 1, 16); const c = [158, 154, 144];
+      box(.76, .88, 1.24, 1.12, 0, 1.25, stone0(c, 40, 40, .03), mul(c, 1.15), (W, H) => { for (const [y, w] of [[9, 9], [14, 7], [21, 8.5]]) for (let i = 0; i < w; i += 1.7) rect(W / 2 - w / 2 + i, y, 1, 2.6, 'rgba(46,36,34,.75)'); if (done) disc(W / 2, 27, 2.2, 2.2, GOLD, 1); });
+      ivy(.8, 1.13, .9, 3, done ? 8 : 26); if (!done) ivy(1.2, 1.13, 1.2, 3.5, 24); rocks(1.5, 1.35, 4, .15, c, 3.6);
+      if (done) for (const [x, y, k] of [[.8, 1.4, [220, 70, 80]], [1, 1.46, [250, 214, 96]], [1.2, 1.4, [240, 240, 250]]]) at(x, y, 0, () => { seg(0, 0, 0, -4, [80, 116, 56], 1); disc(0, -5, 1.8, 1.6, k, 1); });
+    },
+    mine() {
+      grass(8, 3); const c = [134, 122, 110]; for (const [x, y, s] of [[.7, .55, 24], [1.5, .45, 30], [2.2, .7, 22], [1, .8, 20], [1.9, .8, 20]]) rock(x, y, 0, s, jit(c, .08)); poly([[1.05, 1.14, 0], [1.85, 1.14, 0], [1.85, 1.14, .95], [1.05, 1.14, .95]], [30, 24, 34]);
+      const p = P(1.45, 1.55); disc(p[0], p[1], 24, 10, [66, 132, 156], 1); disc(p[0] - 4, p[1] - 1, 13, 4.4, css([170, 214, 224], .55)); poly([[1.05, 1.15, 0], [1.85, 1.15, 0], [1.85, 1.15, .22], [1.05, 1.15, .22]], [58, 120, 146], 0);
+      beam([1.03, 1.18, 0], [1.03, 1.18, 1], WOOD, 3.4); beam([1.87, 1.18, 0], [1.87, 1.18, 1], WOOD, 3.4); beam([.95, 1.18, 1], [1.95, 1.18, 1], LWOOD, 3.6); rocks(.6, 1.7, 6, .2, c, 4); barrel(2.25, 1.6); beam([2.3, 2, 0], [2.42, 1.8, .7], LWOOD, 1.6); logPile(.7, 2.1, .5, 2, .07, 'x');
+    },
+    beacon(done, color, stage) {
+      const c = [186, 176, 156], h = done ? 1.9 : Math.max(.12, stage * 1.9); grass(8, 2); contact(1, 1, 26, 13); if (done) lightPool(1, 1.2, 48, [255, 180, 80], .5); cyl(1, 1, .44, 0, .16, { c: mul(c, .92) }); cyl(1, 1, .36, .16, .16 + h, { c, r1: .36 - .1 * h / 1.9, h: 5, w: 9 });
+      if (done) {
+        const z = 2.06; cyl(1, 1, .36, z, z + .12, { c: mul(c, 1.08) }); crenRing(1, 1, .36, z + .12, .13, 9, c); lathe(1, 1, [[.1, z + .1], [.24, z + .32]], { c: [120, 84, 60], w: 6, joint: 1 }); flame(1, 1, z + .3, 1.7, [250, 130, 40]);
+        onL(.98, 1.38, .55, () => { archPath(-4, 0, 8, 13); g.fillStyle = '#4a2c1c'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke(); });
+      } else { ring(1, 1, .36 - .1 * h / 1.9, .16 + h, mul(c, .6)); scaffold(.5, .5, 1.42, 1.42, h + .35); rocks(.45, 1.6, 6, .15, c, 4); plankStack(1.55, .5, .2, .4, 3); }
+    },
+  });
+  // A bridge of w by h tiles, along axis ax. Anchored at the top corner of its box; people walk over it, so VIEW draws it before them.
+  function bridge(ax, w, h, stage) {
+    stage = stage >= 1 ? 1 : Math.floor(stage * 8) / 8; const key = ['bridge', ax, w, h, stage].join('|'); let s = cache.get(key); if (s) { cache.delete(key); cache.set(key, s); return s; }
+    const keep = g, o = 1, L = ax === 'x' ? w : h; s = begin(L + 2 * o, .8); A = 3; T = [150, 146, 140]; bare = false; stamps = {}; rnd = rng(strHash('bridge' + ax));
+    const c = [186, 172, 148], a = o - .45, b = o + L + .45, m0 = o + .1, m1 = o + 1.9, z = .14, piers = Math.max(1, Math.round(L / 2) - 1);
+    const to = (u, v, k) => (ax === 'x' ? [u, v, k] : [v, u, k]), quad = (u0, u1, v0, v1, k) => [to(u0, v0, k), to(u1, v0, k), to(u1, v1, k), to(u0, v1, k)]; // along, across
+    const block = (u0, u1, v0, v1, z0, z1, tex, top, dl, dr, q) => { const p = to(u0, v0), r = to(u1, v1); box(p[0], p[1], r[0], r[1], z0, z1, tex, top, dl, dr, q); };
+    const arches = (W, H) => { const n = piers + 1, u = (W - 28) / n; for (let i = 0; i < n; i++) { const x = 17 + u * i, e = u - 6; g.beginPath(); g.moveTo(x, H); g.lineTo(x, H * .75); g.quadraticCurveTo(x + e / 2, H * .12, x + e, H * .75); g.lineTo(x + e, H); g.closePath(); g.fillStyle = 'rgba(24,44,62,.88)'; g.fill(); g.strokeStyle = css(mul(c, 1.15)); g.lineWidth = 1.6; g.stroke(); } };
+    if (stage >= 1) {
+      block(a, b, m0, m1, -.42, z, stone(c, 5, 9, .1), mul(c, 1.04), ax === 'x' ? arches : 0, ax === 'y' ? arches : 0, { ao: .15 });
+      const q = quad(a, b, m0 + .1, m1 - .1, z); surf(q, q[0], to(1 / 32, 0, 0), to(0, 1 / 32, 0), (b - a) * 32, 52, (W, H) => { stone([198, 182, 152], 7, 10, .1)(W, H); for (const k of [.3, .66]) rect(0, H * k, W, 1.6, 'rgba(90,60,40,.16)'); }, 0, 0);
+      const post = (u, v) => { const [x, y] = to(u, v); box(x - .09, y - .09, x + .09, y + .09, z, z + .42, plain(c), mul(c, 1.2), 0, 0, { ao: 0 }); const p = P(x, y, z + .52); disc(p[0], p[1], 6, 6, 'rgba(255,200,90,.3)'); disc(p[0], p[1], 2.4, 2.8, [255, 214, 110], 1); };
+      for (const [v, k] of [[m0, m0 + .05], [m1 - .11, m1 - .05]]) { block(a, b, v, v + .11, z, z + .15, stone(mul(c, .96), 4, 9, .1), mul(c, 1.16), 0, 0, { ao: 0 }); post(a + .1, k); post(b - .1, k); }
+    } else {
+      const t = Math.min(1, stage * 2.2 + .25), e = a + (b - a) * stage; for (let i = 1; i <= piers; i++) { const u = o + L * i / (piers + 1); block(u - .22, u + .22, m0 + .1, m1 - .1, -.4, -.4 + t * .48, stone(c, 5, 8, .12), mul(c, 1.08)); }
+      for (const v of [m0 + .25, m1 - .25]) beam(to(a, v, .1), to(b, v, .1), LWOOD, 2.6); for (let u = a; u < e - .1; u += .17) poly(quad(u, u + .15, m0 + .08, m1 - .08, z), jit(LWOOD, .1), 'rgba(60,34,22,.6)');
+      for (const u of [a, b]) for (const v of [m0, m1]) { const [x, y] = to(u, v); beam([x, y, 0], [x, y, .55], WOOD, 2.4); at(x, y, .55, () => shape([[0, 0], [7, 2], [0, 5]], [216, 84, 60])); }
+    }
+    finish(s); g = keep; s.ay += o * 2 * TH; cache.set(key, s); return s;
   }
-  const ART_BUILDINGS = { get, rubble, site, sails, warm, fx: t => FX[t] || { smoke: [], flag: [] }, shadow: t => META[t] ? META[t].sh : 1, icon: (t, c, a) => get(t, c, a, { icon: 1 }), clear: () => cache.clear() };
+  const SITE_SZ = { caravan: [2, 1.4], tables: [3, .8], fold: [3, .8], outcrop: [2, 1], stone: [2, 1.5], mine: [3, 1.5], beacon: [2, 3.2], chest: [2, 1.2], camp: [3, 2.2], ruin: [3, 2.4], shrine: [3, 3] };
+  function site(t, color, done, stage) {
+    if (t === 'bridge') return bridge('x', 4, 2, stage == null ? 1 : stage); if (!SITE[t]) t = 'chest'; if (t !== 'shrine') color = null; else done = false; stage = done || t !== 'beacon' ? 0 : Math.floor((stage || 0) * 6) / 6; const key = ['site', t, color || '', done ? 1 : 0, stage].join('|'); let s = cache.get(key); if (s) { cache.delete(key); cache.set(key, s); return s; }
+    const keep = g, [sz, h] = SITE_SZ[t]; s = begin(sz, h); A = 3; T = hex(color || '#96928c'); bare = false; stamps = {}; rnd = rng(strHash(t)); ground(sz, t === 'shrine' ? .32 : .42); SITE[t](!!done, color, stage); finish(s); g = keep; s.ay += sz * TH; cache.set(key, s); return s;
+  }
+  const ART_BUILDINGS = { get, rubble, site, bridge, sails, warm, fx: t => FX[t] || { smoke: [], flag: [] }, shadow: t => META[t] ? META[t].sh : 1, icon: (t, c, a) => get(t, c, a, { icon: 1 }), clear: () => cache.clear() };
   root.ART_BUILDINGS = ART_BUILDINGS; if (typeof module !== 'undefined') module.exports = ART_BUILDINGS;
 })(typeof window !== 'undefined' ? window : globalThis);

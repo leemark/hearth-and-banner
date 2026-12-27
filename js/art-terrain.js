@@ -97,7 +97,7 @@
   const prep = new WeakMap();
   function fields(sim) {
     let f = prep.get(sim.terr); if (f) return f;
-    const W = sim.W, N = W * W, T = sim.terr, wood = new Float32Array(N), depth = new Float32Array(N);
+    const W = sim.W, N = W * W, T = sim.terr.map(t => (t === 5 ? 4 : t)), wood = new Float32Array(N), depth = new Float32Array(N);
     for (const n of sim.nodes || []) if (n.t === 'tree') wood[n.y * W + n.x] = 1;
     let any = []; for (let i = 0; i < N; i++) if (T[i] === 4) depth[i] = 6; else depth[i] = 0;
     for (let p = 0; p < 6; p++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
@@ -426,7 +426,7 @@
     ctx.restore();
   }
   function color(sim, i) {
-    const p = D.MAPS[sim.map].pal, t = sim.terr[i]; if (t !== 4) return css([p.a, p.b, p.c, p.sand][t]);
+    const p = D.MAPS[sim.map].pal, t = sim.terr[i]; if (t === 5) return css([170, 134, 92]); if (t !== 4) return css([p.a, p.b, p.c, p.sand][t]);
     return css(mixc(p.w1, p.w2, clamp((fields(sim).depth[i] - 1) / 3, 0, 1)));
   }
   // optional: build textures and every sprite the map uses up front (loading screen), so play never hitches

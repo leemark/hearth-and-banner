@@ -6,7 +6,9 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD } = D; // BOOKS: what scholars write in libraries, in versions that have them
+
+  const ST = root.STORIES || (inNode ? require('./stories.js') : null);
 
   /* ---------- words made from the data ---------- */
   const low = s => s.toLowerCase();
@@ -189,6 +191,7 @@ Everyone except your Captain takes one place. The number beside the house icon s
 - ${X('medicine')} makes room for one more in every house, in peaceful games.
 - The most you can have is ${D.POP_MAX}.
 **No room for more people** means training waits until you build a house.
+- In a peaceful game, homes in a good spot [[homes|grow into townhouses and manors]], which have room for ${HOMES[2].pop} and ${HOMES[3].pop} more.
 In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
     { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several', t: `
 1. Select one or more villagers.
@@ -242,9 +245,9 @@ A good order of things:
 2. Press \`K\` and choose a [[discoveries|discovery]].
 3. Send your Captain to [[explore|explore]] and [[meet|meet the neighbours]].
 4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
-5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]].
+5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]], and [[roads|lay roads]] so that they can [[homes|grow]].
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]].
-There are [[win|five ways to win]]. Pick the one you enjoy.
+Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|five ways to win]]. Pick the one you enjoy.
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
     { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
@@ -281,6 +284,7 @@ ${BOOKS ? `| [[library|Scholars]] in libraries | ${D.SCHOLAR} each, up to ${D.SC
 | ${B('university')} | 6, for the first one |
 | ${B('coffee')} | 2 each, up to three |
 | [[comforts|Happy homes]] | 0.1 for each comfort near each home |
+| [[homes|Townhouses and manors]] | ${HOMES[2].know} and ${HOMES[3].know} each |
 | [[friends|Friendships]] | 1.5 for each step with each neighbour |
 | ${X('tally')} | 2 |
 | ${B('glasshouse')} | 5 |
@@ -315,7 +319,47 @@ They have to be **different kinds**. Two gardens count once. They reach about ei
 Every comfort of every house brings 0.4 gold, 0.1 knowledge and 0.1 renown a minute. Ten houses with four comforts each bring 16 gold, 4 knowledge and 4 renown.
 ## A simple plan
 Learn ${X('pottery')} for gardens and ${X('stonecraft')} for fountains. Put a garden, a fountain, a chapel and a market in the middle and build houses around them. Houses you already have become happier as soon as something pleasant is finished nearby.
-Select a house to see which comforts it has.` },
+Select a house to see which comforts it has.
+Comforts are also the first thing a house needs to [[homes|grow into a townhouse]].` },
+    { id: 'homes', g: 'peace', n: 'Homes that grow: townhouses and manors', ask: 'How do houses grow?', k: 'home homes house houses grow growing bigger larger better upgrade improve cottage cottages townhouse townhouses manor manors mansion goods bread cloth books level spend food gold late game', t: `
+In a peaceful game a house starts as a cottage. In a good spot it grows into a townhouse, and later into a manor.
+| | Townhouse | Manor |
+| From | ${AGES[HOMES[2].age]} | ${AGES[HOMES[3].age]} |
+| [[comforts|Comforts]] near it | ${HOMES[2].comforts} | ${HOMES[3].comforts} |
+| A [[roads|road]] | Yes | Yes |
+| Bread | From a ${B('mill')} | From a ${B('mill')} |
+| Cloth | From a ${B('market')} | From a ${B('market')} |
+| Books | No | From a ${B('library')} |
+| The goods cost, once | ${cost(HOMES[2].cost)} | ${cost(HOMES[3].cost)} |
+| Room for more people than a cottage | ${HOMES[2].pop} | ${HOMES[3].pop} |
+| Knowledge a minute | ${HOMES[2].know} | ${HOMES[3].know} |
+| Renown a minute | ${HOMES[2].fame} | ${HOMES[3].fame} |
+One mill, one market and one library anywhere in your town are enough for every home.
+1. Put pleasant places near your houses.
+2. Select a house and press **Lay a road from here**, or [[roads|draw a road]].
+3. Wait. Homes that have everything grow by themselves, two at a time at most.
+Select any house to read what it still needs.
+## Who decides
+- Homes only help themselves while your stores are well filled: ${HOME_KEEP.f} food and ${HOME_KEEP.g} gold always stay for you.
+- **Grow** on a selected house starts at once, without that reserve. Double-click a house to select every one in view.
+- Press **Homes grow by themselves** to make them wait for you, for example while you save for a wonder. Press it again to let them go on.
+A home never shrinks again, even if you change what is around it. Your neighbours’ homes grow too.
+## People in the streets
+Townspeople walk from their homes to gardens, markets and other pleasant places, and prefer to follow roads. Larger homes send out more of them. They are only there to be looked at: they take no orders, and do not count as people in your town.` },
+    { id: 'roads', g: 'peace', n: 'Laying roads', ask: 'How do I lay a road?', k: 'road roads street streets path paths pave paving lay draw build remove erase take up faster walk speed connect cobble', t: `
+Roads belong to peaceful games. They cost ${cost(ROAD.cost)} a tile and nobody has to build them: they are there as soon as you let go.
+## Drawing
+1. Select a villager, press **Town** (\`R\`) and choose **Road**. Any house has the same button, **Draw roads**.
+2. Drag on the map, in any direction. The label shows the cost. Red places are in the way and are left out.
+3. Draw the next stretch, or press \`Esc\` when you are done. On a touch screen press **Cancel**.
+While you draw, homes with a good road have a green edge, and homes without one a dashed yellow edge.
+- **The quick way:** select a house and press **Lay a road from here**. It finds the shortest way.
+- **Take a road up:** drag along it. You do not get the wood back.
+- **Build over it:** any building may stand on a road and replaces it. A [[b-gate|gate]] keeps the road running through.
+## What roads do
+- A home needs one beside it to [[homes|grow]]. It has to lead to your town centre or a market.
+- Everybody walks a quarter faster on a road, your villagers and traders too. ${X('roads')} is a discovery and adds to this wherever they walk.
+Roads look like earth tracks at first, cobbles from the ${AGES[3]} and pale flagstones in the ${AGES[5]}.` },
     { id: 'meet', g: 'peace', n: 'Finding and meeting neighbours', k: 'find neighbour neighbor town other civilization civilisations explore met not met anybody yet where are they contact', t: `
 You have to meet a neighbour before you can trade or make friends. It happens by itself as soon as one of your people sees their town or one of their people, or when a trader of theirs reaches you.
 1. Select your scout, or press \`Y\` for your Captain.
@@ -329,13 +373,34 @@ Every neighbour you have met has a friendship bar at the top right, from 0 to 10
 | Send what they ask for (**Send it**) | 8 |
 | **Gift** of 100 gold, once a minute each | 4 |
 | Each visit by a trader, yours or theirs | 0.6 |
+| A [[stories|story]] you share | 3 to 18 |
 ${X('envoys')} makes all of this grow half again as fast.
 | Step | At | What they do for you |
 | Good neighbours | 20 | Show you their town on the map |
 | Friends | 50 | Teach you an upgrade, or send 200 gold |
-| Allies | 85 | Send 250 of everything |
+| Allies | 85, and ${ST.BOND_NEED} [[stories|stories]] shared | Send 250 of everything |
 Every step also makes trade with them pay 15% more, and brings 1.5 knowledge and 1 renown a minute.
-A request stays open for four minutes, so help when you see one. Being allies with **every** neighbour wins the game, and friendship never fades.` },
+A request stays open for four minutes, so help when you see one. Being allies with **every** neighbour wins the game, and you never slip back a step. Taking sides in a quarrel can cost a little friendship, but no more than that.
+If the bar is nearly full and nothing happens, you still need to share more [[stories|stories]] with them. Hold the pointer over the bar to see how many.` },
+    { id: 'stories', g: 'peace', n: 'Neighbours’ stories', ask: 'What are the stories neighbours tell?', k: 'story stories tale tales quest quests event events choice choices festival fair harvest caravan lost wagon bridge build together riddle wedding flock sheep beacon mine mason border stone quarrel winter scroll answer lasting thanks boon give up not now', t: `
+Neighbours you have met tell you what is going on in their lives, and ask what you would do. There are ${Object.keys(ST.ALL).length} stories, and some come back later in the game.
+1. A scroll with the story’s name appears under the neighbour at the top right. Press it, or click the neighbour’s words at the bottom of the screen. On a phone, open your realm.
+2. Read it and choose an answer. Every answer shows what it costs and what it brings. You can also press its number.
+3. Some answers start a small job. The scroll turns into an hourglass that says what to do.
+Take your time. A story waits until you answer, and **Not now** costs nothing.
+## The jobs
+- **Find something:** press \`Y\` and send the Captain to the place. Press the story and then **Show me the place** if you cannot find it. The Captain earns ${STORY_XP} experience. Sometimes wolves are there first.
+- **Work together:** select villagers and {rc} the bridge, mine or beacon. More villagers are quicker, and your neighbour’s people help while yours are there.
+- **Plant a garden, or study:** build it anywhere in your town, or keep [[library|scholars]] in a library.
+- **A fair or a feast:** it runs by itself once you have paid for it.
+You can press the story and **Give this up**. What you paid is not returned.
+## What you win
+Friendship, [[renown|renown]], resources, knowledge, or new villagers. A bridge shortens the road for everybody and stays for good. Some answers bring **lasting thanks**:
+| Thanks | What it does |
+${Object.values(BOONS).map(b => row(b.n, b.d)).join('\n')}
+What you chose can come back to you later in another story.
+## Stories and allies
+A neighbour becomes your ally only once you have shared **${ST.BOND_NEED} stories** with them, however good the friendship is. Any answer except Not now and giving up counts. A friend playing with you tells no stories and needs none.` },
     { id: 'trade', g: 'peace', n: 'Trade routes', ask: 'How do I set up a trade route?', live: 'trade', k: 'trade route routes trader traders caravan cart merchant market neighbour establish start set up gold income trader not moving idle merchant town 3000', t: `
 A trader walks to a neighbour’s town and brings back gold, again and again, without more orders.
 1. Reach the ${AGES[2]} and build a [[b-market|market]] (${bc('market')}).
@@ -365,6 +430,7 @@ Renown is how well known your town is. **800 renown wins** a peaceful game. It n
 | Each step of [[friends|friendship]] | 1 |
 | Each ${B('library')}, up to three | 0.5 |
 | Each comfort of each [[comforts|happy home]] | 0.1 |
+| Each [[homes|townhouse and manor]] | ${HOMES[2].fame} and ${HOMES[3].fame} |
 | Each age after the first | 1 |
 ## All at once
 | Deed | Renown |
@@ -373,6 +439,7 @@ Renown is how well known your town is. **800 renown wins** a peaceful game. It n
 | Meeting a neighbour | 15 |
 | A discovery | 5 to 25, more for later ones |
 ${BOOKS ? `| Finishing a [[library|book]] | ${D.BOOK_FAME}, and ${BOOKS.chronicle.fame} more for the chronicle |\n` : ''}| Sending what a neighbour asks for | 10 |
+| A neighbour’s [[stories|story]] | Up to 90, for a feast |
 | Treasure, camp or ruin | 8 |
 | Each trader arriving | 1 |
 Wonders are the strongest source. Press \`N\` to see what you earn now.` },
@@ -395,6 +462,7 @@ The Captain earns experience from exploring and fighting. In a peaceful game **e
 | Picking up [[treasure|treasure]] | ${XP.chest} |
 | Each bandit or ordinary soldier beaten | ${XP.soldier} |
 | Each wolf beaten | ${XP.wolf} |
+| Reaching the place in a neighbour’s [[stories|story]] | ${STORY_XP} |
 | Each time a trader of yours reaches a neighbour | ${XP.trade} |
 **The Captain has to be close by,** within about ten tiles, but does not have to do it alone. Anything your scout or soldiers do far away from the Captain teaches nothing. Trade is the exception: it counts wherever the Captain is.
 | Level | Experience in all | New |
@@ -501,10 +569,19 @@ Find each other’s town first. Then you can trade, become allies, and give or a
 The world is saved in both browsers. Either of you can reopen it from the title screen or the link, and it waits for the other. You can also carry on alone for a while.
 ## If it does not connect
 Both of you should refresh the page, so you have the same version. Some office and mobile networks block direct connections; try another network. Joining lets each of you see the other’s internet address.` },
-    { id: 'saving', g: 'more', n: 'Saving, pausing and speed', k: 'save load continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
-- The game saves itself every minute and when you leave the page. **Continue saved game** on the title screen brings it back.
+    { id: 'saving', g: 'more', n: 'Saving, your towns, pausing and speed', ask: 'Can I have more than one saved town?', k: 'saves saved town towns more than one several rename name remove delete old earlier game back save load continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
+- The game saves itself every minute and when you leave the page. **Continue** on the title screen opens the one you played last.
 - To save now, open the menu (\`Esc\`) and press **Save**.
-- There is one saved game, kept in this browser. Starting a new game replaces it. Campaign progress and worlds shared with a friend are kept apart.
+## Your towns
+Every game you start is a save of its own and stays until you remove it. Open **Your towns** on the title screen or in the menu to see them all.
+- **Open** goes to another town. The one you are in is saved first.
+- **Rename** gives a town the name you like.
+- **Remove** deletes it for good and asks once more before it does.
+- **Go back to this save**, beside the town you are in, returns to how it was when it was last saved.
+- A game that is lost is removed by itself, and so is a new one you leave without giving a single order.
+- Each [[campaign|campaign]] mission has one save, which is replaced when you start that mission again. Worlds shared with a [[friend|friend]] are listed under **Play with a friend**.
+Towns are kept in this browser on this computer, and clearing its site data deletes them. There is room for about twenty large towns, and more small ones. If it runs out, the game tells you; remove an old town to make room.
+## Pausing and speed
 - Pause with \`P\`. This guide, the discoveries and your realm pause the game too, except in a game with a friend.
 - Change the speed with the **1×** button at the top, up to three times as fast.
 - Sound and music have their own sliders in the menu. \`M\` turns both on or off.` },
@@ -512,6 +589,10 @@ Both of you should refresh the page, so you have the same version. Some office a
     { id: 'messages', g: 'fix', n: 'What the game’s messages mean', k: 'message error warning needs not enough locked greyed out grey lock red cannot why can’t i', t: `
 | Message | What it means |
 | No comforts near | Nothing pleasant is close to where you are placing a house. You can still build. See [[comforts|happy homes]] |
+| To become a townhouse it still needs … | What is missing before a [[homes|home can grow]] |
+| A road that reaches your town centre or a market | There is a [[roads|road]], but it does not lead there yet |
+| A road cannot go here | Trees, water, buildings or unexplored land are in the way |
+| No room to save this game | Remove an old one under [[saving|Your towns]] |
 | Pleases 2 more homes | Two houses would gain a new [[comforts|comfort]] from this building |
 | Needs the discovery … | Press \`K\` and study it. See [[discoveries|discoveries]] |
 | Needs Village Age (or another) | [[ages|Move to that age]] first |
@@ -545,7 +626,7 @@ Both of you should refresh the page, so you have the same version. Some office a
   // What each building is for, in more words than its button has room for.
   const USES = {
     tc: 'The heart of your town. It trains villagers, takes every kind of resource, moves you to the next age, and rings the bell that calls villagers to safety. A second one lets you train villagers twice as fast and settle near distant gold or wood.',
-    house: 'Gives your people somewhere to live. Without room, nobody new can be trained. In a peaceful game, houses near pleasant places also bring gold, knowledge and renown.',
+    house: 'Gives your people somewhere to live. Without room, nobody new can be trained. In a peaceful game, houses near pleasant places also bring gold, knowledge and renown, and can grow into townhouses and manors.',
     mill: 'Villagers bring food here, so build it beside berries or animals and put your farms around it. It also has the farming upgrades.',
     lumber: 'Villagers bring wood here. Build it right against the trees, and build another when the forest has moved away. It also has the woodcutting upgrades.',
     mine: 'Villagers bring gold and stone here. Build it beside a gold vein or stone outcrop. It also has the mining upgrades.',
@@ -585,7 +666,7 @@ ${{ hero: 'See [[captain|your Captain]] and [[levels|how your Captain levels up]
     return { id: 'b-' + t, g: 'ref', kind: 'b', art: ['b', t], n: b.n, k: 'building build' + (b.marvel ? ' wonder marvel' : '') + (b.charm ? ' comfort' : ''), t: `
 ${t === 'wonder' ? 'In a conquest game, finish it and hold it for four minutes to win. In a peaceful game it is one of the seven wonders, and three of them win.' : USES[t] || b.d}
 ${facts([['Cost', cost(b.cost)], ['From', t === 'tc' ? AGES[b.age] + ', or at any time if you have lost your last one' : AGES[b.age]], b.disc && ['Discover first', X(b.disc)], ['Find it under', t === 'wonder' ? 'Build, or Town in a peaceful game' : D.CITY_MENU.includes(t) ? 'Town' : D.WALL_MENU.includes(t) ? 'Defence' : 'Build'], ['Size', `${b.sz} by ${b.sz} tiles`], COUNTS(b.age).includes(t) && b.age < 5 && ['Counts toward', 'The ' + AGES[b.age + 1]], ['Building', b.time + ' seconds for one villager'], ['Health', b.hp.toLocaleString('en')], b.pop && ['Room for', b.pop + ' people'], b.gar && [t === 'library' ? 'Desks for scholars' : 'Shelter for', b.gar], b.atk && ['Attack', `${b.atk}, range ${b.rng} tiles`], (b.trains || t === 'market') && ['Trains', and((b.trains || ['trader']).map(U))], techs.length && ['Upgrades', and(techs.map(k => (TECHS[k].to ? link('ages', TECHS[k].n) : T(k))))], b.charm && ['Comfort', `${CHARMS[b.charm]}, for homes nearby`]])}
-${b.disc ? 'Peaceful games only. ' : ''}${b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]] and [[comforts|happy homes]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
+${b.disc ? 'Peaceful games only. ' : ''}${b.marvel ? 'See [[wonders|building wonders]].' : t === 'library' ? 'See [[library|what libraries do]] and [[comforts|happy homes]].' : b.charm && b.charm !== 'market' ? 'See [[comforts|happy homes]].' : t === 'market' ? 'See [[trade|trade routes]] and [[market|buying and selling]].' : t === 'house' ? 'See [[houses|population]], [[comforts|happy homes]] and [[homes|homes that grow]].' : t === 'farm' ? 'See [[farms|farms]].' : t === 'tc' ? 'See [[ages|moving to the next age]].' : D.WALL_MENU.includes(t) ? 'See [[defend|defending your town]].' : 'See [[building|building and repairing]].'}` };
   }
   function techPage(t) {
     const q = TECHS[t], next = Object.keys(TECHS).filter(k => TECHS[k].req === t);
@@ -599,7 +680,7 @@ See [[upgrades|upgrades]].` };
     return { id: 'd-' + t, g: 'ref', kind: 'd', icon: q.ic, n: q.n, k: 'discovery discover study knowledge' + (q.opens ? ' ' + q.opens.map(b => BUILDINGS[b].n).join(' ') : ''), t: `
 ${q.d}
 ${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[5]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
-Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
+${t === 'roads' ? 'This works everywhere, on [[roads|roads you lay]] and off them. ' : ''}Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
   }
   const table = (head, l) => [row(...head)].concat(l).join('\n');
   const LISTS = [
@@ -688,6 +769,6 @@ ${Object.values(PERKS).map(p => `- **${p.n}:** ${p.d}`).join('\n')}` },
     return (a ? '… ' : '') + W.slice(a, a + 18).map(w => (is(w) ? `<mark>${esc(w)}</mark>` : esc(w))).join(' ') + (a + 18 < W.length ? ' …' : '');
   }
 
-  const GUIDE = { GROUPS, ALL, byId, label, html, text, search, snippet, path, COUNTS, XP, common: ['wonders', 'levels', 'trade', 'comforts', 'library', 'ages', 'win', 'discoveries', 'friends', 'gather', 'explore', 'mapmove'] };
+  const GUIDE = { GROUPS, ALL, byId, label, html, text, search, snippet, path, COUNTS, XP, common: ['wonders', 'levels', 'trade', 'comforts', 'homes', 'library', 'ages', 'win', 'discoveries', 'friends', 'gather', 'explore', 'mapmove'] };
   if (inNode) module.exports = GUIDE; else root.GUIDE = GUIDE;
 })(typeof window !== 'undefined' ? window : globalThis);
