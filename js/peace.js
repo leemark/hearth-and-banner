@@ -12,6 +12,7 @@
   const getProjects = () => root.PROJECTS || require('./projects.js');
   const { UNITS, BUILDINGS, DISC, BOOKS } = D, { hyp, atan2 } = D.EXACT;
   const TALES = () => root.STORIES || (inNode ? require('./stories.js') : null);
+  const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
   const STEPS = [0, 20, 50, 85], RANK = ['Strangers', 'Good neighbours', 'Friends', 'Allies'];
   const WHO = { 'Lady Ysolde': 'ysolde', 'Baron Hask': 'hask', 'Queen Maerwen': 'maerwen' };
@@ -29,6 +30,7 @@
     { id: 'trade', n: 'Merchant town', t: 'Earn 3,000 gold from trade routes', now: (s, p = 0) => [Math.floor(s.peace.earned[p]), 3000], win: 'Your coins are taken everywhere and your carts are known on every road.' },
     { id: 'renown', n: 'A town of renown', t: 'Reach 800 renown', now: (s, p = 0) => [Math.floor(s.peace.fame[p]), 800], win: 'They sing about your town in places you have never heard of.' },
     { id: 'works', n: 'Works of a lifetime', t: 'Finish two great projects', now: (s, p = 0) => [getProjects().finished(s, p).length, 2], win: 'Children who carried stones for the first stage bring their own children to see the last. Your town will be remembered for this.' },
+    { id: 'world', n: 'The edge of the map', t: 'Chart all nine lands across the sea', now: (s, p = 0) => [getVoyages().charted(s, p), Object.keys(D.LANDS).length], win: 'There is no blank place left on your chart. Somewhere on every shore there is a child who can point to where your town is.' },
   ];
   const met = (g, s, p) => { if (g.ok) return g.ok(s, p); const [a, b] = g.now(s, p); return b > 0 && a >= b; };
 
@@ -177,7 +179,7 @@
       const l = others(s, p).filter(q => s.players[q].level && E.met[q] && !E.want[q] && friend(s, p, q) < 100), age = s.players[p].age; E.next = s.tick + (100 + s.rand() * 60) * SEC;
       if (l.length) { const q = l[s.rand() * l.length | 0], r = D.RES[s.rand() * (age > 1 ? 4 : 2) | 0], n = 50 + 25 * age; E.want[q] = { r, n, until: s.tick + 240 * SEC }; say(s, p, q, `${ASK[r]} Could you spare ${n} ${D.RES_NAME[r].toLowerCase()}?`); s.emit('want', { q, p }); }
     }
-    TALES().run(s, p, E);
+    TALES().run(s, p, E); getVoyages().run(s, p);
     for (const g of GOALS) if (!E.won[g.id] && met(g, s, p)) { E.won[g.id] = s.tick; s.emit('peacewin', { id: g.id, p, n: Object.keys(E.won).length }); }
   }
   function neighbour(s, P) { // rivals keep a couple of traders on the road

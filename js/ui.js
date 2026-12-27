@@ -66,6 +66,8 @@
     star: '<path fill="#f3c44a" d="M16 2l4 10 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z"/>',
     hands: '<path fill="#e8bd92" d="M2 12l7-4 7 3 7-3 7 4-3 9-8 7c-2 1-4 1-6 0l-8-7z"/><path d="M16 11l-5 5c2 2 4 1 6-1l7 7M12 23l2 2M16 21l3 3" stroke-width="1.4"/><path fill="#4f7fb4" d="M1 10l5-3 3 11-4 2z"/><path fill="#d8432b" d="M31 10l-5-3-3 11 4 2z"/>',
     flask: '<path fill="#e9dfc6" d="M12 3h8v3h-1v7l8 13c1 2 0 4-2 4H7c-2 0-3-2-2-4l8-13V6h-1z"/><path fill="#4f8fb4" d="M10.500 19h11l4.500 7c1 2 0 3-1 3H7c-1 0-2-1-1-3z" stroke-width="1"/><circle cx="14" cy="24" r="1.6" fill="#e9f4f6" stroke-width="1"/><circle cx="19" cy="22" r="1.1" fill="#e9f4f6" stroke-width="1"/>',
+    ship: '<path fill="#8c5630" d="M3 21h26l-4 8H8z"/><path fill="#f1e6cf" d="M15 3c-7 4-9 9-10 15h10zM18 6c5 3 8 7 9 12h-9z"/><path d="M16.500 2v19" stroke="#8c5630" stroke-width="2.2"/><path fill="#d8432b" d="M17 2h6l-2 2 2 2h-6z" stroke-width="1"/>',
+    compass: '<circle cx="16" cy="16" r="13" fill="#d9a441"/><circle cx="16" cy="16" r="9.500" fill="#f1e6cf"/><path fill="#d8432b" d="m16 7 3.500 9h-7z"/><path fill="#4f7fb4" d="m16 25 3.500-9h-7z"/>',
     gear: '<path fill="#c9a24f" d="M13.500 2h5l.8 4 3 1.200 3.400-2.300 3.400 3.400L26.800 11.700 28 14.700l4 .8v1l-4 .8-1.200 3 2.300 3.400-3.400 3.400-3.400-2.300-3 1.200-.8 4h-5l-.8-4-3-1.200-3.400 2.300-3.400-3.400 2.300-3.400-1.200-3-4-.8v-1l4-.8 1.200-3-2.300-3.400 3.400-3.400 3.400 2.300 3-1.200z"/><circle cx="16" cy="16" r="5" fill="#34182a"/>',
     cannon: '<path fill="#6a6f7e" d="M3 14 25 5l4 7L8 22c-4 1-7-5-5-8z"/><path fill="#d9a441" d="m23 5.500 3-1.500 4.500 8-3 1.500z"/><path fill="#8c5630" d="M4 21h15l3 6H2z"/><circle cx="13" cy="24" r="5.500" fill="#a8683a"/><circle cx="13" cy="24" r="1.6" fill="#22100f"/>',
     musket: '<path fill="#8c5630" d="M2 25 9 17l14-11 2 2.500L12 20l-6 8z"/><path fill="#c9cdd2" d="M13 13 28 2l1.500 2L15 15z"/><path fill="#d9a441" d="m13 13 3-1 1 3-3 1z"/><path d="M13 19c1 2 3 1 3-1" stroke-width="1.5"/>',
@@ -334,7 +336,7 @@
         put(i, { kind: 'make', art: ['u', id, color, age], name: 'Train ' + u.n.toLowerCase(), cost: sim.costOf('u', id), lock: sim.lock(ME, 'u', id), desc: u.d + (touch() ? '' : ' Shift for five.'), stats: unitStats(id), badge: n ? String(n) : '', act: sh => train(done, id, sh ? 5 : 1) });
       });
       if (t === 'house' && HM()) homeCmds(done, order);
-      if (B.project && PJ()) projectCmds(done[0], put, order);
+      if (B.project && PJ()) { projectCmds(done[0], put, order); harbourCmds(done[0], order); }
       let slot = B.trains || t === 'market' ? 5 : 0;
       if (t === 'market') {
         slot = 10;
@@ -426,6 +428,11 @@
     if (S) put(0, { kind: 'make', art: ['b', e.t + n, me().color, Math.max(me().age, S.age)], name: 'Begin ' + small(S.n), cost: S.cost, lock: J.lock(sim, e), desc: S.d, stats: `Stage ${n} of ${J.stages(e).length} · ${S.fame} renown when it stands`, act: () => { if (cmd({ c: 'stage', b: e.id }) === true) snd('place'); } });
     if (e.step != null) order(1, 'men', 'Call five villagers', 'Sends the five nearest, idle ones first. The more who help, the sooner it stands. They go back to their old work afterwards.', () => callFive(e));
     if (!S) order(0, 'grain', 'Hold a feast day', `Sets tables for everybody at your town centre. Brings ${D.FEAST.fame} renown and warms every neighbour you have met. The bigger your town, the more food it takes.`, () => { if (cmd({ c: 'feast' }) === true) snd('click'); }, { cost: J.feastCost(sim, ME), lock: J.feastLock(sim, ME) });
+  }
+  const VG = () => (sim && sim.peace && has('VOYAGES') ? VOYAGES : null);
+  function harbourCmds(e, order) {
+    if (!VG() || e.t !== 'harbour' || !e.stage) return; const l = VG().peek(sim, ME).ships; order(2, 'compass', 'Open the chart', 'Send ships to unknown lands, answer them, and see what they have brought home.' + (touch() ? '' : ' Press L for it anywhere.'), () => chartRoom());
+    l.forEach((v, i) => { const w = VG().view(sim, ME, v.n); order(5 + i, w.ask ? 'scroll' : 'ship', w.name, w.ask ? `They have met something: ${w.ask.title}. They wait for your answer.` : seaWords(w) + '.', () => shipRoom(v.n), { on: !!w.ask, badge: w.ask ? '!' : Math.floor(w.part * 100) + '%' }); });
   }
   function projectHint(e) {
     const J = PJ(), S = J.next(e), T = touch() ? 'tap' : 'right-click';
@@ -612,7 +619,7 @@
   /* ---------- adviser ---------- */
   const own = (t, done) => sim.blds.filter(b => b.p === ME && (!t || t.includes(b.t)) && (!done || b.done)).length;
   // The guide page that says more about each step
-  const MORE = { 'Gather food': 'gather', 'Train villagers until you have 8': 'training', 'Build a house': 'houses', 'Explore with your Captain': 'explore', 'Chop wood': 'gather', 'Build a mill or lumber camp': 'gather', 'Build a barracks': 'b-barracks', 'Advance to the Village Age': 'ages', 'Train an army of 8': 'fight', 'Choose a discovery': 'discoveries', 'Meet a neighbour': 'meet', 'Plant a garden': 'comforts', 'Send out a trader': 'trade', 'Answer a neighbour’s story': 'stories', 'Build a library': 'library', 'Send scholars to the library': 'library', 'Lay a road': 'roads', 'Let a home grow': 'homes', 'Begin a great project': 'projects' };
+  const MORE = { 'Gather food': 'gather', 'Train villagers until you have 8': 'training', 'Build a house': 'houses', 'Explore with your Captain': 'explore', 'Chop wood': 'gather', 'Build a mill or lumber camp': 'gather', 'Build a barracks': 'b-barracks', 'Advance to the Village Age': 'ages', 'Train an army of 8': 'fight', 'Choose a discovery': 'discoveries', 'Meet a neighbour': 'meet', 'Plant a garden': 'comforts', 'Send out a trader': 'trade', 'Answer a neighbour’s story': 'stories', 'Build a library': 'library', 'Send scholars to the library': 'library', 'Lay a road': 'roads', 'Let a home grow': 'homes', 'Send a ship to unknown lands': 'voyages', 'Begin a great project': 'projects' };
   const STEPS0 = [
     ['Gather food', 'Select your villagers, then % the berries or sheep near your town centre.', () => me().stats.gathered.f > 0],
     ['Train villagers until you have 8', 'Select the town centre and train more. Never let it stand idle.', () => sim.units.filter(u => u.p === ME && u.t === 'villager').length >= 8],
@@ -638,6 +645,7 @@
     ['Lay a road', 'Select a house and choose Lay a road from here, or draw one yourself: select a villager, choose Town, then Road.', () => sim.road.some(v => v === ME + 1)],
     ['Let a home grow', 'A house with two comforts and a road becomes a townhouse, once you have a mill and a market. Select one to see what it still needs.', () => HOMES.counts(sim, ME).slice(2).some(Boolean)],
     ['Begin a great project', 'In the Kingdom Age, select a villager and choose Projects. A square, a harbour or gardens grow in four stages, and use the food your farms have saved.', () => sim.blds.some(b => b.p === ME && D.BUILDINGS[b.t].project)],
+    ['Send a ship to unknown lands', 'Raise the first stage of a Grand Harbour, then open its chart (L). Choose a land, a crew and what they carry.', () => { const S = VG() && VG().peek(sim, ME); return !!S && (S.ships.length > 0 || S.logs.length > 0); }],
   ];
   function drawGoals() {
     const el = $('#adviser'), M = CAMPAIGN.byId(sim.mission.id), L = CAMPAIGN.goals(sim), cur = L.find(g => !g.ok && !g.opt && !g.end) || L.find(g => !g.ok && !g.end), small = UI._advSmall;
@@ -713,8 +721,8 @@
   const near1 = n => (Math.round(n * 10) / 10).toFixed(n < 10 ? 1 : 0);
   function makeRealm() {
     const el = $('#realm'); if (!el) return;
-    el.innerHTML = `<button type="button" class="rk">${ic('book')}<span><b></b><i class="pb"><u></u></i></span><kbd>K</kbd></button><button type="button" class="rn">${ic('crown')}<span></span><kbd>N</kbd></button><div class="nbs"></div>`;
-    rl.el = el; rl.k = el.querySelector('.rk'); rl.n = el.querySelector('.rn'); rl.box = el.querySelector('.nbs');
+    el.innerHTML = `<button type="button" class="rk">${ic('book')}<span><b></b><i class="pb"><u></u></i></span><kbd>K</kbd></button><button type="button" class="rn">${ic('crown')}<span></span><kbd>N</kbd></button><div class="nbs sea"></div><div class="nbs"></div>`;
+    rl.el = el; rl.k = el.querySelector('.rk'); rl.n = el.querySelector('.rn'); rl.sea = el.querySelector('.sea'); rl.box = el.querySelector('.nbs:not(.sea)');
     press(rl.k, () => tree()); press(rl.n, () => realm()); tipOn(rl.k, () => PC() && (() => { const id = me().study.cur, T = id && D.DISC[id]; return `<h3>${T ? 'Studying: ' + T.n : 'Nothing is being studied'}<kbd>K</kbd></h3><p>${T ? T.d : 'Open the discoveries and choose what your people should learn.'}</p><p class="st">${near1(sim.peace.rate[ME])} knowledge a minute</p>`; })());
     tipOn(rl.n, () => PC() && `<h3>Your realm<kbd>N</kbd></h3><p>Renown, neighbours and the ways to win.</p>`);
   }
@@ -733,8 +741,9 @@
     if (!rl.el) return; const P = PC(); set(rl.el, 'hidden', !P); if (!P) return;
     const S = me().study, id = S.cur, T = id && D.DISC[id], all = Object.keys(D.DISC).every(k => me().disc[k]), E = sim.peace;
     set(rl.k, 'cls', 'rk' + (!T && !all ? ' idle' : '')); set(rl.k.querySelector('b'), 'text', T ? T.n : all ? 'All discoveries made' : touch() ? 'Discover' : 'Choose a discovery'); set(rl.k.querySelector('u'), 'w', T ? Math.min(100, Math.round((S.got[id] || 0) / T.cost * 100)) + '%' : all ? '100%' : '0%');
-    const asks = Object.keys(my().want).length + (TL() ? STORIES.asks(sim, ME) : 0); set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[ME])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[ME])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
+    const asks = Object.keys(my().want).length + (TL() ? STORIES.asks(sim, ME) : 0) + (VG() ? VG().asks(sim, ME) : 0); set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[ME])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[ME])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
     const l = P.others(sim, ME).filter(q => my().met[q]), h = l.length ? l.map(nbHtml).join('') : '<p class="none">You have not met anybody yet. Send your Captain to explore.</p>';
+    const hs = seaHtml(); if (rl.hs !== hs) { rl.hs = hs; rl.sea.innerHTML = hs; wireSea(rl.sea); }
     if (rl.h !== h) { rl.h = h; const f = document.activeElement, was = f && rl.box.contains(f) && [f.closest('.nb').dataset.q, f.dataset.c || 'tale']; rl.box.innerHTML = h; wireNb(rl.box, drawRealm); if (was) { const n = rl.box.querySelector(`[data-q="${was[0]}"] ${was[1] === 'tale' ? '[data-tale]' : `[data-c=${was[1]}]`}`); if (n) n.focus(); } }
   }
   // The window of a story: what the neighbour says, and the ways to answer. Rules and words are in stories.js.
@@ -748,6 +757,69 @@
     const d = $('#dialog'); paint(d.querySelector('canvas'), 'u', w.t, L.color, 3, w.lv ? { lv: w.lv } : null);
     d.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { if (cmd({ c: 'tale', q, i: +b.dataset.i, at: t.at }) === true) snd('order'); resume(); }));
     const m = d.querySelector('[data-show]'); if (m) m.addEventListener('click', () => { snd('click'); resume(); V().centerOn(j.x, j.y); if (V().ping) V().ping(j.x, j.y, '#ffd76a'); });
+  }
+  /* ---------- great voyages: the chart, fitting out a ship, what it meets, and its log. Rules and words are in voyages.js, pictures in art-voyages.js ---------- */
+  const AV = () => window.ART_VOYAGES, theLand = id => D.LANDS[id].n.replace(/^The /, 'the '), theShip = n => VG().SHIPS[n].replace(/^t/, 'T');
+  let landAt = null, fitAt = null, sailed = null, logSeen = 0, seaTab = 'land'; // land on the chart; what is packed; the answer just given: { n, from }; when the last log was read
+  const seaWords = w => (w.leg === 'out' ? 'On the way to ' : 'Sailing home from ') + theLand(w.to), seaTime = w => time(Math.max(0, w.left));
+  function seaHtml() { // the ships, for the panel at the top right and the realm screen
+    if (!VG() || !VG().harbour(sim, ME) && !VG().peek(sim, ME).ships.length) return ''; const S = VG().peek(sim, ME), row = (n, k, i, t, x, cls) => `<div class="nb ship"><b>${ic('ship')}${theShip(n)}</b><button type="button" class="plain tale ${cls}" data-${k}="${i}">${ic(cls ? 'scroll' : 'compass')}<span>${esc(t)}</span>${x}</button></div>`;
+    return S.ships.map(v => { const w = VG().view(sim, ME, v.n); return row(v.n, 'ship', v.n, w.ask ? w.ask.title : seaWords(w), w.ask ? '' : pct(w.part), w.ask ? 'ask' : ''); }).join('') + (S.logs[0] && S.logs[0].home > logSeen ? row(S.logs[0].n, 'log', 0, `Home from ${theLand(S.logs[0].to)}`, '', 'ask') : '');
+  }
+  function wireSea(box) { box.querySelectorAll('[data-ship]').forEach(b => press(b, () => { snd('click'); shipRoom(+b.dataset.ship); })); box.querySelectorAll('[data-log]').forEach(b => press(b, () => { snd('click'); logRoom(+b.dataset.log); })); }
+  const pictures = d => { const A = AV(); if (!A) return; d.querySelectorAll('canvas[data-sc]').forEach(c => A.scene(c, c.dataset.sc, me().color)); d.querySelectorAll('canvas[data-face]').forEach(c => A.face(c, c.dataset.face)); d.querySelectorAll('canvas[data-find]').forEach(c => A.find(c, c.dataset.find, !!c.dataset.dim)); };
+  const scene = sc => `<canvas class="scene" width="1240" height="400" data-sc="${sc}" aria-hidden="true"></canvas>`, findPic = (id, dim) => `<canvas width="112" height="112" data-find="${id}" ${dim ? 'data-dim="1"' : ''} aria-hidden="true"></canvas>`;
+  const findLi = (id, got) => { const F = D.FINDS[id]; return `<li class="${got ? '' : 'dim'}">${findPic(id, !got)}<span><b>${got ? F.n : { animal: 'An animal', plant: 'A plant', treasure: 'A treasure' }[F.kind]}</b>${got ? `<small>${F.d}</small>` : '<small>Not brought home yet</small>'}</span></li>`; };
+  const cargo = h => VG().HOLD.filter(k => h[k]).map(k => `<i title="${VG().crates(h[k], k)}">${ic(D.CRATES[k].ic)}${h[k]}</i>`).join('') || '<i>empty</i>';
+  function chartRoom(to) {
+    const X = VG(); if (!X) return; if (G().pause) G().pause(true); const S = X.peek(sim, ME), L = D.LANDS, F = X.finds(sim, ME), n = X.charted(sim, ME), all = Object.keys(L), k = Object.keys(F).length; if (to) { landAt = to; seaTab = 'land'; }
+    if (!landAt) landAt = all.find(l => !S.been[l] && !X.lock(sim, ME, l)) || all.find(l => !S.been[l]) || all[0]; const st = l => (S.been[l] ? 'charted' : !L[l].from || L[l].from.some(q => S.been[q]) ? 'open' : 'dark'), T = L[landAt], s = st(landAt), no = X.lock(sim, ME, landAt), title = l => (st(l) === 'dark' ? 'Unknown waters' : L[l].n);
+    const land = `<h3>${title(landAt)}</h3><p>${s === 'dark' ? 'The chart is blank here. Somebody has to find the way first.' : s === 'open' ? T.hint + ' Nobody from your town has been there.' : X.LAND[landAt].again}</p><p class="far">${['', 'Nearby seas', 'Open sea', 'The far ocean'][T.sea]}, about ${time(X.time(T.sea, []) * 2)} there and back</p><ul class="finds">${T.finds.map(f => findLi(f, F[f])).join('')}</ul>${no ? `<p class="why">${esc(no)}.</p>` : ''}<button type="button" class="big" data-fit ${no ? 'disabled' : 'data-first'}>Fit out a ship</button>`;
+    const got = k ? `<ul class="finds">${Object.keys(D.FINDS).filter(f => F[f]).map(f => findLi(f, 1)).join('')}</ul>` : '<p>Nothing yet. Every land has two things worth bringing home: an animal, a plant or a treasure.</p>';
+    const logs = S.logs.length ? `<div class="logs">${S.logs.map((v, i) => `<button type="button" class="plain" data-log="${i}"><b>${theLand(v.to).replace(/^t/, 'T')}</b><small>${theShip(v.n)}${v.fresh ? ', first landing' : ''}</small></button>`).join('')}</div>` : '<p>No ship has come home yet. Their stories will be kept here.</p>';
+    openDialog('chart', `<h2>The wide world</h2><p class="tn">${n} of ${all.length} lands charted, ${k} of ${Object.keys(D.FINDS).length} finds brought home</p><div class="vmap"><div><div class="cw"><canvas width="1500" height="930" aria-hidden="true"></canvas>${all.map(l => `<button type="button" class="ld ${st(l)}${L[l].at[0] > 76 ? ' edge' : ''}" data-l="${l}" style="left:${L[l].at[0]}%;top:${L[l].at[1]}%" aria-pressed="${l === landAt}" aria-label="${title(l)}${st(l) === 'charted' ? ', charted' : ''}">${st(l) === 'dark' ? '' : `<span>${L[l].n}</span>`}</button>`).join('')}</div>
+      <div class="nbs sea">${seaHtml() || `<p class="none">${X.harbour(sim, ME) ? 'Your ships lie in the harbour.' : 'Ships need a home first. Build a Grand Harbour by the water, in the Kingdom Age: select a villager and choose Projects.'}</p>`}</div></div><section><div class="speeds" role="group" aria-label="What to show">${[['land', 'This land'], ['got', 'Finds'], ['logs', 'Logs']].map(([i, t]) => `<button type="button" data-tab="${i}" aria-pressed="${seaTab === i}">${t}</button>`).join('')}</div><div class="vside">${{ land, got, logs }[seaTab]}</div></section></div><button type="button" class="back" data-a="resume">Back to your town</button>`, 'wide chart');
+    const d = $('#dialog'); if (AV()) AV().chart(d.querySelector('.cw canvas'), { color: me().color, lands: Object.fromEntries(all.map(l => [l, st(l)])), ships: S.ships.map(v => X.view(sim, ME, v.n)) }); pictures(d); wireSea(d);
+    d.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => { snd('click'); chartRoom(b.dataset.l); const f = d.querySelector(`[data-l="${landAt}"]`); if (f) f.focus({ preventScroll: true }); if (innerWidth < 721) d.querySelector('.vside').scrollIntoView({ block: 'nearest' }); })); d.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { snd('click'); seaTab = b.dataset.tab; chartRoom(); d.querySelector(`[data-tab="${seaTab}"]`).focus({ preventScroll: true }); }));
+    const f = d.querySelector('[data-fit]'); if (f) f.addEventListener('click', () => { snd('click'); fitOut(landAt); });
+  }
+  function fitOut(to) { // who goes, and what goes in the hold
+    const X = VG(), V0 = D.VOYAGE, C = D.CREW, sea = D.LANDS[to].sea, st = X.stage(sim, ME), room = V0.hold[st], beds = V0.berths[st], away = X.peek(sim, ME).ships.flatMap(v => v.crew); if (G().pause) G().pause(true);
+    if (!fitAt) fitAt = { crew: [], hold: { food: 0, timber: 1, goods: 1 } }; const f = fitAt; f.crew = f.crew.filter(k => !away.includes(k)).slice(0, beds);
+    const fill = () => { const n = X.need(sea, f.crew); f.hold.food = Math.max(n, f.hold.food); let over = X.HOLD.reduce((t, k) => t + f.hold[k], 0) - room; for (const k of ['goods', 'timber', 'food']) { const m = Math.max(0, Math.min(over, f.hold[k] - (k === 'food' ? n : 0))); f.hold[k] -= m; over -= m; } }; f.hold.food = 0; fill();
+    openDialog('fit', `<h2>To ${theLand(to)}</h2><p class="tn">Everybody comes home again. A good crew only means a better voyage.</p><div class="fout"><section><h3>Crew <small></small></h3><div class="crew">${Object.keys(C).map(k => `<button type="button" data-c="${k}" ${away.includes(k) ? 'disabled' : ''}><canvas width="128" height="128" data-face="${k}" aria-hidden="true"></canvas><span><b>${C[k].n}</b><i>${C[k].who}</i><small>${away.includes(k) ? 'At sea with the other ship' : C[k].d}</small></span><em>${costHtml(C[k].cost)}</em></button>`).join('')}</div></section>
+      <section><h3>Hold <small></small></h3><div class="hold">${X.HOLD.map(k => `<div data-h="${k}">${ic(D.CRATES[k].ic)}<span><b>${D.CRATES[k].n}</b><small>${D.CRATES[k].d}</small></span><div class="stp"><button type="button" data-d="-1" aria-label="One crate of ${D.CRATES[k].n.toLowerCase()} less">−</button><b></b><button type="button" data-d="1" aria-label="One crate of ${D.CRATES[k].n.toLowerCase()} more">+</button></div></div>`).join('')}</div><p class="need"></p><p class="sum"></p><p class="why" role="status"></p><button type="button" class="big" data-first data-go>Set sail</button></section></div><button type="button" class="back" data-chart>Back to the chart</button>`, 'wide fit');
+    const d = $('#dialog'), used = () => X.HOLD.reduce((t, k) => t + f.hold[k], 0); pictures(d);
+    const draw = () => {
+      const h = d.querySelectorAll('h3 small'), n = X.need(sea, f.crew), c = X.price(f.crew, f.hold), m = sim.missing(ME, c); h[0].textContent = `${f.crew.length} of ${beds} berths`; h[1].textContent = `${used()} of ${room} crates`;
+      d.querySelectorAll('[data-c]').forEach(b => { const on = f.crew.includes(b.dataset.c); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('full', !on && f.crew.length >= beds); });
+      d.querySelectorAll('[data-h]').forEach(r => { const k = r.dataset.h; r.querySelector('.stp b').textContent = f.hold[k]; r.querySelector('[data-d="-1"]').disabled = f.hold[k] <= (k === 'food' ? n : 0); r.querySelector('[data-d="1"]').disabled = used() >= room; });
+      d.querySelector('.need').textContent = `They need ${X.crates(n, 'food')}. The voyage takes about ${time(X.time(sea, f.crew) * 2)}, not counting what they meet.`; d.querySelector('.sum').innerHTML = `<b>All together</b><span class="cost">${costHtml(c)}</span>`; d.querySelector('.why').textContent = m ? `You need more ${D.RES_NAME[m].toLowerCase()}.` : ''; d.querySelector('[data-go]').disabled = !!m;
+    }; draw();
+    d.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.c, i = f.crew.indexOf(k); if (i < 0 && f.crew.length >= beds) { d.querySelector('.why').textContent = `There are berths for only ${beds}. Leave somebody at home first.`; return snd('error'); } snd('click'); const was = X.need(sea, f.crew); if (i < 0) f.crew.push(k); else f.crew.splice(i, 1); if (f.hold.food === was) f.hold.food = X.need(sea, f.crew); fill(); draw(); }));
+    d.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { const k = b.closest('[data-h]').dataset.h; f.hold[k] = Math.max(0, f.hold[k] + +b.dataset.d); snd('click'); draw(); }));
+    d.querySelector('[data-chart]').addEventListener('click', () => { snd('click'); chartRoom(); }); d.querySelector('[data-go]').addEventListener('click', () => { if (cmd({ c: 'sail', to, crew: f.crew.slice(), hold: Object.assign({}, f.hold) }) === true) { snd('order'); resume(); } });
+  }
+  const logLi = (e, big) => { const t = VG().entry(e); return t ? `<li><b>${esc(t.n)}</b>${t.did ? `<p class="did">${esc(t.did)}${t.ok ? '' : ' <em>Luck was against them</em>'}</p>` : ''}${t.say ? `<p>${esc(t.say)}</p>` : ''}${t.gain ? `<p class="gain">${esc(t.gain)}</p>` : ''}${big && t.finds && t.finds.length ? `<ul class="finds">${t.finds.map(f => findLi(f, 1)).join('')}</ul>` : ''}</li>` : ''; };
+  function shipRoom(n) { // a ship at sea: a question that waits, what came of the last answer, or how it goes
+    const X = VG(), w = X && X.view(sim, ME, n); if (!w) return chartRoom(); if (G().pause) G().pause(true); const kbd = !touch(), said = sailed && sailed.n === n && sailed.ok ? w.log.slice(sailed.from) : null, crates = c => (c ? `<span class="cost">${X.HOLD.filter(k => c[k]).map(k => `<i class="${w.hold[k] < c[k] ? 'no' : ''}">${ic(D.CRATES[k].ic)}${X.crates(c[k], k)}</i>`).join('')}</span>` : '');
+    const foot = `<div class="aboard"><span class="faces">${w.crew.map(k => `<canvas width="80" height="80" data-face="${k}" title="${D.CREW[k].n}, ${D.CREW[k].who}"></canvas>`).join('') || 'Sailors only'}</span><span class="cost">${cargo(w.hold)}</span></div>`; let body, sc;
+    if (said) { sailed = null; const e = said.map(q => X.entry(q)).find(q => q && q.sc); sc = (e && e.sc) || w.to; body = `<ol class="log one" role="status">${said.map(q => logLi(q, true)).join('')}</ol><div class="col"><button type="button" class="big" data-first data-on>${w.ask ? 'Go on' : 'Sail on'}</button></div>`; }
+    else if (w.ask) { sc = w.ask.sc; body = `<h3>${esc(w.ask.title)}</h3><p class="lead">${esc(w.ask.text)}</p><div class="ans">${w.ask.choices.map((c, i) => `<button type="button" data-i="${c.i}" ${c.lock ? 'disabled' : ''} ${i ? '' : 'data-first'}><b>${kbd ? `<kbd>${i + 1}</kbd>` : ''}${esc(c.t)}</b>${crates(c.cost)}<small>${[c.lock, !c.lock && c.who ? D.CREW[c.who].who + ' can do this' : '', c.gain].filter(Boolean).map(esc).join('. ')}</small></button>`).join('')}</div>${foot}`; }
+    else { sc = 'open'; body = `<p class="lead">${seaWords(w)}. ${w.leg === 'out' ? 'They arrive' : 'They are home'} in about ${seaTime(w)}, if nothing happens on the way.</p><i class="pb"><u style="width:${Math.round(w.part * 100)}%"></u></i>${foot}${w.log.length ? `<h3>The log so far</h3><ol class="log">${w.log.map(q => logLi(q)).join('')}</ol>` : ''}<div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button><button type="button" data-chart>Open the chart</button></div>`; }
+    openDialog('voyage', `${scene(sc)}<h2>${w.name}</h2>${body}`, 'voyage'); const d = $('#dialog'); pictures(d);
+    d.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { const from = w.log.length; if (cmd({ c: 'helm', n, i: +b.dataset.i, at: w.at }) === true) { snd('order'); sailed = { n, from, ok: false }; d.querySelectorAll('.ans button').forEach(x => (x.disabled = true)); } })); // the outcome comes as an event, at once or, with a friend, a moment later
+    const on = d.querySelector('[data-on]'); if (on) on.addEventListener('click', () => { snd('click'); if (w.ask) shipRoom(n); else resume(); }); const c = d.querySelector('[data-chart]'); if (c) c.addEventListener('click', () => { snd('click'); chartRoom(); });
+  }
+  function logRoom(i) { // a voyage that is over
+    const X = VG(), v = X && X.peek(sim, ME).logs[i]; if (!v) return chartRoom(); if (G().pause) G().pause(true); logSeen = Math.max(logSeen, v.home); const g = v.got, L = [v.fresh ? `${D.LANDS[v.to].n} ${/s$/.test(D.LANDS[v.to].n) ? 'are' : 'is'} on your chart now` : '', X.gainText({ fame: g.fame, know: g.know, res: g.res, folk: g.folk }), g.left ? `Back into the stores: ${D.RES.filter(r => g.left[r]).map(r => `${g.left[r].toLocaleString('en')} ${D.RES_NAME[r].toLowerCase()}`).join(', ')}` : ''].filter(Boolean);
+    openDialog('voyage', `${scene(v.to)}<h2>Home from ${theLand(v.to)}</h2>${L.length ? `<p class="lead">${esc(L.join('. '))}.</p>` : ''}${g.finds.length ? `<ul class="finds">${g.finds.filter(f => D.FINDS[f]).map(f => findLi(f, 1)).join('')}</ul>` : ''}<h3>From the ship’s log</h3><p class="by">${theShip(v.n)}, with ${v.crew.length ? v.crew.filter(k => D.CREW[k]).map(k => `${D.CREW[k].who} the ${D.CREW[k].n.toLowerCase()}`).join(', ').replace(/, (?=[^,]*$)/, ' and ') : 'its sailors'}.</p><ol class="log">${v.log.map(q => logLi(q)).join('')}</ol><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button><button type="button" data-chart>Open the chart</button></div>`, 'voyage');
+    pictures($('#dialog')); $('#dialog [data-chart]').addEventListener('click', () => { snd('click'); chartRoom(); }); drawRealm();
+  }
+  function voyageNews(ev) {
+    const small = innerWidth < 821 || innerHeight < 521; if (ev.k === 'said') { if (sailed && sailed.n === ev.n) { sailed.ok = true; if (dialogKind === 'voyage') shipRoom(ev.n); else sailed = null; } return; }
+    if (ev.k === 'sail') { UI.toast(ev.text + ' for ' + theLand(ev.to), 'good'); return; } if (ev.k === 'ask') { if (dialogKind !== 'voyage') UI.toast(ev.text + (small ? '. Answer in your realm.' : '. Answer at the top right.'), 'gold'); return; }
+    if (ev.x != null) lastAlert = { x: ev.x, y: ev.y }; UI.banner(theShip(ev.n) + ' is home', ev.fresh ? `A new land is on your chart: ${theLand(ev.to)}.` : `Back from ${theLand(ev.to)}. Everything has been carried ashore.`, 'good');
   }
   // A neighbour who is a person: give or ask for 100 of anything, and talk.
   function friendBox() {
@@ -766,10 +838,10 @@
     const hc = HOMES.counts(sim, ME), rows = [['Happy homes', E.charm[ME] * .1], ['Townhouses and manors', HOMES.sum(sim, ME, 'fame')], ['Wonders', P.marvels(sim, ME).length * 8], ['Great projects', PROJECTS.raised(sim, ME) * D.PROJECT_FAME], ['Libraries', Math.min(3, sim.own(ME, 'library', true)) * .5], ['Statues', Math.min(4, sim.own(ME, 'statue', true))], ['Shrines', sim.sites.filter(s => s.t === 'shrine' && s.owner === ME).length * 2], ['Friendships', l.reduce((n, q) => n + P.rank(sim, ME, q), 0)], [D.AGES[pl.age], pl.age - 1]].filter(r => r[1] > 0);
     openDialog('realm', `<h2>Your realm</h2><div class="rc"><section><h3>Ways to win</h3><p>Reach any of these. You can keep building afterwards and go for the rest.</p><ol class="ways">${P.GOALS.map(goalLi).join('')}</ol>
       <h3>Renown: ${Math.floor(E.fame[ME])}</h3><p>${rows.length ? 'Every minute brings ' + near1(P.fameRate(sim, ME)) + ': ' + rows.map(r => `${r[0].toLowerCase()} ${near1(r[1])}`).join(', ') + '.' : 'Discoveries, friendships, wonders and happy homes bring renown.'}</p></section>
-      <section><h3>Neighbours</h3><div class="nbs">${l.filter(q => my().met[q]).map(nbHtml).join('')}</div>${friendBox()}${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
+      <section>${VG() && VG().harbour(sim, ME) ? `<h3>Your ships</h3><div class="nbs sea">${seaHtml()}</div><p>${VG().peek(sim, ME).ships.length ? '' : 'They lie in the harbour, ready to sail. '}<button type="button" class="link" data-chart>Open the chart</button></p>` : ''}<h3>Neighbours</h3><div class="nbs">${l.filter(q => my().met[q]).map(nbHtml).join('')}</div>${friendBox()}${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
       <p>Trade visits, gifts, help and the stories you share all warm a friendship. Good neighbours show you their town, friends teach you a craft, and allies share their stores. To become allies, share ${TL() ? STORIES.BOND_NEED : 4} stories with a neighbour first.</p>${boonHtml()}
       <h3>Happy homes: ${E.charm[ME]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p><p>${hc[1]} cottage${hc[1] === 1 ? '' : 's'}, ${hc[2]} townhouse${hc[2] === 1 ? '' : 's'}, ${hc[3]} manor${hc[3] === 1 ? '' : 's'}. With comforts, a road and the right goods, a cottage grows into a townhouse and then a manor.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>${bookBtn('more')}`, 'wide realm');
-    wireNb($('#dialog'), () => realm()); wireFriend($('#dialog'));
+    wireNb($('#dialog'), () => realm()); wireFriend($('#dialog')); wireSea($('#dialog')); const ch = $('#dialog [data-chart]'); if (ch) press(ch, () => { snd('click'); chartRoom(); });
   }
   const boonHtml = () => { const l = Object.keys(me().boons || {}).filter(k => D.BOONS[k]); return l.length ? `<h3>Lasting thanks</h3><ul class="boons">${l.map(k => `<li>${ic(D.BOONS[k].ic)}<span><b>${D.BOONS[k].n}.</b> ${D.BOONS[k].d}</span></li>`).join('')}</ul>` : ''; };
   let treeAt = null;
@@ -790,7 +862,7 @@
   function peaceWon(id) {
     const g = PC().GOALS.find(q => q.id === id), n = Object.keys(my().won).length, E = sim.peace; if (G().pause) G().pause(true);
     openDialog('peacewin', `<h1 class="won">${g.n}</h1><p class="lead">${g.win}</p><p class="tally">${n === 1 ? 'You have won this game' : `That is ${n} of ${PC().GOALS.length} ways to win`}, ${time(sim.tick * dt())} after lighting the first hearth.</p><ol class="ways">${PC().GOALS.map(goalLi).join('')}</ol>
-      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, ME).length} wonders, ${PROJECTS.finished(sim, ME).length} great projects, ${Math.floor(E.earned[ME]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[ME])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button>${told() ? '<button type="button" data-a="film">Watch your town grow</button>' : ''}<button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
+      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, ME).length} wonders, ${PROJECTS.finished(sim, ME).length} great projects, ${VG() ? VG().charted(sim, ME) : 0} lands charted, ${Math.floor(E.earned[ME]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[ME])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button>${told() ? '<button type="button" data-a="film">Watch your town grow</button>' : ''}<button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
   }
 
   /* ---------- dialogs ---------- */
@@ -1016,7 +1088,7 @@
   function guideNow(p) {
     if (!sim || gd.from === 'title') return ''; const [k, id] = [p.kind, p.id.slice(2)], P = PC(), small = t => t[0].toLowerCase() + t.slice(1), say = (t, x) => `<p class="gn"><b>In your game:</b> ${t}${x || ''}</p>`;
     if (p.live === 'captain') { const h = hero(); return h ? say(`your Captain is level ${h.lv || 1}, ${xpNext(h) ? 'with ' + xpText(h) : 'the highest there is'}.`) : ''; }
-    if (p.live) { const g = P && P.GOALS.find(q => q.id === p.live); if (!g) return ''; const [a, b] = g.now(sim, ME), n = `${a.toLocaleString('en')} of ${b.toLocaleString('en')}`; return say({ wonders: `${n} wonders finished.`, learning: `${n} discoveries made.`, friends: `allies with ${n} neighbour${b === 1 ? '' : 's'}.`, trade: `${n} gold earned from trade.`, renown: `${n} renown.`, works: `${n} great projects finished.` }[p.live]); }
+    if (p.live) { const g = P && P.GOALS.find(q => q.id === p.live); if (!g) return ''; const [a, b] = g.now(sim, ME), n = `${a.toLocaleString('en')} of ${b.toLocaleString('en')}`; return say({ wonders: `${n} wonders finished.`, learning: `${n} discoveries made.`, friends: `allies with ${n} neighbour${b === 1 ? '' : 's'}.`, trade: `${n} gold earned from trade.`, renown: `${n} renown.`, works: `${n} great projects finished.`, world: `${n} lands charted.` }[p.live]); }
     if (k === 'd') { if (!P) return say('there are no discoveries in this kind of game.'); const T = me(), l = P.lock(sim, ME, id); return T.disc[id] ? say('your people know this.') : T.study.cur === id ? say('your people are studying this now.') : (T.study.plan || []).includes(id) ? say('your people are working toward this.') : say(esc(l ? small(l) + '.' : 'ready to study.'), ` <button type="button" class="plain" data-study="${id}">${l ? 'Work toward it' : 'Study it now'}</button>`); }
     if (!'ubt'.includes(k || '-') || id === 'hero' || id === 'wolf') return '';
     if (id === 'trader' && !P) return say('there are no traders in this kind of game.');
@@ -1120,7 +1192,7 @@
       talk = []; talkEnd = 0; talkOf = null; $('#talk').hidden = true;
       sim = s; ME = (s && s.me) || 0; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
-      cap.k = ''; cap.last = 1; rl.h = null; treeAt = null; if (sim && !G().demo) UI.update(sim);
+      cap.k = ''; cap.last = 1; rl.h = rl.hs = null; treeAt = null; landAt = null; sailed = null; fitAt = null; logSeen = sim && VG() && VG().peek(sim, ME).logs[0] ? VG().peek(sim, ME).logs[0].home : 0; if (sim && !G().demo) UI.update(sim);
     },
     update(s) { if (s && s !== sim) { UI.setSim(s); return; } if (!sim || G().demo) return; drawTop(); refresh(); drawAdviser(); tickTalk(); drawCheats(); },
     toast(text, kind) {
@@ -1130,7 +1202,7 @@
     },
     banner(head, sub, kind) { const b = $('#banner'); b.hidden = true; void b.offsetWidth; b.className = kind || ''; b.innerHTML = `<b>${esc(head)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; b.hidden = false; clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 4200); },
     event(ev) {
-      if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'tale', 'ping', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
+      if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'tale', 'voyage', 'ping', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
       switch (ev.e) {
         case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
         case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;
@@ -1146,6 +1218,7 @@
         case 'stage': { const S = D.PROJECTS[ev.t].stages[ev.n - 1], n = D.BUILDINGS[ev.t].n; if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.last ? n + ' is complete' : S.n, ev.last ? S.d + ' Now you can hold feast days.' : S.d, 'good'); } else if (my().met[ev.p] && ev.last) UI.toast(`${names(ev.p)} has finished a great project: ${n}`, 'gold'); break; }
         case 'feast': if (mineEv) UI.banner('A feast day', 'The tables are set at your town centre, and everybody is welcome.', 'good'); else if (my().met[ev.p]) UI.toast(names(ev.p) + ' holds a feast day', 'gold'); break;
         case 'tale': UI.toast(ev.k === 'ask' ? ev.text + '. Answer under their name' + (innerWidth < 821 || innerHeight < 521 ? ' in your realm.' : '.') : ev.text, ev.k === 'ask' ? 'gold' : 'good'); break;
+        case 'voyage': voyageNews(ev); break;
         case 'met': if (ev.x != null) lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); break;
         case 'friends': UI.banner(ev.text, ev.gift, 'good'); break;
         case 'thanks': UI.toast(ev.text, 'good'); break;
@@ -1179,8 +1252,8 @@
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
-      if (dialogKind === 'tale' && /^[1-9]$/.test(k)) { const b = $('#dialog').querySelectorAll('.ans button')[k - 1]; if (b && !b.disabled) b.click(); return true; }
-      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'guide') closeGuide(); else if (dialogKind === 'book') BOOK.close(); else if (['pause', 'tree', 'realm', 'tale', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' || (dialogKind === 'towns' && document.body.classList.contains('title')) ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
+      if (['tale', 'voyage'].includes(dialogKind) && /^[1-9]$/.test(k)) { const b = $('#dialog').querySelectorAll('.ans button')[k - 1]; if (b && !b.disabled) b.click(); return true; }
+      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'guide') closeGuide(); else if (dialogKind === 'book') BOOK.close(); else if (dialogKind === 'fit') chartRoom(); else if (['pause', 'tree', 'realm', 'tale', 'chart', 'voyage', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' || (dialogKind === 'towns' && document.body.classList.contains('title')) ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;
@@ -1199,6 +1272,7 @@
         case 'k': if (!PC()) return false; tree(); return true;
         case 'n': if (!PC()) return false; realm(); return true;
         case 'j': if (!told()) return false; book(); return true;
+        case 'l': if (!VG()) return false; chartRoom(); return true;
         case 'Enter': if (!NT()) return false; talkBox(); return true;
         case 'p': if (G().pause) G().pause(!G().paused, true); drawTop(); return true;
         case 'y': { const h = hero(); pickHero(h && (V().sel || []).length === 1 && V().sel[0] === h.id); return true; }

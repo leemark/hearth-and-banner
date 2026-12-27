@@ -6,7 +6,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
   const SKY = root.SKY || require('./sky.js');
   const ST = root.STORIES || (inNode ? require('./stories.js') : null);
@@ -80,13 +80,14 @@ To get there, finish two different buildings of the ${AGES[4]}. In a peaceful ga
 Rivals can reach this age too, though not in the [[campaign|story campaign]]. Rivals on Easy never train soldiers with guns and do not build bastions.` },
     { id: 'win', g: 'start', n: 'Ways to win', ask: 'How do I win?', k: 'victory goal objective finish end game conquest wonder', t: `
 ## Peaceful games
-Reach any one of these six. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
+Reach any one of these seven. You can keep building afterwards and go for the rest. Press \`N\` to see how far along you are.
 - **A golden age:** work through the [[discoveries|discoveries]] to the last one.
 - **City of wonders:** finish three of the seven [[wonders|wonders]].
 - **One table:** become [[friends|allies]] with every neighbour.
 - **Merchant town:** earn 3,000 gold from [[trade|trade routes]].
 - **A town of renown:** reach 800 [[renown|renown]].
 - **Works of a lifetime:** finish two [[projects|great projects]].
+- **The edge of the map:** chart all nine lands across the sea on [[voyages|great voyages]].
 ## Conquest
 Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too.
 ## Last stand
@@ -147,6 +148,7 @@ Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fin
 | \`U\` \`I\` \`O\` | War cry, Earthbreaker, Hearthlight |
 | \`K\` | Discoveries, in a peaceful game |
 | \`N\` | Your realm: neighbours, renown, ways to win |
+| \`L\` | The chart: ships, unknown lands and what they brought home, in a peaceful game |
 | \`.\` and \`,\` | Next idle villager, next idle soldier |
 | \`H\` | Town centre |
 | \`G\` | Town bell, unless a button on show uses G |
@@ -259,7 +261,7 @@ A good order of things:
 4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
 5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]], and [[roads|lay roads]] so that they can [[homes|grow]].
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]], or begin a [[projects|great project]].
-Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|six ways to win]]. Pick the one you enjoy.
+Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|seven ways to win]]. Pick the one you enjoy.
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
     { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
@@ -277,7 +279,7 @@ Each finished wonder also brings 60 renown at once and 8 a minute, and pleases t
 ${and(['archive', 'orchard', 'exchange'].map(B))} all belong to the ${AGES[3]}, so you do not need a later age. ${X('architecture')} makes building 40% faster, but it does need the ${AGES[4]}.
 ## In a conquest game
 There is one [[b-wonder|Wonder]], in the ${AGES[4]}. Finish it and hold it for four minutes to win. It is under **Build**, and rivals will come for it.` },
-    { id: 'projects', g: 'peace', n: 'Great projects', ask: 'What are great projects?', live: 'works', k: 'great project projects landmark landmarks stage stages phase cathedral square church harbour harbor port ship ships boat boats dock pier lighthouse water gardens park orangery late game food too much food spend use feast day feasts big build works of a lifetime', t: `
+    { id: 'projects', g: 'peace', n: 'Great projects', ask: 'What are great projects?', live: 'works', k: 'great project projects landmark landmarks stage stages phase cathedral square church harbour harbor port ship boat dock pier lighthouse water gardens park orangery late game food too much food spend use feast day feasts big build works of a lifetime', t: `
 Great projects are landmarks that a town builds over a long time. Each one stands in four stages, and every stage changes how your town looks and what it can do. They are what the food of a large town is for. **Two finished projects win** a peaceful game.
 1. Reach the ${AGES[3]} and learn the discovery the project needs.
 2. Select a villager, press **Great projects** (\`X\`), choose one and click the map. This is the first stage, and it is built like any other building.
@@ -291,9 +293,32 @@ Every stage also brings renown: ${and(PROJECTS.cathedral.stages.map(S => S.fame)
 ## Pleasing homes
 A project is a [[comforts|comfort]] for the homes around it, and reaches ${PROJECT_REACH} tiles further with every stage. Later stages count as other kinds of comfort too, and the great bells please every home in your town. The panel shows how many homes it pleases.
 ## A place for the harbour
-While you place the ${B('harbour')}, golden tiles show where its middle can go. If there are none, explore until you find a lake or a coast. Its pier and its ships look for the open water by themselves.
+While you place the ${B('harbour')}, golden tiles show where its middle can go. If there are none, explore until you find a lake or a coast. Its pier and its ships look for the open water by themselves. From the first stage on, its ships can sail on [[voyages|great voyages]].
 ## Feast days
 Once a project is finished, select it and press **Hold a feast day**. It costs ${FEAST.head} food for everybody in your town, and at least ${FEAST.least.toLocaleString('en')}. It brings ${FEAST.fame} [[renown|renown]] at once and warms your friendship with every neighbour you have met. You can hold one every ${FEAST.wait / 60} minutes.` },
+    { id: 'voyages', g: 'peace', n: 'Great voyages', ask: 'How do I send ships to unknown lands?', live: 'world', k: 'voyage voyages sail sailing sails ship ships boat boats sea seas ocean explore unknown land lands island islands chart map of the world crew captain sailor pilot cook carpenter naturalist merchant storyteller hold crate crates cargo supplies food timber trade goods treasure treasures animal animals plant plants puffin goat pony fox tortoise find finds log kittiwake evening star harbour l key', t: `
+Ships from your ${B('harbour')} sail to lands that nobody at home has ever seen. They bring back treasures, new plants and animals, and a map of the wider world. **Chart all nine lands** and you have won a peaceful game.
+1. Raise the first stage of a ${B('harbour')}. See [[projects|great projects]].
+2. Press \`L\`, or select the harbour and press **Open the chart**. Choose a land with a **?** and press **Fit out a ship**.
+3. Choose who goes and what they carry, then press **Set sail**.
+4. When the ship meets something, it shows at the top right, and in your realm (\`N\`). Press it and choose what to do.
+**Nothing can go badly wrong.** Every ship comes home, nobody is lost, and a ship waits for your answer as long as you like. The sailors live at the harbour, so no villager leaves town.
+## Crew
+| Who | Costs | What they do |
+${Object.keys(CREW).map(k => row(`**${CREW[k].n}**, ${CREW[k].who}`, cost(CREW[k].cost), CREW[k].d)).join('\n')}
+Each of them also has answers that nobody else can give.
+## What to carry
+${Object.keys(CRATES).map(k => `- **${CRATES[k].n}** (${cost(CRATES[k].cost)} a crate): ${low(CRATES[k].d[0]) + CRATES[k].d.slice(1)}`).join('\n')}
+Food and timber that are left over go back into your stores. A ship needs ${VOYAGE.food.slice(1).join(', ').replace(/, (\d+)$/, ' or $1')} crates of food, depending on how far it goes. If it uses some up on the way, the voyage only takes longer. Trade goods bring ${VOYAGE.sell.slice(1).join(', ').replace(/, (\d+)$/, ' or $1')} gold a crate, more the further you go.
+## Further out
+| Stage of the harbour | Crates | Crew | Ships | Reaches |
+${PROJECTS.harbour.stages.map((S, i) => row(S.n, VOYAGE.hold[i + 1], VOYAGE.berths[i + 1], VOYAGE.ships[i + 1], ['Nearby seas', 'Nearby seas', 'The open sea', 'The far ocean'][i])).join('\n')}
+Most lands can only be found once a nearer one is on your chart.
+## What they bring home
+Every land has two finds. You can take one on each visit, or both with a naturalist aboard when one of them is alive, or for ${VOYAGE.both} crates of trade goods. Animals wander about your town, plants grow by your doors and gardens, and treasures stand at the town centre.
+| Find | Kind | What it does |
+${Object.keys(FINDS).map(f => row(FINDS[f].n, FINDS[f].kind[0].toUpperCase() + FINDS[f].kind.slice(1), FINDS[f].d)).join('\n')}
+The chart (\`L\`) keeps your finds and the logs of your last voyages.` },
     { id: 'discoveries', g: 'peace', n: 'Discoveries', ask: 'How do discoveries work?', k: 'discover research study learn tech tree technology science knowledge k key book idea golden age', live: 'learning', t: `
 Discoveries are the tree of ${Object.keys(DISC).length} ideas in a peaceful game. They cost knowledge, which comes in by itself.
 1. Press \`K\`, or the book at the top right.
@@ -319,6 +344,7 @@ ${BOOKS ? `| [[library|Scholars]] in libraries | ${D.SCHOLAR} each, up to ${D.SC
 | ${X('tally')} | 2 |
 | ${B('glasshouse')} | 5 |
 | The tall ships of the ${B('harbour')} | 6 |
+| ${and(['lanternvine', 'tea'].map(f => FINDS[f].n))} from [[voyages|great voyages]] | ${FINDS.lanternvine.fx[0].know} and ${FINDS.tea.fx[0].know} |
 On top of that, ${X('philosophy')} adds 15%, ${X('method')} 20%, the ${B('archive')} 40%, the ${B('observatory')} 25% and the finished ${B('watergarden')} 10%.
 A good plan is ${X('tally')}, then ${X('writing')}, then three libraries.` },
     { id: 'library', g: 'peace', n: 'What libraries do', ask: 'What do libraries do?', k: 'library libraries scholar scholars study book books write writing knowledge use purpose for inside', t: `
@@ -469,6 +495,8 @@ Renown is how well known your town is. **800 renown wins** a peaceful game. It n
 | Finishing a wonder | 60 |
 | Finishing a stage of a great project | ${PROJECTS.cathedral.stages.map(S => S.fame).join(', ').replace(/, (\d+)$/, ', then $1')} |
 | A feast day | ${FEAST.fame} |
+| Charting a new land on a [[voyages|voyage]] | ${VOYAGE.fame.slice(1).join(', ').replace(/, (\d+)$/, ' or $1')} |
+| Bringing home a find | ${Math.min(...Object.values(FINDS).map(f => f.fame))} to ${Math.max(...Object.values(FINDS).map(f => f.fame))} |
 | A new step of friendship | 15, 30, then 45 |
 | Meeting a neighbour | 15 |
 | A discovery | 5 to 25, more for later ones |
@@ -649,6 +677,10 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 | It has to stand beside open water | The ${B('harbour')} needs a shore. Golden tiles show where it can go |
 | Begin the next stage first | Select the [[projects|great project]] and press **Begin**, then send villagers |
 | Nobody is working on it | Your villagers are elsewhere. Press **Call five villagers** |
+| Nobody knows the way yet | Chart the land it names first. See [[voyages|great voyages]] |
+| Too far for your ships | Raise the next stage of the ${B('harbour')} |
+| They need at least … crates of food | Put more food aboard, or take a cook |
+| The ship … Answer at the top right | A ship on a [[voyages|voyage]] waits for you. Press its line there, or in your realm (\`N\`) |
 | Finish a great project first | [[projects|Feast days]] need one that stands complete |
 | Everybody is still full | One feast day every ${FEAST.wait / 60} minutes |
 | You have not met them yet | [[meet|Find their town]] first |

@@ -34,6 +34,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | Seven more ideas at the University | The owner asked for a few more University discoveries. Which ones was a judgement call |
 | 27th | A new opening screen | The owner asked for it to look more professional. One long form became a short menu and a page for a new game, the wood and rivets went, and a grown town replaced two computer players starting out, whose raiders, health bars and black map corners showed. The town is laid out by hand in `front.js` |
 | 27th | Day and night, seasons and weather | Asked how to make the game more epic, the owner chose three additions, to be built one after another: this living world, then great voyages from the Grand Harbour, then an illustrated story of your town |
+| 27th | Great voyages | The second of those three additions. The owner asked for ships from the Grand Harbour to unknown lands, with a crew and supplies to choose, choices along the way, and treasures, plants, animals and maps to bring home. The rest were judgement calls, below |
 
 ## Choices behind the rules
 
@@ -56,6 +57,12 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **Two finished projects win, not three,** so that somebody without a shore nearby is not left out.
 - **Computer neighbours do not build projects,** so the landmarks on the map are yours.
 - **The pier and the ships are only drawn.** There are no boats to command. Real ships would need their own rules for moving on water.
+- **Voyages cannot fail.** No ship sinks and nobody is lost, a ship waits for ever for an answer, and too little food costs only time. Luck decides how good an outcome is, never whether there is one.
+- **The sailors live at the harbour,** and the Captain stays at home, so sending a ship never takes hands from the town.
+- **Voyages happen on a chart, not on the map.** Ships on the map would need water that joins up, which many maps do not have. The ship you see leaving is only drawn.
+- **Charting all nine lands is a seventh way to win.** It needs a complete harbour and about nine voyages of two to three minutes. In bot games it comes after the other wins, and the times of those did not change.
+- **Computer neighbours do not sail,** so the discoveries are yours.
+- **Finds bring small, lasting help** (3 to 10 per cent), so that no single one has to be fetched first. Some bring only renown, and are there to be looked at.
 - **Taking up a road gives no wood back,** and dragging along it is the only way. There is no separate tool.
 - **Townspeople are not part of the rules.** Counting them as people would slow the sim and could make shared worlds differ.
 - **The sky is scenery only.** Night, rain and winter change nothing in the rules, for the same reason that homes never shrink. A harvest that failed or soldiers who saw less far would punish a town for the calendar.
