@@ -70,6 +70,13 @@
   });
   BUILDINGS.chapel.charm = 'faith'; BUILDINGS.market.charm = 'market'; BUILDINGS.wonder.charm = 'art'; BUILDINGS.wonder.marvel = 1; BUILDINGS.university.charm = 'learning';
   const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful', company: 'a coffee house' };
+  /* Homes in peaceful games: cottage, townhouse, manor. To become one: age, comforts near, a road, a building that makes each of
+     the goods, and the cost once. What it brings: pop (more room than a house has), know (knowledge) and fame (renown) a minute. */
+  const HOMES = [null, { n: 'Cottage' },
+    { n: 'Townhouse', age: 2, comforts: 2, goods: { bread: 'mill', cloth: 'market' }, cost: { f: 100, g: 60 }, time: 20, pop: 2, know: .1, fame: .1 },
+    { n: 'Manor', age: 3, comforts: 4, goods: { bread: 'mill', cloth: 'market', books: 'library' }, cost: { f: 350, g: 250 }, time: 35, pop: 5, know: .3, fame: .3 }];
+  const HOME_KEEP = { f: 300, g: 200 }; // homes growing by themselves leave this much in the stores
+  const ROAD = { n: 'Road', cost: { w: 2 }, speed: 1.25, max: 60 }; // cost of one tile, how much faster people walk on it, longest stretch drawn at once
   const CITY_MENU = ['garden', 'fountain', 'statue', 'library', 'archive', 'orchard', 'exchange', 'observatory', 'wonder', 'coffee', 'glasshouse', 'opera'];
 
   // Discoveries of a peaceful game. tier = age that allows it (one more than the last age: only what it needs), row = place in the tree, cost = knowledge.
@@ -238,6 +245,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, CITY_MENU, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

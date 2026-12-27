@@ -311,6 +311,7 @@
   function sails(ctx, x, y, angle, color, age) { const kg = g, a = Math.max(1, Math.min(5, age || 1)), key = color + a; let k = inks[key]; if (!k) { const kA = A, kT = T; A = a; T = hex(color || '#2f74d8'); k = inks[key] = sailInk(); A = kA; T = kT; } g = ctx; const p = P(HUB[0], HUB[1], HUB[2]); g.save(); g.translate(x + p[0], y + p[1]); drawSails(angle, k); g.restore(); g = kg; }
 
   /* ---------- the buildings ---------- */
+  const BLOOM = [[236, 120, 110], [250, 220, 120], [240, 236, 226]];
   const B = {
     house(v) {
       const w = .82, h = .8, sx = v === 1;
@@ -324,6 +325,30 @@
         gable('x', x0, y0, x1, y1, w, h, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6) }); chimney(1, 1, .11, 1.42, 1.86);
         if (v) { logPile(1.0, 1.7, .34, 2, .06, 'x'); pot(.5, 1.8, [180, 96, 60], .9); } else { bush(.5, 1.8, 6, [250, 220, 120]); bush(.8, 1.84, 4.5, [250, 220, 120]); sack(1.8, 1.0); }
       }
+    },
+    townhouse(v) { // a cottage that has done well: two storeys, narrow and tall
+      const w = 1.32, up = (n, t) => (W, H) => { for (let i = 0; i < n; i++) { const x = W * (i + .5) / n - 3; win(x, 5.5, 6, 7.5, { sh: n < 3 }); if (!t || i !== t - 1) win(x, H - 14.5, 6, 7.5); } rect(0, H * .52, W, 1.6, A >= 3 ? mul(stoneCol(), 1.12) : DWOOD); if (t) door(W * (t - .5) / n - 4, 8, 15, H, { team: 1, open: 0 }); };
+      if (v === 1) {
+        const [x0, y0, x1, y1] = [.42, .3, 1.58, 1.66]; floorShade(x0, y0, x1, y1);
+        box(x0, y0, x1, y1, 0, w, wallTex(), 0, up(2, 1), up(2)); gable('y', x0, y0, x1, y1, w, .78, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6.5) }); chimney(.82, .72, .11, 1.7, 2.34);
+        bed(1.62, .35, 1.84, 1.6, BLOOM); bush(.4, 1.84, 5, [236, 120, 110]); pot(1.5, 1.84, [180, 96, 60], .9);
+      } else {
+        const [x0, y0, x1, y1] = [.32, .42, 1.68, 1.58]; floorShade(x0, y0, x1, y1);
+        box(x0, y0, x1, y1, 0, w, wallTex(), 0, up(3, v ? 1 : 2), up(2)); gable('x', x0, y0, x1, y1, w, .76, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6.5) }); chimney(v ? .7 : 1.3, 1, .11, 1.7, 2.34);
+        if (v) { bush(1.2, 1.82, 5.5, [250, 220, 120]); bush(1.5, 1.8, 4.5); } else { bed(.34, 1.64, .84, 1.86, BLOOM); bed(1.2, 1.64, 1.66, 1.86, BLOOM); }
+      }
+    },
+    manor(v) { // the best address in town: a hall with a wing, dormers and a clipped front garden
+      const w = 1.42, face = (n, t) => (W, H) => { for (let i = 0; i < n; i++) { const x = W * (i + .5) / n - 3; win(x, 5.5, 6, 8.5, { gilt: 1, sh: n < 4 }); if (!t || i !== t - 1) win(x, H - 16, 6, 9, { gilt: 1 }); } rect(0, H * .5, W, 1.8, A >= 3 ? mul(stoneCol(), 1.16) : LWOOD); if (t) { const x = W * (t - .5) / n; door(x - 4.5, 9, 17, H, { gilt: 1, team: 1, arch: 1 }); } };
+      const dormer = x => { box(x, 1.02, x + .3, 1.42, w + .1, w + .38, gableTex(), 0, (W, H) => win(W / 2 - 1.8, 1.4, 3.6, 4.4)); gable('y', x, .94, x + .3, 1.42, w + .38, .2, { ov: .04 }); };
+      const [x0, y0, x1, y1] = v === 1 ? [.2, .24, 1.8, 1.36] : [.2, .28, 1.74, 1.38]; floorShade(x0, y0, x1, y1);
+      box(x0, y0, x1, y1, 0, w, wallTex(), 0, face(v === 1 ? 5 : 4, v === 1 ? 3 : 2), face(2));
+      if (v === 1) hip(x0, y0, x1, y1, w, .72); else gable('x', x0, y0, x1, y1, w, .8, { deco: (W, H) => win(W / 2 - 2.5, H * .45, 5, 6.5, { gilt: 1 }) });
+      if (v === 1) { dormer(.62); dormer(1.08); } else dormer(.42);
+      chimney(v === 1 ? .5 : .45, .8, .11, 1.8, 2.5); chimney(1.45, .8, .11, 1.8, 2.5);
+      if (v !== 1) { const a = 1.12, b = 1.72; floorShade(a, 1.3, b, 1.66); box(a, 1.3, b, 1.66, 0, 1.2, wallTex(), 0, (W, H) => { win(W / 2 - 3.5, 5, 7, 8, { gilt: 1 }); win(W / 2 - 3.5, H - 15, 7, 9, { gilt: 1 }); }, (W, H) => win(W / 2 - 2, H * .4, 4, 7)); gable('y', a, 1.1, b, 1.66, 1.2, .5, { ov: .08, deco: (W, H) => win(W / 2 - 2, H * .45, 4, 5) }); }
+      const green = [58, 104, 52]; for (const [a, b, c, d] of v === 1 ? [[.2, 1.8, .82, 1.88], [1.18, 1.8, 1.8, 1.88]] : [[.14, 1.8, .5, 1.88], [.86, 1.8, 1.8, 1.88]]) box(a, b, c, d, 0, .15, plain(green), mul(green, 1.25));
+      if (v === 1) { bed(.24, 1.5, .8, 1.74, BLOOM); bed(1.2, 1.5, 1.76, 1.74, BLOOM); } else { bed(.18, 1.5, .5, 1.74, BLOOM); if (v) bush(1.0, 1.6, 5, [236, 150, 170]); else pot(1.02, 1.62, [180, 96, 60], .9); }
     },
     tc() {
       yard(.25, 2.0, 3.75, 3.75); yard(2.4, .3, 3.75, 2.2); floorShade(.35, .35, 2.65, 2.2);
@@ -768,6 +793,8 @@
   const META = {
     tc: { h: 3.95, mass: [[.35, .35, 2.65, 2.2, 1.15], [2.5, .45, 3.4, 1.35, 2.05]], flag: [[2.95, .9, 3.95]], sh: 2.3 },
     house: { h: 2, mass: [[.35, .35, 1.65, 1.65, .82]], smoke: [[1, 1, 1.96]], sh: 1.4 },
+    townhouse: { h: 2.5, mass: [[.35, .4, 1.65, 1.6, 1.32]], smoke: [[1, .95, 2.4]], sh: 1.9 },
+    manor: { h: 2.8, mass: [[.2, .28, 1.76, 1.38, 1.42]], smoke: [[1.45, .8, 2.56], [.47, .8, 2.56]], sh: 2.1 },
     mill: { h: 2.7, mass: [[.5, .5, 1.45, 1.45, 1.35]], sh: 2 },
     lumber: { h: 1.6, mass: [[.3, .32, 1.7, 1.0, .92]], sh: 1.1 },
     mine: { h: 1.6, mass: [[.3, .3, 1.4, 1.05, .82]], sh: 1.1 },
@@ -799,8 +826,8 @@
     wonder: { h: 7.1, mass: [[.6, .6, 4.4, 4.4, 1.2], [1.0, 1.0, 4.0, 4.0, 2.4]], sh: 4.6 },
   };
   const NEST = new Set(['castle', 'wonder', 'archive', 'orchard', 'observatory', 'glasshouse', 'opera']); // drawn as one mass inside another
-  const MIN_AGE = { tower: 2, wall: 2, gate: 2, castle: 3, wonder: 4, siege: 3, range: 2, stable: 2, smithy: 2, market: 2, fountain: 2, library: 2, statue: 3, archive: 3, orchard: 3, exchange: 3, observatory: 4, university: 4, foundry: 4, bastion: 5, coffee: 5, glasshouse: 5, opera: 5 };
-  const SZ = { tc: 4, castle: 4, wonder: 5, house: 2, mill: 2, lumber: 2, mine: 2, tower: 1, palisade: 1, wall: 1, gate: 1 };
+  const MIN_AGE = { townhouse: 2, manor: 3, tower: 2, wall: 2, gate: 2, castle: 3, wonder: 4, siege: 3, range: 2, stable: 2, smithy: 2, market: 2, fountain: 2, library: 2, statue: 3, archive: 3, orchard: 3, exchange: 3, observatory: 4, university: 4, foundry: 4, bastion: 5, coffee: 5, glasshouse: 5, opera: 5 };
+  const SZ = { tc: 4, castle: 4, wonder: 5, house: 2, townhouse: 2, manor: 2, mill: 2, lumber: 2, mine: 2, tower: 1, palisade: 1, wall: 1, gate: 1 };
   const sizeOf = t => (typeof DATA !== 'undefined' && DATA.BUILDINGS[t] ? DATA.BUILDINGS[t].sz : SZ[t]) || 3;
   const cache = new Map();
 
@@ -821,7 +848,7 @@
   function warm(color, age, ms) { const t0 = performance.now(); for (const [t, o] of warmList(age || 1)) { fresh = false; const s = get(t, color, age, o); if (!fresh) continue; if (root.createImageBitmap) createImageBitmap(s.c, 0, 0, 1, 1).then(b => b.close(), () => {}); /* paints it without waiting for the graphics chip */ if (performance.now() - t0 >= (ms || 8)) return false; } return true; }
   function get(type, color, age, o) {
     o = o || {}; if (!META[type]) type = 'house'; color = color || '#2f74d8'; const a = Math.max(MIN_AGE[type] || 1, Math.min(5, age || 1)), prog = o.prog === undefined ? 1 : o.prog, stage = prog >= 1 ? 3 : prog < .33 ? 0 : prog < .66 ? 1 : 2;
-    const farm = type === 'farm', wl = type === 'palisade' || type === 'wall' || type === 'gate', v = type === 'house' ? Math.abs(o.seed | 0) % 3 : 0, food = farm ? Math.round(Math.max(0, Math.min(1, o.food === undefined ? 1 : o.food)) * 6) : 0;
+    const farm = type === 'farm', wl = type === 'palisade' || type === 'wall' || type === 'gate', v = type === 'house' || type === 'townhouse' || type === 'manor' ? Math.abs(o.seed | 0) % 3 : 0, food = farm ? Math.round(Math.max(0, Math.min(1, o.food === undefined ? 1 : o.food)) * 6) : 0;
     const nb = wl ? (o.nb === undefined || o.nb === null ? (o.icon ? 3 : 0) : o.nb & 15) : 0, key = [type, color, farm || type === 'palisade' ? 1 : a, stage, v, food, nb, o.icon ? 1 : 0, type === 'mill' && o.nosails ? 1 : 0].join('|'); let s = cache.get(key); if (s) { cache.delete(key); cache.set(key, s); return s; }
     fresh = true; stamps = {}; noSails = !!o.nosails; const keep = g; s = begin(sizeOf(type), META[type].h); A = a; T = hex(color); bare = false; rnd = rng(strHash(type) + v * 977); paint(type, stage, v, food / 6, nb, o.icon); finish(s); if (o.icon) s = crop(s); g = keep; cache.set(key, s);
     if (cache.size > 420) cache.delete(cache.keys().next().value); return s;

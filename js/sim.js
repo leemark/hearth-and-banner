@@ -9,7 +9,7 @@
   const getMapgen = () => root.MAPGEN || (inNode ? require('./mapgen.js') : null);
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
-  const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null);
+  const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null), getHomes = () => root.HOMES || (inNode ? require('./homes.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
   // Distance from a point to a rectangle.
@@ -57,6 +57,7 @@
     grids() {
       const N = this.W * this.W;
       this.block = new Uint8Array(N); this.nodeAt = new Int32Array(N); this.bldAt = new Int32Array(N); this.gateP = new Uint8Array(N);
+      this.road = new Uint8Array(N); this.roadV = 0; // owner + 1 of the road on each tile, and a number that changes with them (see homes.js)
       for (let i = 0; i < N; i++) if (this.terr[i] === 4) this.block[i] = 1;
       this.pg = new Float32Array(N); this.ps = new Uint32Array(N); this.pc = new Uint32Array(N); this.pf = new Int32Array(N); this.pstamp = 0;
       this.hi = new Int32Array(N * 4 + 8); this.hk = new Float32Array(N * 4 + 8);
@@ -183,7 +184,8 @@
       const b = { id: this.nid++, k: 'b', t, p, x, y, sz: B.sz, hp: done ? s.hp : Math.max(1, s.hp * .05), done: !!done, prog: done ? 1 : 0, queue: [], rally: null, seen: this.fogs[p] ? 1 << p : 0, cd: 0, hurt: -999, nb: 0, nbl: 0 };
       if (B.gar) b.gar = [];
       if (t === 'farm') { b.food = this.farmFood(p); b.worker = 0; }
-      this.ents.set(b.id, b); this.blds.push(b); this.stampB(b, true); return b;
+      this.ents.set(b.id, b); this.blds.push(b); this.stampB(b, true); if (t !== 'gate') for (let j = y; j < y + b.sz; j++) for (let i = x; i < x + b.sz; i++) if (this.road[j * this.W + i]) { this.road[j * this.W + i] = 0; this.roadV++; } // built over
+      return b;
     }
     stampB(b, on) {
       const B = BUILDINGS[b.t];
@@ -412,7 +414,7 @@
         if (!r.pts.length) { u.fail++; u.rt = this.tick + 14; return u.fail > 2 ? -1 : 0; }
         u.path = r.pts; u.ct = this.tick; u.cx = u.x; u.cy = u.y;
       }
-      const w = u.path[u.pi], dx = w[0] - u.x, dy = w[1] - u.y, d = hyp(dx, dy), step = this.us(u.p, u.t).spd * DT * (u.buff > this.tick ? 1.25 : 1);
+      const w = u.path[u.pi], dx = w[0] - u.x, dy = w[1] - u.y, d = hyp(dx, dy), step = this.us(u.p, u.t).spd * DT * (u.buff > this.tick ? 1.25 : 1) * (this.road[(u.y | 0) * this.W + (u.x | 0)] ? D.ROAD.speed : 1);
       u.st = 'walk'; if (d > .01) u.f = atan2(dy, dx);
       if (d <= step) {
         u.x = w[0]; u.y = w[1];
@@ -501,6 +503,7 @@
           for (const r of o.r ? [o.r] : D.RES) P.res[r] += D.CHEAT; return true;
         case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
         case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
+        case 'road': case 'lane': case 'grow': case 'stay': return this.peace ? getHomes().cmd(this, p, o) : 'Only in peaceful games';
         case 'patrol': for (const u of U) { const f = this.nearFree(o.x, o.y, p) || [u.x, u.y]; this.give(u, { t: 'patrol', x: f[0], y: f[1], x2: u.x, y2: u.y }, o.q); } return true;
         case 'hold': for (const u of U) { u.hold = !!o.on; if (o.on && u.ord && u.ord.t !== 'attack') this.give(u, null); } return true;
         case 'garrison': {
@@ -807,7 +810,7 @@
     count() {
       for (const P of this.players) { P.pop = 0; P.cap = 0; }
       for (const u of this.units) if (!u.dead && u.t !== 'hero') this.players[u.p].pop++;
-      for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop + (b.t === 'house' && this.peace && this.players[b.p].disc.medicine ? 1 : 0); }
+      for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop + (b.t === 'house' && this.peace && this.players[b.p].disc.medicine ? 1 : 0) + (b.lv ? getHomes().room(b) : 0); }
       for (const P of this.players) P.cap = Math.min(D.POP_MAX, P.cap);
     }
     see() {
@@ -913,13 +916,14 @@
     toJSON() {
       this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission', 'peace']) o[k] = this[k];
       o.terr = Array.from(this.terr).join(''); o.fog = Array.from(this.fogs[0]).join(''); for (const P of this.seers()) if (P.p) (o.fogs = o.fogs || {})[P.p] = Array.from(this.fogs[P.p]).join('');
+      if (this.roadV) { o.roads = []; this.road.forEach((v, i) => { if (v) o.roads.push(i, v); }); }
       o.units = this.units.map(u => Object.assign({}, u, { path: null })); o.blds = this.blds;
       o.nodes = this.nodes.map(n => NODES[n.t].animal ? n : [n.id, n.t, n.x, n.y, n.n]); return o;
     }
     static load(j) {
       if (typeof j === 'string') j = JSON.parse(j); else j = JSON.parse(JSON.stringify(j)); const s = new Sim();
       for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'units', 'blds']) s[k] = j[k];
-      s.terr = Uint8Array.from(j.terr, Number); s.me = 0; s.fogs = [Uint8Array.from(j.fog, Number)]; for (const p in j.fogs || {}) s.fogs[p] = Uint8Array.from(j.fogs[p], Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids();
+      s.terr = Uint8Array.from(j.terr, Number); s.me = 0; s.fogs = [Uint8Array.from(j.fog, Number)]; for (const p in j.fogs || {}) s.fogs[p] = Uint8Array.from(j.fogs[p], Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids(); const R = j.roads || []; for (let i = 0; i < R.length; i += 2) { s.road[R[i]] = R[i + 1]; s.roadV++; }
       s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
       for (const b of s.blds) { s.stampB(b, true); if (BUILDINGS[b.t].gar && !b.gar) b.gar = []; } // libraries in older saves had no desks
       for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);
@@ -932,7 +936,7 @@
   const word = new Float64Array(1), half = new Uint32Array(word.buffer);
   Sim.prototype.hash = function () { // two worlds with the same hash are, for all purposes, the same
     let h = 2166136261; const add = v => { word[0] = +v || 0; h = Math.imul(h ^ half[0], 16777619); h = Math.imul(h ^ half[1], 16777619); };
-    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
+    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.lv) add(b.lv); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
   };
   const SIM = { Sim, DT, load: Sim.load };
   if (inNode) module.exports = SIM; else root.SIM = SIM;

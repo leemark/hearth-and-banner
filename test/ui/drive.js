@@ -19,7 +19,7 @@ addEventListener('load',()=>{const h=location.hash.slice(1);if(h==='demo')return
   VIEW.select([]);K('.','Period');ok('idle',VIEW.sel.length===1);K('h');ok('h',VIEW.sel[0]===tc.id);
   const n=s.units.length;VIEW.select([v[3].id]);K('Delete','Delete');ok('armed',v[3].hp>0);K('Delete','Delete');s.step();ok('deleted',!s.ents.get(v[3].id)||v[3].hp<=0);
   K('p');ok('pause',GAME.paused);K('p');ok('unpause',!GAME.paused);K('Escape','Escape');if(VIEW.sel.length===0&&!GAME.paused)K('Escape','Escape');ok('menu',GAME.paused&&!$('#shade').hidden);
-  $('[data-a=save]').click();ok('save '+$('.note').textContent,GAME.hasSave());$('[data-a=load]').click();ok('load',GAME.sim!==s&&!GAME.paused&&$('#shade').hidden);
+  $('[data-a=save]').click();ok('save '+$('.note').textContent,GAME.hasSave());$('[data-a=towns]').click();$('.towns .here [data-open]').click();$('.towns .here [data-open]').click();ok('load',GAME.sim!==s&&!GAME.paused&&$('#shade').hidden);
   $('#b-menu').click();$('[data-a=resign]').click();$('[data-a=doresign]').click();
   const z=GAME.sim;let k=0;while(!z.over&&k<200){z.step();k++}ok('conquest after '+k+' ticks',z.over);console.log('FLOW1 '+L.join(' | '));setTimeout(()=>{ok('resign over',GAME.sim.over&&!$('#shade').hidden&&/Defeat/.test($('#dialog').textContent));$('[data-a=doquit]').click();ok('title',GAME.demo&&document.body.classList.contains('title'));console.log('FLOW '+L.join(' | '))},4500);return}
  if(h==='bell'||h==='hist'){const L=[],ok=(n,b)=>L.push((b?'ok ':'FAIL ')+n),P=s.players[0],sc=s.units.filter(u=>u.p===0&&u.t!=='villager').map(u=>u.id);

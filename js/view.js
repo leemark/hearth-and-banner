@@ -59,7 +59,7 @@
   function setSim(s) {
     Q.hold = performance.now() + 3000; Q.n = Q.sum = Q.good = Q.cuts = 0; sim = s; ME = (s && s.me) || 0; V.sel = []; V.mode = null; drag = null;
     chunks.clear(); decals.length = 0; parts.length = 0; marks.length = 0; pings.length = 0;
-    hpSeen.clear(); spells.length = floats.length = 0; castAt.clear(); maxCache.clear(); nodeC.clear(); projSeen = new Map(); items.length = 0; nItems = 0;
+    hpSeen.clear(); roadKey = null; spells.length = floats.length = 0; castAt.clear(); maxCache.clear(); nodeC.clear(); projSeen = new Map(); items.length = 0; nItems = 0;
     for (let i = 0; i < 10; i++) groups[i] = null;
     fogC = null; terrC = null; miniC = null; miniAt = -1e9; wallTick = -1; last = 0; shake = 0;
     if (!s) return;
@@ -67,7 +67,7 @@
     if (tc) centerOn(tc.x + (tc.sz || 0) / 2, tc.y + (tc.sz || 0) / 2); else centerOn(s.W / 2, s.W / 2);
     cam.z = zoomTo = 1; zoomAt = null;
   }
-  function fresh() { hpSeen.clear(); maxCache.clear(); projSeen = new Map(); wallTick = -1; } // the same world, sent again
+  function fresh() { hpSeen.clear(); maxCache.clear(); projSeen = new Map(); wallTick = -1; roadKey = null; } // the same world, sent again
   function centerOn(x, y) { cam.x = x; cam.y = y; zoomAt = null; clampCam(); }
   function clampCam() { if (!sim) return; cam.x = clamp(cam.x, 0, sim.W); cam.y = clamp(cam.y, 0, sim.W); }
   function toWorld(sx, sy) {
@@ -138,14 +138,16 @@
   function attempt(fn) { try { return fn(); } catch (e) { if (!attempt.said) { attempt.said = 1; console.error('art error', e); } return null; } }
   const millOff = () => { const A = root.ART_BUILDINGS, o = A && A.sails && fxOf('mill').sails; return o && o.length ? (Array.isArray(o[0]) ? o : [o]) : null; };
   function bSprite(t, p, prog, seed, food, nb) {
-    const A = root.ART_BUILDINGS, col = colorOf(p), sz = D.BUILDINGS[t].sz;
+    const A = root.ART_BUILDINGS, col = colorOf(p), sz = (D.BUILDINGS[t] || D.BUILDINGS.house).sz;
     prog = prog >= 1 ? 1 : Math.floor(prog * 12) / 12;
     return A && attempt(() => A.get(t, col, ageOf(p), t === 'mill' && prog === 1 && millOff() ? { prog, seed, food, nb, nosails: true } : { prog, seed, food, nb })) || phBuilding(t, col, prog, sz);
   }
   function farmFull(b) {
     const base = D.BUILDINGS.farm.food; return clamp(Math.ceil((b.food == null ? base : b.food) / base * 5) / 5, 0, 1);
   }
-  const bldSprite = b => bSprite(b.t, b.p, b.done ? 1 : Math.min(.99, b.prog || 0), b.id, b.t === 'farm' ? farmFull(b) : 1, D.BUILDINGS[b.t].wall || b.t === 'gate' ? wallBits(b.x, b.y, b.p) : 0);
+  // A house looks like what it has grown into; while it grows, the next one stands in scaffolding.
+  const HOME = [null, 'house', 'townhouse', 'manor'], artOf = b => (b.t === 'house' && (b.lv || b.grow) ? HOME[Math.min(3, (b.lv || 1) + (b.grow ? 1 : 0))] : b.t);
+  const bldSprite = b => bSprite(artOf(b), b.p, b.grow ? .8 : b.done ? 1 : Math.min(.99, b.prog || 0), b.id, b.t === 'farm' ? farmFull(b) : 1, D.BUILDINGS[b.t].wall || b.t === 'gate' ? wallBits(b.x, b.y, b.p) : 0);
   const nodeC = new Map();
   function nodeSprite(n) {
     if (animal(n)) return nodeArt(n); let c = nodeC.get(n.id);
@@ -196,10 +198,10 @@
     return (j(x - 1, y) ? 1 : 0) | (j(x + 1, y) ? 2 : 0) | (j(x, y - 1) ? 4 : 0) | (j(x, y + 1) ? 8 : 0);
   }
   // quarter-resolution alpha mask of a sprite, for picking and occlusion
-  const topOf = it => Math.max(it.y - it.s.ay, it.y + it.e.sz * 8 - (it.e.done ? shadowHeight(it.e.t) * 27 + (it.e.t === 'palisade' || it.e.t === 'wall' ? -2 : 12) : it.e.sz * 8 * (1 + (it.e.prog || 0)))); // where a building's roof ends
+  const topOf = it => Math.max(it.y - it.s.ay, it.y + it.e.sz * 8 - (it.e.done ? shadowHeight(artOf(it.e)) * 27 + (it.e.t === 'palisade' || it.e.t === 'wall' ? -2 : 12) : it.e.sz * 8 * (1 + (it.e.prog || 0)))); // where a building's roof ends
   function solid(it, ix, iy) { // rough outline of the sprite; reading its real pixels back would stall the graphics chip
     const s = it.s;
-    if (it.k === 'b') { const dx = Math.abs(ix - it.x), half = it.e.sz * TW, H = shadowHeight(it.e.t) * 26 * (it.e.done ? .8 : .3); return dx < half * .9 && iy > it.y - H + dx * .42 && iy < it.y + it.e.sz * 32 - dx * .5; }
+    if (it.k === 'b') { const dx = Math.abs(ix - it.x), half = it.e.sz * TW, H = shadowHeight(artOf(it.e)) * 26 * (it.e.done ? .8 : .3); return dx < half * .9 && iy > it.y - H + dx * .42 && iy < it.y + it.e.sz * 32 - dx * .5; }
     const ex = (ix - it.x) / (s.w * .4), ey = (iy - (it.y - s.ay + s.h * .42)) / (s.h * .38); return ex * ex + ey * ey < 1;
   }
   const tints = new WeakMap();
@@ -383,6 +385,7 @@
       case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === ME) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
       case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
       case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'university', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
+      case 'grown': { const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 26); break; }
       case 'book': { const b = sim.ents.get(ev.b); if (b && vis) shimmer(b, b.sz * 12); break; }
       case 'marvel': if (ev.p === ME || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
       case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
@@ -461,7 +464,7 @@
     for (let i = 0; i < nItems; i++) {
       const it = items[i], e = it.e;
       if (it.k === 'b') {
-        const H = shadowHeight(e.t) * (e.done ? 1 : e.prog || 0); if (H <= 0) continue;
+        const H = shadowHeight(artOf(e)) * (e.done ? 1 : e.prog || 0); if (H <= 0) continue;
         const m = e.sz > 1 ? .12 * e.sz / 2 : 0, a = e.x + m, b = e.y + m, c = e.x + e.sz - m, d = e.y + e.sz - m, pts = [], ox = H * 23, oy = H * 2.5, q = Math.max(0, .5 - m) * .5;
         for (const [px, py] of [[a, b], [c, b], [c, d], [a, d]]) pts.push([isoX(px, py), isoY(px, py)]);
         for (const [px, py] of [[a + q, b + q], [c - q, b + q], [c - q, d - q], [a + q, d - q]]) pts.push([isoX(px, py) + ox, isoY(px, py) + oy]);
@@ -469,6 +472,7 @@
       } else if (it.k === 'u') { const t = e.t; if (isSiege(t)) ell(it.x + 8, it.y + 1, 29, 12); else if (isCav(t)) ell(it.x + 6, it.y + 1, 17, 6.5); else ell(it.x + 5, it.y + .5, 10.5, 4); }
       else if (e.t === 'tree') { const k = e.y * W + e.x; if (!(at && at[k + 1] && at[k + W] && at[k + W + 1])) ell(it.x + 11, it.y + 1, 21, 7.5); } // deep in a forest the ground is out of sight
       else if (it.k === 's') { const q = SITE_R[e.t] || 20; ell(it.x + q * .2, it.y + 1, q * .8, q * .32); }
+      else if (it.k === 'f') { if (e.a > .5) ell(it.x + 5 * e.k, it.y + .5, 10.5 * e.k, 4 * e.k); }
       else if (animal(e)) ell(it.x + 3, it.y + .5, 9, 3.6); else ell(it.x + 6, it.y + 2, 20 * (.5 + .5 * Math.min(1, e.n / (e.max || e.n || 1))), 8);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = .27; ctx.drawImage(shC, 0, 0, w * 2, h * 2); ctx.globalAlpha = 1; ctx.setTransform(S, 0, 0, S, OX, OY);
@@ -539,7 +543,7 @@
   let animT = 0;
   function sails(x, y, p, a) { const o = millOff(); if (o) for (const f of o) { ctx.save(); attempt(() => root.ART_BUILDINGS.sails(ctx, x + f[0], y + f[1], a, colorOf(p), ageOf(p))); ctx.restore(); } }
   function buildingLife(it, live) {
-    const b = it.e, fx = fxOf(b.t), col = colorOf(b.p), room = parts.length < 420;
+    const b = it.e, fx = fxOf(artOf(b)), col = colorOf(b.p), room = parts.length < 420;
     if (b.done) {
       if (b.t === 'mill') sails(it.x, it.y, b.p, animT * .8 + hash(b.id, 5) * 6);
       if (fx.flag) for (const f of fx.flag) banner(it.x + f[0], it.y + f[1], col, now / 1000 + hash(b.id, 3) * 9, b.sz > 3 ? 19 : 15, b.sz > 3 ? 11 : 9);
@@ -630,7 +634,8 @@
     it.k = k; it.e = e; it.s = s; it.x = x; it.y = y; it.d = d; it.cov = false; return it;
   }
   const inView = (s, x, y) => x - s.ax < vx1 && x - s.ax + s.w > vx0 && y - s.ay < vy1 && y - s.ay + s.h > vy0;
-  function collect() {
+  function folkSprite(o) { const A = root.ART_UNITS, F = root.FOLK, n = frames(o.st); return A && attempt(() => A.get('villager', F.LOOKS[o.look], o.age, o.f, o.st, Math.floor((animT + o.look * .13) * (o.st === 'walk' ? 6.4 / o.k : 2)) % n, { v: o.look })); }
+  function collect(live) {
     nItems = 0; farms.length = 0; const rev = sim.revealed || !sim.fog, W = sim.W;
     for (const b of sim.blds) {
       if (b.p !== ME && !rev && !sim.saw(b)) continue;
@@ -654,6 +659,9 @@
       if (u.p !== ME && !rev && sim.fog[(y | 0) * W + (x | 0)] < 2) continue;
       add('u', u, unitSprite(u), X, Y, x + y);
     }
+    if (sim.peace && root.FOLK) for (const o of root.FOLK.update(sim, live * ((G() && G().speed) || 1), (x, y) => rev || sim.fog[(y | 0) * W + (x | 0)] === 2)) {
+      const X = isoX(o.x, o.y), Y = isoY(o.x, o.y); if (X < vx0 - 30 || X > vx1 + 30 || Y < vy0 - 10 || Y > vy1 + 50 || (!rev && sim.fog[(o.y | 0) * W + (o.x | 0)] < 2)) continue; const s = folkSprite(o); if (s) add('f', o, s, X, Y, o.x + o.y);
+    }
     order.length = nItems; for (let i = 0; i < nItems; i++) order[i] = items[i];
     order.sort((a, b) => a.d - b.d || a.e.id - b.e.id);
   }
@@ -671,8 +679,8 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; 
     fogStep(dt); inside = [[0, 0], [vw, 0], [0, vh], [vw, vh]].every(c => { const w = toWorld(c[0], c[1]); return w.x > 1 && w.y > 1 && w.x < sim.W - 1 && w.y < sim.W - 1; });
     ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height);
-    drawGround(); collect();
-    const base = () => ctx.setTransform(S, 0, 0, S, OX, OY); base(); ctx.lineJoin = 'round';
+    drawGround(); collect(live);
+    const base = () => ctx.setTransform(S, 0, 0, S, OX, OY); base(); ctx.lineJoin = 'round'; drawRoads();
     for (const f of farms) put(f.s, f.x, f.y);
     drawDecals(live); drawShadows();
     hover();
@@ -689,7 +697,7 @@
       const it = order[i]; if (it.k !== 'u' || it.cov) continue;
       for (let j = i + 1; j < order.length && order[j].d < it.d + 4; j++) { const t = order[j]; if (t.e.t !== 'tree' || Math.abs(t.x - it.x) >= 30) continue; if (solid(t, it.x, it.y - 12)) { it.cov = true; cov++; break; } }
     }
-    for (const it of order) { put(it.s, it.x, it.y); if (it.k === 'b') buildingLife(it, live); else if (it.k === 's') siteLife(it, live); }
+    for (const it of order) { if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } put(it.s, it.x, it.y); if (it.k === 'b') buildingLife(it, live); else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
     drawProj(); drawAbove(); drawParts(live);
     drawFog(); base();
@@ -719,6 +727,30 @@
     }
   }
 
+  /* ---------- roads ---------- */
+  let roads = [], roadKey = null, roadSim = null;
+  const roadMask = (at, x, y) => root.ART_ROADS.DIR.reduce((m, d, i) => m | (at(x + d[0], y + d[1]) ? 1 << i : 0), 0);
+  function drawRoads() {
+    if (!sim.roadV || !root.ART_ROADS) return; const W = sim.W, R = sim.road, A = root.ART_ROADS;
+    if (roadKey !== sim.roadV || roadSim !== sim) { roadKey = sim.roadV; roadSim = sim; roads = []; for (let i = 0; i < R.length; i++) if (R[i]) { const x = i % W, y = (i - x) / W, v = R[i]; roads.push({ x, y, p: v - 1, X: isoX(x, y), Y: isoY(x, y), m: roadMask((a, b) => a >= 0 && b >= 0 && a < W && b < W && R[b * W + a] === v, x, y) }); } }
+    const rev = sim.revealed || !sim.fog; for (const r of roads) if (r.X > vx0 - 50 && r.X < vx1 + 50 && r.Y > vy0 - 50 && r.Y < vy1 + 20 && (rev || r.p === ME || sim.fog[r.y * W + r.x])) put(A.get(r.m, A.look(ageOf(r.p))), r.X, r.Y);
+  }
+  const tileAt = (sx, sy) => { const w = toWorld(sx, sy); return { x: clamp(Math.floor(w.x), 0, sim.W - 1), y: clamp(Math.floor(w.y), 0, sim.W - 1) }; };
+  let homeKey = '', homeOn = [];
+  function roadGhost() { // the stretch being drawn, and which homes have a road that leads somewhere
+    const H = root.HOMES, k = [sim.roadV, sim.blds.length, sim.tick / 20 | 0].join(); if (!H) return;
+    if (k !== homeKey) { homeKey = k; const on = H.linked(sim, ME); homeOn = H.homes(sim, ME).map(b => [b, H.beside(sim, b, on) === 2]); }
+    for (const [b, ok] of homeOn) { diamond(b.x, b.y, b.sz, .05); ctx.strokeStyle = ok ? 'rgba(168,224,106,.8)' : 'rgba(255,214,110,.95)'; ctx.setLineDash(ok ? [] : [6, 5]); ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]); }
+    if (!mouse.in && !drag) return; const at = tileAt(mouse.x, mouse.y), a = drag && drag.road ? drag.road : at, q = H.sketch(sim, ME, a.x, a.y, at.x, at.y), off = q.off && drag && drag.road, set = new Set(q.lay.map(t => t[1] * 4096 + t[0])), A = root.ART_ROADS;
+    for (const [x, y] of q.all) { const ok = set.has(y * 4096 + x), has = sim.road[y * sim.W + x]; if (ok && !off && !has) { ctx.globalAlpha = .75; const s = A.get(roadMask((u, v) => set.has(v * 4096 + u) || (sim.road[v * sim.W + u] === ME + 1), x, y), A.look(ageOf(ME))); ctx.drawImage(s.c, isoX(x, y) - s.ax, isoY(x, y) - s.ay, s.w, s.h); ctx.globalAlpha = 1; } diamond(x, y, 1, -.06); ctx.fillStyle = off ? 'rgba(232,92,54,.5)' : ok || has ? 'rgba(126,214,84,.22)' : 'rgba(232,52,34,.5)'; ctx.fill(); }
+    const n = q.lay.length; caption(off ? 'Takes up this road' : q.off ? 'Drag along a road to take it up' : n ? `${n * D.ROAD.cost.w} wood` : 'A road cannot go here', at.x + .5, at.y + 1, !off && n > 0 && !q.off);
+  }
+  function caption(s, wx, wy, good) { // a line of text under a place on the map
+    const u = 1 / Math.min(1, cam.z), x = isoX(wx, wy), y = isoY(wx, wy) + 20 * u;
+    ctx.font = '700 ' + 15 * u + 'px "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,18,.9)'; ctx.lineWidth = 4 * u; ctx.strokeText(s, x, y); ctx.fillStyle = good ? '#ffe07a' : '#f1e6cf'; ctx.fillText(s, x, y);
+  }
+  function roadTo(sx, sy) { const a = drag.road, b = tileAt(sx, sy); drag = null; if (typeof cmd({ c: 'road', x: a.x, y: a.y, x2: b.x, y2: b.y }) !== 'string') snd('place'); } // the pen stays in hand for the next stretch
+
   /* ---------- placement ghost ---------- */
   function linePath(a, b) { // L-shaped run of tiles, long axis first
     const out = [], dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), xf = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y); let x = a.x, y = a.y; out.push({ x, y });
@@ -739,7 +771,7 @@
     ctx.font = '700 ' + 15 * u + 'px "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,18,.9)'; ctx.lineWidth = 4 * u; ctx.strokeText(s, x, y); ctx.fillStyle = hint.n ? '#ffe07a' : '#f1e6cf'; ctx.fillText(s, x, y);
   }
   function ghost() {
-    const m = V.mode; if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
+    const m = V.mode; if (m && m.m === 'road') return roadGhost(); if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
     const B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t), tiles = B.wall && drag && drag.wall ? linePath(drag.wall, at) : [at], set = new Set(tiles.map(t => t.y * 4096 + t.x));
     tiles.slice().sort((a, b) => a.x + a.y - b.x - b.y).forEach(t => {
       const ok = sim.canPlace(ME, m.t, t.x, t.y);
@@ -761,6 +793,7 @@
       terrain(); if (!miniC || miniC.width !== W) { miniC = mk(W, W); miniC.im = miniC.getContext('2d').createImageData(W, W); } miniAt = now;
       const d = miniC.im.data, f = sim.fog, rev = sim.revealed || !f;
       for (let i = 0; i < W * W; i++) { const v = rev ? 2 : f[i], k = v === 2 ? 1 : v === 1 ? .55 : 0, j = i * 4; d[j] = lerp(DR, terrRGB[j], k); d[j + 1] = lerp(DG, terrRGB[j + 1], k); d[j + 2] = lerp(DB, terrRGB[j + 2], k); d[j + 3] = 255; }
+      if (sim.roadV) for (let i = 0; i < W * W; i++) if (sim.road[i] && (rev || f[i])) { const j = i * 4, k = rev || f[i] === 2 ? 1 : .6; d[j] = lerp(DR, 214, k); d[j + 1] = lerp(DG, 190, k); d[j + 2] = lerp(DB, 140, k); }
       const NC = { tree: [44, 74, 38], gold: [255, 208, 70], stone: [176, 176, 184], berries: [206, 60, 92], sheep: [244, 240, 226], deer: [176, 120, 66] };
       for (const n of sim.nodes) { const i = (n.y | 0) * W + (n.x | 0), v = rev ? 2 : f[i]; if (!v || (v < 2 && animal(n))) continue; const c = NC[n.t], k = v === 2 ? 1 : .6, j = i * 4; if (c) { d[j] = lerp(DR, c[0], k); d[j + 1] = lerp(DG, c[1], k); d[j + 2] = lerp(DB, c[2], k); } }
       miniC.getContext('2d').putImageData(miniC.im, 0, 0);
@@ -841,7 +874,7 @@
     cmd({ c: 'rally', ids: ids(bs), x: p.x, y: p.y, id: ok && ok.k !== 's' ? ok.id : null }); if (ok) flash(ok, GOLD); else mark(p.x, p.y, GOLD); snd('order'); return true;
   }
   function modeClick(sx, sy, shift, onMini) { // non-place modes; true when consumed
-    const m = V.mode; if (!m || m.m === 'place') return false; const w = onMini || toWorld(sx, sy), e = onMini ? null : pick(sx, sy);
+    const m = V.mode; if (!m || m.m === 'place' || m.m === 'road') return false; const w = onMini || toWorld(sx, sy), e = onMini ? null : pick(sx, sy);
     if (m.m === 'amove') { const us = own('u'); if (us.length) { if (foe(e)) smart(e, w, shift); else { cmd({ c: 'amove', ids: ids(us), x: w.x, y: w.y, q: shift }); mark(w.x, w.y, RED); } snd('order'); } }
     else if (m.m === 'patrol') { const us = own('u'); if (us.length) { cmd({ c: 'patrol', ids: ids(us), x: clamp(w.x, .1, sim.W - .1), y: clamp(w.y, .1, sim.W - .1) }); mark(w.x, w.y, GOLD); snd('order'); } }
     else if (m.m === 'garrison') { if (!garrison(e, shift)) { V.say('Choose your town centre, a tower or a castle', 'error'); snd('error'); return true; } }
@@ -931,6 +964,7 @@
     }
     if (e.button) return;
     if (V.mode && V.mode.m === 'place') { drag = { wall: placeTile(p.x, p.y, V.mode.t) }; return; }
+    if (V.mode && V.mode.m === 'road') { drag = { road: tileAt(p.x, p.y) }; return; }
     if (V.mode) { modeClick(p.x, p.y, e.shiftKey); return; }
     drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, sel: true };
   }
@@ -948,6 +982,7 @@
     if (e.button === 1) { mid = null; return; } if (e.button !== 0 || !drag) return;
     if (!active()) { drag = null; return; } const p = pos(e), d = drag;
     if (d.wall) { if (V.mode && V.mode.m === 'place') placeAt(p.x, p.y, e.shiftKey); drag = null; return; }
+    if (d.road) { roadTo(p.x, p.y); return; }
     drag = null; if (d.box) { d.x1 = p.x; d.y1 = p.y; boxSelect(d, e.shiftKey); } else if (d.sel) clickSelect(p.x, p.y, e.shiftKey, e.ctrlKey || e.metaKey);
   }
   /* touch */
@@ -956,13 +991,14 @@
     if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
     if (touches.size > 2) return; mouse.x = p.x; mouse.y = p.y;
     if (V.mode && V.mode.m === 'place') { drag = { touch: true, wall: placeTile(p.x, p.y, V.mode.t) }; return; }
+    if (V.mode && V.mode.m === 'road') { drag = { touch: true, road: tileAt(p.x, p.y) }; return; }
     drag = { touch: true, x0: p.x, y0: p.y, x1: p.x, y1: p.y, px: p.x, py: p.y };
-    hold = setTimeout(() => { if (drag && drag.touch && !drag.pan && !drag.wall) { drag.sel = drag.box = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { } } }, 380);
+    hold = setTimeout(() => { if (drag && drag.touch && !drag.pan && !drag.wall && !drag.road) { drag.sel = drag.box = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { } } }, 380);
   }
   function touchMove(e) {
     if (!touches.has(e.pointerId)) return; const p = pos(e); touches.set(e.pointerId, p); if (!active()) return;
     if (pinch && touches.size >= 2) { const [a, b] = [...touches.values()], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; panPx(pinch.x - x, pinch.y - y); pinch.x = x; pinch.y = y; setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(20, pinch.d), x, y); zoomTo = cam.z; zoomAt = null; return; }
-    mouse.x = p.x; mouse.y = p.y; if (!drag || drag.wall) return;
+    mouse.x = p.x; mouse.y = p.y; if (!drag || drag.wall || drag.road) return;
     if (drag.sel) { drag.x1 = p.x; drag.y1 = p.y; return; }
     if (!drag.pan && Math.hypot(p.x - drag.x0, p.y - drag.y0) > 9) { drag.pan = true; clearTimeout(hold); }
     if (drag.pan) { panPx(drag.px - p.x, drag.py - p.y); drag.px = p.x; drag.py = p.y; }
@@ -970,7 +1006,7 @@
   function touchUp(e) {
     if (!touches.delete(e.pointerId)) return; clearTimeout(hold); if (pinch) { if (!touches.size) pinch = null; drag = null; return; }
     const d = drag, p = pos(e); if (!d || !active()) { drag = null; return; }
-    if (d.wall) { if (V.mode) placeAt(p.x, p.y, false); drag = null; return; } drag = null;
+    if (d.wall) { if (V.mode) placeAt(p.x, p.y, false); drag = null; return; } if (d.road) { roadTo(p.x, p.y); return; } drag = null;
     if (d.sel) { if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) > 8) boxSelect(d, false); return; } if (d.pan) return;
     if (V.mode) { modeClick(p.x, p.y, false); return; }
     const t = pick(p.x, p.y, 14), us = own('u');
@@ -1021,7 +1057,7 @@
     if (!active()) { hov = null; setCur('default'); return; }
     if (!mouse.in || !mouse.onMap || mid || (grab && grab.on) || (drag && drag.box)) { hov = null; return; }
     if (frame % 3 === 0) hov = pick(mouse.x, mouse.y);
-    const m = V.mode; if (m) { setCur(m.m === 'amove' || m.m === 'patrol' ? cursor('attack') : m.m === 'place' ? cursor('build') : cursor('rally')); return; }
+    const m = V.mode; if (m) { setCur(m.m === 'amove' || m.m === 'patrol' ? cursor('attack') : m.m === 'place' || m.m === 'road' ? cursor('build') : cursor('rally')); return; }
     if (!hov) { setCur(cursor('arrow')); return; }
     const us = own('u'), v = us.filter(u => u.t === 'villager');
     if (hov.k === 's' && us.length) { setCur(cursor('rally')); return; }

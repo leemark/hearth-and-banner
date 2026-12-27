@@ -8,6 +8,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
+  const getHomes = () => root.HOMES || require('./homes.js');
   const { UNITS, BUILDINGS, DISC, BOOKS } = D, { hyp, atan2 } = D.EXACT;
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
   const STEPS = [0, 20, 50, 85], RANK = ['Strangers', 'Good neighbours', 'Friends', 'Allies'];
@@ -125,7 +126,7 @@
   // knowledge a minute, with the parts the panel lists
   function sources(s, p) {
     const P = s.players[p], has = t => s.own(p, t, true), L = [['Your people', 3 + P.pop * .12]], add = (n, v) => { if (v) L.push([n, v]); };
-    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1);
+    add('Discoveries', sum(s, p, 'know')); add('Libraries', Math.min(3, has('library')) * 4); add('Scholars', scholars(s, p) * D.SCHOLAR); add('University', Math.min(1, has('university')) * 6); add('Coffee houses', Math.min(3, has('coffee')) * 2); add('Chapels', Math.min(2, has('chapel')) * 1.5); add('Happy homes', s.peace.charm[p] * .1); add('Townhouses and manors', getHomes().sum(s, p, 'know'));
     add('Friendships', others(s, p).reduce((n, q) => n + rank(s, p, q) * 1.5, 0)); const k = mul(s, p, 'knowx'); if (k > 1) add('Wonders and philosophy', L.reduce((n, l) => n + l[1], 0) * (k - 1)); return L;
   }
   const study = (s, p, dt) => {
@@ -148,14 +149,14 @@
 
   function fameRate(s, p) {
     const P = s.players[p], n = t => s.own(p, t, true);
-    return s.peace.charm[p] * .1 + Math.min(3, n('library')) * .5 + Math.min(4, n('statue')) + marvels(s, p).length * 8 + (P.age - 1) + s.sites.filter(t => t.t === 'shrine' && t.owner === p).length * 2 + others(s, p).reduce((k, q) => k + rank(s, p, q), 0);
+    return s.peace.charm[p] * .1 + getHomes().sum(s, p, 'fame') + Math.min(3, n('library')) * .5 + Math.min(4, n('statue')) + marvels(s, p).length * 8 + (P.age - 1) + s.sites.filter(t => t.t === 'shrine' && t.owner === p).length * 2 + others(s, p).reduce((k, q) => k + rank(s, p, q), 0);
   }
 
   /* ---------- once a second ---------- */
   function run(s) {
     const E = s.peace, all = s.players.filter(P => !P.wild && !P.out);
     for (const P of all) {
-      const p = P.p; if ((s.tick / SEC + p) % 5 === 0) charm(s, p); study(s, p, 1); E.fame[p] += fameRate(s, p) / 60; P.res.g += E.charm[p] * .4 / 60;
+      const p = P.p; if ((s.tick / SEC + p) % 5 === 0) charm(s, p); getHomes().run(s, P); study(s, p, 1); E.fame[p] += fameRate(s, p) / 60; P.res.g += E.charm[p] * .4 / 60;
       if (P.level && (s.tick / SEC + p) % 12 === 0) neighbour(s, P);
     }
     for (const u of s.units) if (u.t === 'trader' && !u.ord && !u.went && !u.dead) auto(s, u);
