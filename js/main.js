@@ -30,7 +30,7 @@
   }
 
   const GAME = window.GAME = {
-    sim: null, speed: 1, paused: false, demo: false,
+    sim: null, speed: 1, paused: false, demo: false, show: null, showFilm: show, endFilm: () => endShow(),
     start(o) {
       const seed = o.seed || (Math.random() * 1e9 | 0) + 1, folk = Object.keys(DATA.PEOPLES).filter(k => k !== o.people);
       const players = [{ people: o.people, level: null, name: 'You' }];
@@ -142,10 +142,16 @@
     const h = GAME.home, a = now / 26000, z = VIEW.cam.z, r = innerWidth > 700 ? innerWidth * .19 / z / 64 : 0, u = innerWidth > 700 ? 0 : innerHeight * .2 / z / 32;
     VIEW.cam.x = h.x - r + u + Math.sin(a) * 1.5; VIEW.cam.y = h.y + r + u + Math.cos(a * 1.3) * 1.5;
   }
-  function prime() { // paint the ground in view before the first frame shows
-    const t = performance.now(); for (let i = 0; i < 16 && performance.now() - t < 900; i++) VIEW.draw(1, performance.now(), GAME.sim);
+  /* A film is shown on the map: `show` = { sim: a world to look at, step(ms), gone() }, made by book.js. The real world waits meanwhile, or in
+     a shared world plays on unseen. It has to be stopped before anything else can use the map. */
+  let before = null;
+  function show(w) { before = { x: VIEW.cam.x, y: VIEW.cam.y, z: VIEW.cam.z, on: VIEW.inputOn, sel: VIEW.sel.slice() }; GAME.show = w; VIEW.setSim(w.sim); VIEW.inputOn = false; w.step(0); prime(w.sim); }
+  function endShow(quiet) { const w = GAME.show; if (!w) return; GAME.show = null; w.gone(); if (quiet) return; VIEW.setSim(GAME.sim); Object.assign(VIEW.cam, { x: before.x, y: before.y, z: before.z }); VIEW.inputOn = before.on; VIEW.select(before.sel.filter(id => GAME.sim.ents.has(id))); prime(); }
+  function prime(sim = GAME.sim) { // paint the ground in view before the first frame shows
+    const t = performance.now(); for (let i = 0; i < 16 && performance.now() - t < 900; i++) VIEW.draw(1, performance.now(), sim);
   }
   function use(sim, demo) {
+    endShow(true);
     GAME.sim = sim; GAME.demo = demo; GAME.paused = false; acc = 0; autoAt = performance.now();
     if (has('ART_TERRAIN', 'warm')) ART_TERRAIN.warm(sim, window.SKY ? SKY.at(sim, VIEW.sky).look : null);
     VIEW.setSim(sim); VIEW.inputOn = !demo; UI.setSim(sim); if (!demo) UI.hideMenu();
@@ -155,7 +161,7 @@
     const c = VIEW.cam;
     for (const e of ev) {
       if (e.e === 'raid' || (e.e === 'ping' && (e.p == null || e.p === sim.me))) VIEW.ping(e.x, e.y, e.e === 'ping' ? '#ffd76a' : undefined);
-      VIEW.event(e); if (GAME.demo) continue;
+      if (!GAME.show) VIEW.event(e); if (GAME.demo) continue;
       UI.event(e);
       if (!has('AUDIO', 'event')) continue;
       let vol = 1, pan = 0;
@@ -185,6 +191,7 @@
         if (sim.over && GAME.demo) { GAME.startDemo(); return; }
       }
       events(sim);
+      if (GAME.show) { GAME.show.step(dt); if (GAME.show) VIEW.draw(1, now, GAME.show.sim); bad = 0; return; }
       if (GAME.demo) demoCam(now);
       VIEW.draw(net() ? (GAME.paused ? 1 : part) : GAME.paused ? 1 : Math.min(1, acc / STEP), now, sim);
       if (now - uiAt > 95) { uiAt = now; UI.update(sim); }

@@ -1,0 +1,42 @@
+// node test/saga.js : the story of a town never touches the rules, remembers the town exactly, and has words for everything
+const SIM = require('../js/sim.js'), SAGA = require('../js/saga.js'), D = require('../js/data.js'), PEACE = require('../js/peace.js'), STORIES = require('../js/stories.js'), CAMPAIGN = require('../js/campaign.js');
+let bad = 0; const T = (n, ok, more) => { if (!ok) { bad++; console.log('FAIL ' + n + (more != null ? '  ' + JSON.stringify(more) : '')); } else console.log('ok   ' + n); };
+const world = (mode = 'peace') => new SIM.Sim({ map: 'green', size: 'small', seed: 5, mode, players: [{ level: 'normal', name: 'You' }, { people: 'eshar', level: 'normal', human: true, name: 'Ben' }, { people: 'karhold', level: 'normal', name: 'Baron Hask' }] });
+const run = (s, min) => { for (let i = 0; i < min * 1200; i++) { s.step(); s.ev = []; } return s; }, rich = s => { for (const P of s.players) for (const r in P.res) P.res[r] += 4000; };
+
+// the ghost of a town, set to the present, against the real one
+function same(s, p, g) {
+  const own = s.blds.filter(b => b.p === p && !b.dead), miss = own.filter(b => { const q = g.ents.get(b.id); return !q || q.t !== b.t || q.x !== b.x || q.y !== b.y || q.done !== b.done || (b.done && ((q.stage || 0) !== (b.stage || 0) || (b.t === 'house' && q.lv !== (b.lv || 1)))); });
+  const roads = []; for (let i = 0; i < s.road.length; i++) if ((s.road[i] === p + 1) !== (g.road[i] === p + 1)) roads.push(i);
+  return { ok: !miss.length && g.blds.length === own.length && !roads.length && g.players[p].age === s.players[p].age, miss: miss.map(b => b.t), n: [g.blds.length, own.length], roads: roads.length };
+}
+
+const s = world(); rich(s); run(s, 7); const half = JSON.stringify(s); run(s, 6);
+{ const two = SIM.load(half), three = SIM.load(half), free = SIM.load(half), was = JSON.parse(half).saga[0]; free.saga = null; for (const w of [two, three, free]) run(w, 3); // a saved copy forgets paths, so only copies can be compared
+  T('a saved town goes on with its story', JSON.stringify(two.saga) === JSON.stringify(three.saga) && two.saga[0].b.length > was.b.length && JSON.stringify(two.saga[0].m.slice(0, was.m.length)) === JSON.stringify(was.m)); T('the rules are the same without it', free.hash() === two.hash()); }
+{ const a = JSON.stringify(s); for (const p of [0, 1]) { const g = SAGA.ghost(s, p), f = SAGA.film(s, p); SAGA.pages(s, p, 'Oakhaven'); for (let k = 0; k <= 1.001; k += .01) g.seek(f.at(k));
+    const now = same(s, p, g); T(`player ${p}: the last picture of the film is the town of today (${now.n[0]} buildings)`, now.ok && now.n[0] > 15, now); const L = s.saga[p]; T(`player ${p}: homes, trees and roads are remembered`, L.b.some(r => r.length > 7) && L.cut.length > 20 && L.road.length > 5, [L.b.filter(r => r.length > 7).length, L.cut.length, L.road.length]);
+    g.seek(0); T(`player ${p}: it begins with a town centre and the whole forest`, g.blds.length === 1 && g.blds[0].t === 'tc' && g.nodes.length > s.nodes.filter(n => !D.NODES[n.t].animal).length && !g.road.some(v => v) && g.players[p].age === 1);
+    g.seek(f.end); T(`player ${p}: jumping back and forth arrives at the same town`, same(s, p, g).ok); T(`player ${p}: the film runs forward from beginning to end`, f.at(0) === 0 && Math.abs(f.at(1) - f.end) < 1e-6 && f.marks.every((m, i) => (!i || m.k >= f.marks[i - 1].k) && Math.abs(f.at(m.k) - m.t) < .01) && f.secs >= 16 && f.secs <= 75); }
+  T('looking changes nothing in the world', JSON.stringify(s) === a); T('it takes little room', JSON.stringify(s.saga[0]).length < 9000, JSON.stringify(s.saga[0]).length); }
+{ const b = s.blds.find(b => b.p === 0 && b.t === 'house'), t = Math.floor(s.tick / 20); s.killB(b, -1); s.flush(); run(s, .1); const r = s.saga[0].b.find(r => r[0] === b.id), g = SAGA.ghost(s, 0); g.seek(t); const was = g.ents.has(b.id); g.seek(g.end); T('a house that is gone was there before', r[6] >= t && was && !g.ents.has(b.id)); }
+
+// towns from before the story was written
+{ const j = JSON.parse(JSON.stringify(s)); delete j.saga; const o = SIM.load(j), again = SIM.load(JSON.stringify(o)); T('an older town is given a story', !!o.saga && o.saga[0].old > 0 && o.saga[0].m.some(m => m[1] === 'pen'));
+  T('and keeps it', JSON.stringify(again.saga) === JSON.stringify(o.saga)); T('without a change to the rules', o.hash() === s.hash()); const g = SAGA.ghost(o, 0); g.seek(g.end); T('its film ends with the town of today', same(o, 0, g).ok, same(o, 0, g)); T('its moments are in order', o.saga[0].m.every((m, i, l) => !i || m[0] >= l[i - 1][0]));
+  run(o, 1); T('and it goes on from there', o.saga[0].m.length >= again.saga[0].m.length); }
+
+// words for everything that can happen
+{ const w = world(), L = w.saga[0], id = w.blds.find(b => b.p === 0).id, all = [];
+  for (const t of Object.keys(D.BUILDINGS)) all.push(['first', t, id]); for (const a of [2, 3, 4, 5]) all.push(['age', a]); for (const t of Object.keys(D.BUILDINGS).filter(t => D.BUILDINGS[t].marvel)) all.push(['marvel', t, id], ['marvel', t, id, '~']);
+  for (const t of D.PROJECT_MENU) for (const n of [1, 2, 3, 4]) all.push(['stage', t, n, id]); for (const q of [1, 2]) all.push(['met', q], ['friends', q, 2], ['friends', q, 3], ['beaten', q]); for (const t in STORIES.ALL) all.push(['tale', t, 2]); for (const t of ['bridge', 'beacon']) all.push(['raised', t, 20, 20]);
+  for (const t in D.DISC) all.push(['found', t]); for (const t in D.BOOKS) all.push(['book', t]); for (const g of PEACE.GOALS) all.push(['won', g.id]); for (const t of ['chest', 'camp', 'ruin']) all.push(['loot', t]); for (const n of [25, 50, 75, 100, 125]) all.push(['folk', n]);
+  for (const n of [1, 5, 12]) all.push(['wave', n, 12]); for (const t in D.LANDS || {}) all.push(['voyage', t, 1], ['voyage', t, 0]); all.push(['road', 900], ['grown', 2, id], ['grown', 3, id], ['feast'], ['shrine'], ['level'], ['fell'], ['raid'], ['fallen'], ['pen'], ['over', 'conquest', 0], ['over', 'conquest', 1]);
+  const kinds = new Set(all.map(m => m[0])); T('every kind of moment is tried', Object.keys(SAGA.TELL).every(k => k === 'founded' || (k === 'voyage' && !D.LANDS) || kinds.has(k)), [...kinds]); const odd = [];
+  for (const m of all) for (const seed of [1, 2, 3]) for (const name of ['Oakhaven', '']) { w.seed = seed; L.m = [[0, 'founded'], [40, ...m]]; const l = SAGA.pages(w, 0, name), q = l.filter(p => p.t === 40), text = l.map(p => p.h + p.x + p.date + (p.notes || []).map(n => n[1]).join()).join(); if ((!q.length && m[1] !== 'golden') || /undefined|NaN|\[object|[{}]|\bnull\b| {2}|\.\.| {1}\./.test(text) || /[.!?] [a-z]/.test(text.replace(/” [a-z]/g, ''))) odd.push([m, text.slice(-160)]); }
+  T(`${all.length} moments have words`, !odd.length, odd.slice(0, 4)); }
+
+// other kinds of game
+{ const c = CAMPAIGN.create({ id: 'embers', level: 'normal' }); run(c, .2); T('a mission has no story of its own', c.saga === null && SIM.load(JSON.stringify(c)).saga === null);
+  const w = new SIM.Sim({ map: 'green', size: 'small', seed: 3, players: [{}, { level: 'easy' }] }); run(w, .5); for (const b of w.blds) if (b.p === 0) w.killB(b, -1); for (const u of w.units) if (u.p === 0) w.killU(u, -1); w.flush(); w.judge(); run(w, .2); const l = SAGA.pages(w, 0, 'Oakhaven'), f = SAGA.film(w, 0), g = SAGA.ghost(w, 0); g.seek(f.end); T('a town that falls has a last page, and is last seen standing', l[l.length - 1].kind === 'over' && g.blds.length > 0, [l.map(p => p.kind), g.blds.length]); }
+console.log(bad ? bad + ' failed' : 'all well'); process.exit(bad ? 1 : 0);
