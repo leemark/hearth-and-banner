@@ -76,6 +76,13 @@ Rare, but the fifth age touched: `AGES` and the `ageN` upgrade in `data.js`; the
 
 The rules, orders and events are under "Neighbour stories" in [CONTRACT.md](../CONTRACT.md).
 
+## A land, something at sea, a find (great voyages)
+
+- **Something at sea:** an entry in `SEA` in `js/voyages.js`. `sea` is the nearest and furthest sea where it can happen, `sc` a scene in `SCENES` (`js/art-voyages.js`). Give it at least one answer that needs neither crew nor crates, and let every answer bring something.
+- **A land:** `LANDS` in `data.js` (its place on the chart, how far it is, what has to be charted first, two finds), its words in `LAND`, a scene with its id in `SCENES` and a small picture in `ISLE`. The number nine is written out in the README, in the goal in `peace.js` and in `docs/DECISIONS.md`.
+- **A find:** `FINDS` in `data.js`, with the effects of upgrades in `fx`, and a drawing in `THINGS`. Animals need a pace in `SLOW` (`js/folk.js`). The guide lists it by itself.
+- `node test/voyages.js` plays every answer. Look at the pictures in `test/voyages/sheet.html`.
+
 ## A map, a people, a level of difficulty
 
 - **Map:** `MAPS` in `data.js`, `THEME` in `mapgen.js`, and the tables keyed by map in `art-terrain.js` and `mapArt` in `ui.js`. For its light, seasons and weather: `HOME`, `NIGHT`, `LOOK` and `ODDS` in `sky.js`. Add it to the list in `test/world/mapgen.test.js`, which checks fair starts.

@@ -12,6 +12,7 @@
   const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null), getHomes = () => root.HOMES || (inNode ? require('./homes.js') : null);
   const getProjects = () => root.PROJECTS || (inNode ? require('./projects.js') : null);
   const getStories = () => root.STORIES || (inNode ? require('./stories.js') : null);
+  const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
   // Distance from a point to a rectangle.
@@ -222,7 +223,7 @@
     fx(p) {
       const P = this.players[p]; let out = PEOPLES[P.people].fx.slice();
       for (const t in P.techs) if (TECHS[t] && TECHS[t].fx) out = out.concat(TECHS[t].fx);
-      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); for (const t in P.boons) if (D.BOONS[t]) out = out.concat(D.BOONS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } else if (b.stage && b.p === p && !b.dead) out = out.concat(getProjects().fx(b)); }
+      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); for (const t in P.boons) if (D.BOONS[t]) out = out.concat(D.BOONS[t].fx); for (const t in P.finds) if (D.FINDS[t] && D.FINDS[t].fx) out = out.concat(D.FINDS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } else if (b.stage && b.p === p && !b.dead) out = out.concat(getProjects().fx(b)); }
       return out;
     }
     us(p, t) {
@@ -514,6 +515,7 @@
         case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'road': case 'lane': case 'grow': case 'stay': return this.peace ? getHomes().cmd(this, p, o) : 'Only in peaceful games';
         case 'stage': case 'feast': return this.peace ? getProjects().cmd(this, p, o) : 'Only in peaceful games';
+        case 'sail': case 'helm': return this.peace ? getVoyages().cmd(this, p, o) : 'Only in peaceful games';
         case 'tale': return this.peace ? getStories().cmd(this, p, o) : 'Only in peaceful games';
         case 'aid': { // villagers work at the place of a neighbour's story
           const c = this.ents.get(o.id); if (!c || c.k !== 's' || !c.work) return 'There is no work to do there'; if (!vil.length) return 'Only villagers can help there';

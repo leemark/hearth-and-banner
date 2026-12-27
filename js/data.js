@@ -96,6 +96,59 @@
     watergarden: { n: 'Water Gardens', sz: 6, hp: 3000, ma: 2, pa: 8, age: 3, los: 6, disc: 'terraces', charm: 'garden', project: 1, d: 'A great project in four stages: lawns, a long pool, an orangery and a cascade. Homes nearby are happier, and more people can live in your town.' },
   });
   for (const t of PROJECT_MENU) { const S = PROJECTS[t].stages[0]; BUILDINGS[t].cost = S.cost; BUILDINGS[t].time = S.time; }
+  /* Great voyages of peaceful games (js/voyages.js holds the rules and the words). A ship sails from the Grand Harbour to one of nine lands.
+     Arrays are by how far a land lies (sea 1, 2, 3) or by the stage of the harbour; the first entry is never used. A hold is counted in crates. */
+  const VOYAGE = {
+    stage: [0, 1, 3, 4],            // stage of the harbour needed for each sea
+    hold: [0, 6, 9, 11, 14], berths: [0, 2, 2, 3, 4], ships: [0, 1, 1, 1, 2], // what each stage of the harbour allows
+    food: [0, 3, 5, 7], cook: [0, 1, 2, 3], // crates eaten on the way there and back, and how many of them a cook saves
+    leg: [0, 50, 70, 90], pilot: .8, hungry: 20, // seconds at sea each way, how much of that a pilot needs, seconds lost for each crate of food that is missing
+    out: [0, 1, 1, 2], back: [0, 0, 1, 1], // how often something happens on the way there and on the way home
+    sell: [0, 110, 170, 240], merchant: 1.3, both: 3, // gold for a crate of trade goods over there, what a merchant makes of it, crates of goods that buy the second find
+    fame: [0, 20, 35, 60], know: [0, 10, 20, 35], teller: 1.5, // for a land that is new on the chart; what a storyteller makes of a voyage's renown
+  };
+  const CRATES = { food: { n: 'Food', ic: 'f', cost: { f: 300 }, d: 'For the crew. What is left over can help in a tight spot.' }, timber: { n: 'Timber', ic: 'w', cost: { w: 80 }, d: 'For mending what the sea breaks.' }, goods: { n: 'Trade goods', ic: 'g', cost: { g: 70 }, d: 'Sold over there for much more than they cost here.' } };
+  const CREW = {
+    pilot: { n: 'Pilot', who: 'Tamsin Reed', cost: { g: 90 }, d: 'Sails a fifth faster, and is not afraid of fog.' },
+    cook: { n: 'Cook', who: 'Marta Pell', cost: { g: 50 }, d: 'Makes the food last, so the ship needs less of it.' },
+    carpenter: { n: 'Carpenter', who: 'Bram Oakley', cost: { g: 60 }, d: 'Mends things before anybody else has noticed.' },
+    naturalist: { n: 'Naturalist', who: 'Dorothea Finch', cost: { g: 80 }, d: 'Brings home both finds of a land when one of them is alive.' },
+    merchant: { n: 'Merchant', who: 'Idris Vale', cost: { g: 80 }, d: 'Sells your trade goods for 30% more.' },
+    teller: { n: 'Storyteller', who: 'Corin Lark', cost: { g: 50 }, d: 'Makes friends anywhere. The voyage brings half as much renown again.' },
+  };
+  // at: place on the chart in hundredths. from: any one of these has to be charted before anybody knows the way.
+  const LANDS = {
+    gulls: { n: 'The Gull Stacks', sea: 1, at: [27, 24], from: null, finds: ['puffins', 'shell'], hint: 'Fishermen see white towers there on a clear day.' },
+    reeds: { n: 'Reedwater', sea: 1, at: [38, 56], from: null, finds: ['tulips', 'bell'], hint: 'Somebody out there lights lamps at night.' },
+    orchard: { n: 'The Empty Orchard', sea: 1, at: [25, 82], from: null, finds: ['goats', 'sunflowers'], hint: 'The wind from there smells of apples.' },
+    lanterns: { n: 'The Lantern Isles', sea: 2, at: [52, 17], from: ['gulls', 'reeds'], finds: ['lanternvine', 'chess'], hint: 'The birds of the stacks fly this way at dusk, toward a glow.' },
+    cliffs: { n: 'The Painted Cliffs', sea: 2, at: [60, 46], from: ['reeds', 'orchard'], finds: ['ponies', 'lion'], hint: 'An old song in Reedwater is about a wall of horses.' },
+    tortoise: { n: 'Tortoise Shore', sea: 2, at: [50, 83], from: ['orchard', 'reeds'], finds: ['tortoises', 'tea'], hint: 'Nobody hurries there, the sailors say, and nobody has said why.' },
+    ice: { n: 'The Ice Gardens', sea: 3, at: [77, 15], from: ['lanterns', 'cliffs'], finds: ['foxes', 'poppies'], hint: 'Warm mist rises there from a white sea.' },
+    mountain: { n: 'The Smoking Mountain', sea: 3, at: [74, 77], from: ['tortoise', 'cliffs'], finds: ['skystone', 'palms'], hint: 'On still nights there is a red light under the clouds.' },
+    city: { n: 'The City at the End of the Sea', sea: 3, at: [90, 45], from: ['cliffs', 'ice', 'mountain'], finds: ['pheasants', 'globe'], hint: 'Everybody has heard of it. Nobody has met anybody who has been.' },
+  };
+  // What ships bring home, each once. kind: animal (walks about your town), plant (grows beside your gardens and homes) or treasure. fx: as for discoveries.
+  const FINDS = {
+    puffins: { n: 'Puffins', kind: 'animal', fame: 15, d: 'They show your people where the fish are. Food is gathered 4% faster.', fx: [{ g: 'f', x: 1.04 }] },
+    shell: { n: 'The singing shell', kind: 'treasure', fame: 40, d: 'Hold it to your ear and it hums a tune, never the same one twice. People queue to listen.' },
+    tulips: { n: 'Flame tulips', kind: 'plant', fame: 15, d: 'Every town wants bulbs. Trade routes bring 6% more gold.', fx: [{ trade: 1.06 }] },
+    bell: { n: 'The drowned bell', kind: 'treasure', fame: 15, d: 'It rang under the water for a hundred years. Friendships grow 8% faster.', fx: [{ warm: 1.08 }] },
+    goats: { n: 'Cloud goats', kind: 'animal', fame: 15, d: 'Mostly wool. They carry baskets without being asked, so villagers carry 2 more.', fx: [{ carry: 2 }] },
+    sunflowers: { n: 'Giant sunflowers', kind: 'plant', fame: 15, d: 'As tall as a door, and full of seed. Food is gathered 5% faster.', fx: [{ g: 'f', x: 1.05 }] },
+    lanternvine: { n: 'Lantern vine', kind: 'plant', fame: 25, d: 'It glows after dark, and people read by its light. Two more knowledge every minute.', fx: [{ know: 2 }] },
+    chess: { n: 'The whalebone chess set', kind: 'treasure', fame: 65, d: 'One piece is missing. A pepper pot has taken its place, and plays well.' },
+    ponies: { n: 'Striped ponies', kind: 'animal', fame: 25, d: 'Traders borrow them, and travel 8% faster.', fx: [{ u: 'trader', k: 'spd', x: 1.08 }] },
+    lion: { n: 'The green stone lion', kind: 'treasure', fame: 25, d: 'It sits by the counting house and looks at people. Buying and selling at the market costs 3% less.', fx: [{ fair: .03 }] },
+    tortoises: { n: 'Giant tortoises', kind: 'animal', fame: 25, d: 'They were old before your town had a name. Knowledge comes in 5% faster.', fx: [{ knowx: 1.05 }] },
+    tea: { n: 'Tea bushes', kind: 'plant', fame: 25, d: 'Nobody can remember how anything was decided before. Three more knowledge every minute.', fx: [{ know: 3 }] },
+    foxes: { n: 'Snow foxes', kind: 'animal', fame: 40, d: 'They steal only gloves, and visitors adore them. Friendships grow 10% faster.', fx: [{ warm: 1.1 }] },
+    poppies: { n: 'Blue poppies', kind: 'plant', fame: 40, d: 'The healers make a syrup from them. There is room for 5 more people.', fx: [{ pop: 5 }] },
+    skystone: { n: 'The stone that fell', kind: 'treasure', fame: 40, d: 'It is still a little warm. Your smiths made tools from the chips, and everything is built 10% faster.', fx: [{ build: 1.1 }] },
+    palms: { n: 'Honey palms', kind: 'plant', fame: 40, d: 'The sap tastes of toffee. Food is gathered 6% faster.', fx: [{ g: 'f', x: 1.06 }] },
+    pheasants: { n: 'Lyre pheasants', kind: 'animal', fame: 90, d: 'They can copy any sound, and have learned your town bell. Nobody is ever on time.' },
+    globe: { n: 'The brass globe', kind: 'treasure', fame: 40, d: 'It shows the whole world, and turns by itself. Knowledge comes in 8% faster.', fx: [{ knowx: 1.08 }] },
+  };
   BUILDINGS.chapel.charm = 'faith'; BUILDINGS.market.charm = 'market'; BUILDINGS.wonder.charm = 'art'; BUILDINGS.wonder.marvel = 1; BUILDINGS.university.charm = 'learning';
   const CHARMS = { garden: 'a garden', water: 'fresh water', learning: 'learning', faith: 'a chapel', market: 'a market', art: 'something beautiful', company: 'a coffee house', bells: 'the great bells' };
   /* Homes in peaceful games: cottage, townhouse, manor. To become one: age, comforts near, a road, a building that makes each of
@@ -303,6 +356,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, CITY_MENU, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, CITY_MENU, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

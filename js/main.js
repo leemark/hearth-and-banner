@@ -5,7 +5,7 @@
   let acc = 0, last = 0, uiAt = 0, autoAt = 0, noSpace = false; const mem = {}; // the last copy of a game this browser would not store
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
-  const SOFT = { found: 'tech', book: 'tech', marvel: 'wonder', stage: 'wonder', feast: 'level', friends: 'level', met: 'capture', thanks: 'loot', tale: 'level', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
+  const SOFT = { found: 'tech', book: 'tech', marvel: 'wonder', stage: 'wonder', feast: 'level', friends: 'level', met: 'capture', thanks: 'loot', tale: 'level', voyage: 'level', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
   const RIVALS = ['Lady Ysolde', 'Baron Hask', 'Queen Maerwen'];
 
   /* Saved games ("your towns"). Each solo game has an id and is stored whole under TOWN + id. LIST holds one short line about
@@ -166,7 +166,7 @@
         if (e.p === sim.me && ['loot', 'capture', 'level', 'herodown', 'heroback'].includes(e.e)) vol = Math.max(vol, .8);
         if (['age', 'wonder', 'alert', 'wave', 'built', 'trained', 'tech', 'raid'].includes(e.e)) vol = Math.max(vol, .7);
       }
-      if (SOFT[e.e]) { if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: sim.me }, e.e === 'thanks' ? .5 : .8, 0, sim.me); continue; }
+      if (SOFT[e.e]) { if (e.e === 'voyage' && e.k === 'said') continue; if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: sim.me }, e.e === 'thanks' ? .5 : .8, 0, sim.me); continue; }
       if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? sim.me : e.p }) : e, Math.min(1, vol), pan, sim.me);
     }
     if (sim.over && !GAME.demo && !sim.told) { sim.told = true; const sh = GAME.opts && GAME.opts.shared; if (!sh && slot) { const id = slot.id; slot = null; GAME.dropTown(id); } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }

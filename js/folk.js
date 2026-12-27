@@ -2,6 +2,7 @@
 /* Townspeople out for a stroll, in peaceful games. They are only to look at: the rules know nothing of them, they are not
    saved, and two friends sharing a world each see their own. So this file may use Math.random, but must never change the sim.
    They leave their home, follow the roads to a garden, a market or another pleasant place, look around and walk back.
+   FOLK.pets(sim, seconds) -> animals that came home with the ships, in the same form, with find and left instead of look and f
    FOLK.update(sim, seconds, sees) -> the people to draw: { x, y, f (facing), st, look, age, k (size), a (0..1 how solid) } */
 (function (root) {
   const D = root.DATA, PER = [0, .5, 1, 1.5], MOST = 34, FAR = 20, PACE = .85;
@@ -51,5 +52,22 @@
     dt = Math.min(dt, .5); if ((wait -= dt) <= 0) { wait = .35; invite(s, sees); }
     list = list.filter(o => { if (o.gone || !walk(s, o, o.gone ? 0 : dt)) o.gone = true; if (o.gone) { o.a -= dt * 2; return o.a > 0; } return true; }); return list;
   }
-  root.FOLK = { update, way, LOOKS: ['#8f5f48', '#64804e', '#ab8a45', '#735f8e', '#527a80', '#a65f56'] };
+  /* Animals that came home with the ships. They amble about the town centre and the gardens, stop, and look around. Drawn only. */
+  let herd = [], herdOf = null, herdWait = 0; const SLOW = { tortoises: .16, puffins: .5, goats: .45, ponies: .8, foxes: .85, pheasants: .4 };
+  function pets(s, dt) {
+    if (herdOf !== s) { herdOf = s; herd = []; herdWait = 0; } if (!s.peace || !dt) return herd; dt = Math.min(dt, .5);
+    if ((herdWait -= dt) <= 0) {
+      herdWait = 2; s.players.forEach((P, p) => { for (const f in P.finds || {}) {
+        if (!D.FINDS[f] || D.FINDS[f].kind !== 'animal' || herd.filter(o => o.find === f && o.p === p).length >= 3) continue; const L = s.blds.filter(b => b.p === p && b.done && ['tc', 'garden', 'square', 'watergarden', 'farm', 'market'].includes(b.t)); if (!L.length) continue;
+        for (let k = 0; k < 12; k++) { const b = pick(L), a = Math.random() * 6.283, r = b.sz * .75 + Math.random() * 3, x = b.x + b.sz / 2 + Math.cos(a) * r, y = b.y + b.sz / 2 + Math.sin(a) * r; if (!free(s, x | 0, y | 0)) continue; herd.push({ find: f, pet: 1, p, x, y, hx: x, hy: y, tx: x, ty: y, rest: Math.random() * 5, st: 'idle', left: Math.random() < .5, k: .74 + Math.random() * .14, a: 0, id: -(++n) }); break; }
+      } });
+    }
+    herd = herd.filter(o => {
+      o.a = Math.min(1, o.a + dt); if (!free(s, o.x | 0, o.y | 0) || !((s.players[o.p] || {}).finds || {})[o.find]) return false; // something was built here; another will turn up
+      if (o.rest > 0) { o.st = 'idle'; if ((o.rest -= dt) <= 0) { const a = Math.random() * 6.283, r = 1 + Math.random() * 3; o.tx = o.hx + Math.cos(a) * r; o.ty = o.hy + Math.sin(a) * r; } return true; }
+      const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy), step = (SLOW[o.find] || .5) * dt, x = o.x + dx / (d || 1) * step, y = o.y + dy / (d || 1) * step; if (d <= step || !free(s, x | 0, y | 0)) { o.rest = 2 + Math.random() * 7; return true; }
+      o.st = 'walk'; o.x = x; o.y = y; if (Math.abs(dx - dy) > .05) o.left = dx - dy < 0; return true;
+    }); return herd;
+  }
+  root.FOLK = { update, pets, way, LOOKS: ['#8f5f48', '#64804e', '#ab8a45', '#735f8e', '#527a80', '#a65f56'] };
 })(typeof window !== 'undefined' ? window : globalThis);
