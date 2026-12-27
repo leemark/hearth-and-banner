@@ -30,6 +30,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 26th | Browser tab icon (#7) | A red banner with a hearth fire |
 | 26th | Documents for whoever works on it next (#8) | The owner wants everything documented in the repository, so every change updates them |
 | 26th | The second player hears their own sounds (#11) | Until then, a friend who joined heard the host's news |
+| 27th | Great projects (#13) | Asked what to improve next in peaceful games, the owner chose landmarks built in stages that use up late food and goods and change the town. Offered too, and not chosen for now: more pieces for designing a town, such as squares and avenues |
 
 ## Choices behind the rules
 
@@ -38,11 +39,18 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **On Easy, rivals never train soldiers with guns or build bastions.** Campaign rivals stop at the Crown Age, so that the missions stay as they were tuned.
 - **Allies need four shared stories** (`BOND_NEED` in `stories.js`), because in bot games trade and gifts alone made every neighbour an ally by about 20 minutes. Bots now get there between 17 and 33 minutes, depending on the seed and the number of neighbours. Only neighbours run by the computer count, and allies in older saves stay allies. The owner accepted this for now, to be looked at again after playing.
 - **Stories never punish.** They wait for ever, Not now is free, and a quarrel cannot cost a whole step of friendship. Only bandit country and wolves can hurt anybody.
-- **Stories ask for food where they can**, because peaceful towns pile it up. They only dent it: bots still have over 100,000 after 70 minutes.
+- **Stories ask for food where they can**, because peaceful towns pile it up. They only dent it; great projects and feast days are what uses it up.
 - **Homes never shrink,** even when a comfort or road goes. Losing something you built is what the owner dislikes about defending.
 - **Goods are buildings, not stores.** Bread, cloth and books only ask for a mill, a market and a library. A stock to manage for each would have made the town a chore.
 - **Homes grow by themselves,** keeping some food and gold back, and a button on any house stops that.
 - **Roads need no builders,** are cheap, and go in any direction, so that laying them feels like drawing. They are drawn as ribbons because a visible grid is not wanted. They exist only in peaceful games.
+- **A stage is paid for once, when it begins,** and there is no upkeep. Nothing decays and no stage can be lost, for the same reason that homes never shrink.
+- **Every stage works by itself.** A project left at two stages is still worth having, so stopping is never a mistake.
+- **Projects cost mostly food,** some wood and gold, and little stone, because food is what piles up. In the first bot games more stone stopped the building altogether.
+- **A feast day costs food for each person,** so that it still means something to a large town. It needs a finished project, and waits four minutes for the next.
+- **Two finished projects win, not three,** so that somebody without a shore nearby is not left out.
+- **Computer neighbours do not build projects,** so the landmarks on the map are yours.
+- **The pier and the ships are only drawn.** There are no boats to command. Real ships would need their own rules for moving on water.
 - **Taking up a road gives no wood back,** and dragging along it is the only way. There is no separate tool.
 - **Townspeople are not part of the rules.** Counting them as people would slow the sim and could make shared worlds differ.
 - **Every solo game has its own save.** Nothing is ever dropped to make room: when the browser is full the player is told and chooses. A large late town takes about 250 KB of the usual 5 MB.
@@ -56,7 +64,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 
 Not fixed yet:
 
-- **Food piles up late in a peaceful game,** beyond anything there is to spend it on. Stories and larger homes only use a little.
+- **Food can still pile up very late in a peaceful game,** once all three great projects stand and only feast days are left. After 70 minutes, bots that build projects have between 11,000 and 30,000 food; without them it was more than 80,000.
 - **Browser test scripts look for Chrome only at its Windows path.** [TESTING.md](TESTING.md) has a way round it.
 
 ## Not judged by a person yet
@@ -64,4 +72,4 @@ Not fixed yet:
 - Sounds have only been measured, never tuned by ear. That includes muskets and cannon.
 - Two-player games have not been tried between two different networks, and the second player's sounds not between two real computers.
 - Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad. Drawing roads and reading the guide are the parts most worth trying.
-- Balance and pace: campaign difficulty, how strong a fully upgraded army feels, the length of the last age, how much scholars and books bring, how quickly discoveries come, how often neighbours tell a story, and how soon homes grow (from about 12 to 17 minutes in bot games).
+- Balance and pace: campaign difficulty, how strong a fully upgraded army feels, the length of the last age, how much scholars and books bring, how quickly discoveries come, how often neighbours tell a story, how soon homes grow (from about 12 to 17 minutes in bot games), and whether great projects cost the right amount (bots finish the first stage at about 21 minutes, a whole project at about 35, and win by them between 45 and 57).

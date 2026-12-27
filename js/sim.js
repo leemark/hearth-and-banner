@@ -10,6 +10,7 @@
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
   const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null), getHomes = () => root.HOMES || (inNode ? require('./homes.js') : null);
+  const getProjects = () => root.PROJECTS || (inNode ? require('./projects.js') : null);
   const getStories = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
@@ -221,7 +222,7 @@
     fx(p) {
       const P = this.players[p]; let out = PEOPLES[P.people].fx.slice();
       for (const t in P.techs) if (TECHS[t] && TECHS[t].fx) out = out.concat(TECHS[t].fx);
-      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); for (const t in P.boons) if (D.BOONS[t]) out = out.concat(D.BOONS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } }
+      if (this.peace) { for (const t in P.disc) if (D.DISC[t].fx) out = out.concat(D.DISC[t].fx); for (const t in P.books) if (D.BOOKS[t].fx) out = out.concat(D.BOOKS[t].fx); for (const t in P.boons) if (D.BOONS[t]) out = out.concat(D.BOONS[t].fx); const k = new Set(); for (const b of this.blds) if (b.p === p && b.done && !b.dead && BUILDINGS[b.t].marvel && BUILDINGS[b.t].fx && !k.has(b.t)) { k.add(b.t); out = out.concat(BUILDINGS[b.t].fx); } else if (b.stage && b.p === p && !b.dead) out = out.concat(getProjects().fx(b)); }
       return out;
     }
     us(p, t) {
@@ -264,7 +265,7 @@
       if (k === 'u') return UNITS[id].age > P.age ? 'Needs ' + D.AGES[UNITS[id].age] : null;
       if (k === 'b') {
         if (id === 'tc' && P.age < 3) return this.own(p, 'tc') ? 'Needs ' + D.AGES[3] : null;
-        const B = BUILDINGS[id]; if (B.disc && !this.peace) return 'Only in peaceful games'; if (B.marvel && this.own(p, id)) return 'You already have one';
+        const B = BUILDINGS[id]; if (B.disc && !this.peace) return 'Only in peaceful games'; if ((B.marvel || B.project) && this.own(p, id)) return 'You already have one';
         if (B.disc && !this.players[p].disc[B.disc]) return 'Needs the discovery ' + D.DISC[B.disc].n;
         return BUILDINGS[id].age > P.age ? 'Needs ' + D.AGES[BUILDINGS[id].age] : null;
       }
@@ -315,6 +316,7 @@
         if (this.bldAt[k]) { const b = this.ents.get(this.bldAt[k]); if (!(t === 'gate' && b && b.p === p && BUILDINGS[b.t].wall)) return false; }
         else if (this.block[k]) return false;
       }
+      if (BUILDINGS[t].shore && getProjects().shore(this, x, y, sz) < 0) return false;
       for (const u of this.units) if (u.p !== p && u.x > x - .1 && u.x < x + sz + .1 && u.y > y - .1 && u.y < y + sz + .1) return false;
       if (!BUILDINGS[t].walk && sz > 1) for (const n of this.animals || []) if (!n.dead && n.x > x - .1 && n.x < x + sz + .1 && n.y > y - .1 && n.y < y + sz + .1) return false;
       return true;
@@ -482,7 +484,7 @@
           const lk = this.lock(p, 'b', o.t); if (lk) return lk;
           if (!vil.length) return 'Select a villager to build';
           o.x |= 0; o.y |= 0;
-          if (!this.canPlace(p, o.t, o.x, o.y)) return 'Cannot build there';
+          if (!this.canPlace(p, o.t, o.x, o.y)) return BUILDINGS[o.t].shore && getProjects().shore(this, o.x, o.y, BUILDINGS[o.t].sz) < 0 ? 'It has to stand beside open water' : 'Cannot build there';
           const c = BUILDINGS[o.t].cost, m = this.missing(p, c); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
           if (o.t === 'gate') { const w = this.ents.get(this.bldAt[o.y * this.W + o.x]); if (w) { this.stampB(w, false); this.drop(w); } }
           this.pay(p, c); const b = this.addBld(o.t, p, o.x, o.y, false);
@@ -494,7 +496,7 @@
         }
         case 'help': {
           const b = this.ents.get(o.id); if (!b || b.k !== 'b' || b.p !== p) return 'Nothing to build';
-          if (!vil.length) return 'Only villagers can build'; if (b.done && b.hp >= this.bs(p, b.t).hp) return 'It needs no repairs';
+          if (!vil.length) return 'Only villagers can build'; if (b.done && b.step == null && b.hp >= this.bs(p, b.t).hp) return b.stage && getProjects().next(b) ? 'Begin the next stage first' : 'It needs no repairs';
           for (const u of vil) this.give(u, { t: 'build', id: b.id, prev: this.prevJob(u) }, o.q); return true;
         }
         case 'drop': for (const u of vil) if (u.carry) this.give(u, { t: 'drop', prev: this.prevJob(u) }, o.q); return true;
@@ -505,6 +507,7 @@
         case 'stop': for (const u of U) { this.give(u, null); if (u.t === 'trader') u.went = true; } return true;
         case 'route': case 'send': case 'gift': case 'ask': case 'study': case 'write': return this.peace ? getPeace().cmd(this, p, o, U) : 'Only in peaceful games';
         case 'road': case 'lane': case 'grow': case 'stay': return this.peace ? getHomes().cmd(this, p, o) : 'Only in peaceful games';
+        case 'stage': case 'feast': return this.peace ? getProjects().cmd(this, p, o) : 'Only in peaceful games';
         case 'tale': return this.peace ? getStories().cmd(this, p, o) : 'Only in peaceful games';
         case 'aid': { // villagers work at the place of a neighbour's story
           const c = this.ents.get(o.id); if (!c || c.k !== 's' || !c.work) return 'There is no work to do there'; if (!vil.length) return 'Only villagers can help there';
@@ -607,13 +610,14 @@
         }
         case 'build': {
           const b = this.ents.get(o.id); if (!b || b.dead) { this.afterBuild(u, o, null); break; }
-          const mx = this.bs(b.p, b.t).hp; if (b.done && b.hp >= mx) { this.afterBuild(u, o, b); break; }
+          const mx = this.bs(b.p, b.t).hp; if (b.done && b.step == null && b.hp >= mx) { this.afterBuild(u, o, b); break; }
           const r = this.goTo(u, b.x, b.y, b.x + b.sz, b.y + b.sz, REACH);
           if (r < 0) { this.next(u); break; } if (!r) break;
           const m = this.mid(b); u.f = atan2(m[1] - u.y, m[0] - u.x); u.st = 'work'; u.wk = 'build'; b.nb++;
           if ((this.tick + u.id * 3) % 16 === 0) this.emit('hammer', { x: u.x, y: u.y, p: u.p });
           const f = this.hands(u.p) * (b.nbl > 1 ? (1 + .65 * (b.nbl - 1)) / b.nbl : 1);
           if (!b.done) { const d = DT * f / BUILDINGS[b.t].time; b.prog += d; b.hp = Math.min(mx, b.hp + d * mx * .95); if (b.prog >= 1) this.finish(b); }
+          else if (b.step != null) getProjects().work(this, b, DT * f); // the next stage of a great project
           else { const h = Math.min(mx - b.hp, mx * DT * f / (BUILDINGS[b.t].time * 1.5 + 10)), c = BUILDINGS[b.t].cost, k = h / mx * .4; if (this.afford(u.p, Object.fromEntries(Object.keys(c).map(q => [q, 1])))) { b.hp += h; this.pay(u.p, c, -k); } else this.afterBuild(u, o, b); }
           break;
         }
@@ -624,7 +628,7 @@
       if (u.q.length) return this.next(u);
       const [x, y] = b ? this.mid(b) : [u.x, u.y];
       if (b && b.t === 'farm' && !this.farmBusy(b)) { b.worker = u.id; return this.setOrd(u, { t: 'gather', id: b.id, r: 'f', farm: 1 }); }
-      let f = null, bd = 10; for (const c of this.blds) if (c.p === u.p && !c.done && !c.dead) { const d = this.dist(c, u.x, u.y); if (d < bd) { bd = d; f = c; } }
+      let f = null, bd = 10; for (const c of this.blds) if (c.p === u.p && (!c.done || c.step != null) && !c.dead) { const d = this.dist(c, u.x, u.y); if (d < bd) { bd = d; f = c; } }
       if (f) return this.setOrd(u, { t: 'build', id: f.id, prev: o.prev });
       if (b && BUILDINGS[b.t].drop && b.t !== 'tc') {
         let n = null, nd = 9; for (const r of BUILDINGS[b.t].drop) { const c = this.nearestNode(r, x, y, 9, 0, u.p); if (c) { const d = this.dist(c, x, y); if (d < nd) { nd = d; n = c; } } }
@@ -635,7 +639,7 @@
     finish(b) {
       b.done = true; b.prog = 1; if (b.t === 'gate') this.stampB(b, true); this.count();
       this.emit('built', { t: b.t, x: b.x, y: b.y, sz: b.sz, p: b.p, id: b.id });
-      if (this.peace) { this.uc = {}; if (BUILDINGS[b.t].marvel) { getPeace().fame(this, b.p, 60); this.emit('marvel', { t: b.t, p: b.p, id: b.id, x: b.x + b.sz / 2, y: b.y + b.sz / 2 }); } } // nobody has to defend anything
+      if (this.peace) { this.uc = {}; if (BUILDINGS[b.t].project) getProjects().done(this, b); if (BUILDINGS[b.t].marvel) { getPeace().fame(this, b.p, 60); this.emit('marvel', { t: b.t, p: b.p, id: b.id, x: b.x + b.sz / 2, y: b.y + b.sz / 2 }); } } // nobody has to defend anything
       else if (b.t === 'wonder') { b.wonderT = D.WONDER_TIME; this.emit('wonder', { p: b.p, x: b.x + 2.5, y: b.y + 2.5 }); }
     }
     deposit(u) { const c = u.carry; if (!c) return; const P = this.players[u.p]; P.res[c.r] += c.n; P.stats.gathered[c.r] += c.n; u.carry = null; }
@@ -802,7 +806,7 @@
       if (ry) {
         const e = ry.id && this.ents.get(ry.id);
         if (e && u.t === 'villager' && (e.k === 'r' || (e.k === 'b' && e.t === 'farm' && e.p === b.p))) this.cmd(b.p, { c: 'gather', ids: [u.id], id: e.id });
-        else if (e && u.t === 'villager' && e.k === 'b' && e.p === b.p && !e.done) this.cmd(b.p, { c: 'help', ids: [u.id], id: e.id });
+        else if (e && u.t === 'villager' && e.k === 'b' && e.p === b.p && (!e.done || e.step != null)) this.cmd(b.p, { c: 'help', ids: [u.id], id: e.id });
         else if (e && u.t === 'villager' && e.t === 'library' && e.p === b.p && this.cmd(b.p, { c: 'garrison', ids: [u.id], id: e.id }) === true) ; // straight to the books
         else if (!e && ry.id && u.t === 'villager' && ry.r) { const n = this.nearestNode(ry.r, ry.x, ry.y, 9, 0, b.p); if (n) this.cmd(b.p, { c: 'gather', ids: [u.id], id: n.id }); else this.cmd(b.p, { c: 'move', ids: [u.id], x: ry.x, y: ry.y }); }
         else this.cmd(b.p, { c: 'move', ids: [u.id], x: ry.x + this.rand() - .5, y: ry.y + this.rand() - .5 });
@@ -822,7 +826,7 @@
     count() {
       for (const P of this.players) { P.pop = 0; P.cap = 0; }
       for (const u of this.units) if (!u.dead && u.t !== 'hero') this.players[u.p].pop++;
-      for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop + (b.t === 'house' && this.peace && this.players[b.p].disc.medicine ? 1 : 0) + (b.lv ? getHomes().room(b) : 0); }
+      for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop + (b.t === 'house' && this.peace && this.players[b.p].disc.medicine ? 1 : 0) + (b.lv ? getHomes().room(b) : 0); if (b.stage) this.players[b.p].cap += getProjects().room(b); }
       for (const P of this.players) P.cap = Math.min(D.POP_MAX, P.cap);
     }
     see() {
@@ -948,7 +952,7 @@
   const word = new Float64Array(1), half = new Uint32Array(word.buffer);
   Sim.prototype.hash = function () { // two worlds with the same hash are, for all purposes, the same
     let h = 2166136261; const add = v => { word[0] = +v || 0; h = Math.imul(h ^ half[0], 16777619); h = Math.imul(h ^ half[1], 16777619); };
-    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.lv) add(b.lv); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
+    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.lv) add(b.lv); if (b.stage) { add(b.stage); add(b.step); } } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
   };
   const SIM = { Sim, DT, load: Sim.load };
   if (inNode) module.exports = SIM; else root.SIM = SIM;

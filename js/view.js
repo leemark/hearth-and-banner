@@ -128,7 +128,7 @@
     const c = mk(w * 2, h * 2), g = c.getContext('2d'); g.scale(2, 2); fn(g); s = { c, ax, ay, w, h }; ph.set(key, s); return s;
   }
   function phBuilding(t, col, prog, sz) {
-    const farm = t === 'farm', H = farm ? 0 : (D.BUILDINGS[t].wall ? 18 : 24 + sz * 10) * Math.max(.15, prog), w = sz * 64, h = sz * 32 + H;
+    const farm = t === 'farm', H = farm ? 0 : ((D.BUILDINGS[t] || {}).wall ? 18 : 24 + sz * 10) * Math.max(.15, prog), w = sz * 64, h = sz * 32 + H;
     return placeholder('b' + t + col + prog, w, h, w / 2, H, g => {
       const c = w / 2, q = sz * 16;
       g.fillStyle = farm ? '#8a6a35' : col; g.beginPath(); g.moveTo(c, 0); g.lineTo(w, q); g.lineTo(c, q * 2); g.lineTo(0, q); g.fill();
@@ -138,16 +138,16 @@
   function attempt(fn) { try { return fn(); } catch (e) { if (!attempt.said) { attempt.said = 1; console.error('art error', e); } return null; } }
   const millOff = () => { const A = root.ART_BUILDINGS, o = A && A.sails && fxOf('mill').sails; return o && o.length ? (Array.isArray(o[0]) ? o : [o]) : null; };
   function bSprite(t, p, prog, seed, food, nb) {
-    const A = root.ART_BUILDINGS, col = colorOf(p), sz = (D.BUILDINGS[t] || D.BUILDINGS.house).sz;
+    const A = root.ART_BUILDINGS, col = colorOf(p), sz = (D.BUILDINGS[t] || D.BUILDINGS[t.slice(0, -1)] || D.BUILDINGS.house).sz;
     prog = prog >= 1 ? 1 : Math.floor(prog * 12) / 12;
     return A && attempt(() => A.get(t, col, ageOf(p), t === 'mill' && prog === 1 && millOff() ? { prog, seed, food, nb, nosails: true } : { prog, seed, food, nb })) || phBuilding(t, col, prog, sz);
   }
   function farmFull(b) {
     const base = D.BUILDINGS.farm.food; return clamp(Math.ceil((b.food == null ? base : b.food) / base * 5) / 5, 0, 1);
   }
-  // A house looks like what it has grown into; while it grows, the next one stands in scaffolding.
-  const HOME = [null, 'house', 'townhouse', 'manor'], artOf = b => (b.t === 'house' && (b.lv || b.grow) ? HOME[Math.min(3, (b.lv || 1) + (b.grow ? 1 : 0))] : b.t);
-  const bldSprite = b => bSprite(artOf(b), b.p, b.grow ? .8 : b.done ? 1 : Math.min(.99, b.prog || 0), b.id, b.t === 'farm' ? farmFull(b) : 1, D.BUILDINGS[b.t].wall || b.t === 'gate' ? wallBits(b.x, b.y, b.p) : 0);
+  // A house looks like what it has grown into; while it grows, the next one stands in scaffolding. A great project shows its stage the same way.
+  const HOME = [null, 'house', 'townhouse', 'manor'], artOf = b => (b.stage || (D.PROJECTS || {})[b.t] ? b.t + (b.done ? Math.min(4, b.stage + (b.step > 0 ? 1 : 0)) : 1) : b.t === 'house' && (b.lv || b.grow) ? HOME[Math.min(3, (b.lv || 1) + (b.grow ? 1 : 0))] : b.t);
+  const bldSprite = b => bSprite(artOf(b), b.p, b.grow || b.step > 0 ? .8 : b.done ? 1 : Math.min(.99, b.prog || 0), b.id, b.t === 'farm' ? farmFull(b) : 1, D.BUILDINGS[b.t].wall || b.t === 'gate' ? wallBits(b.x, b.y, b.p) : 0);
   const nodeC = new Map();
   function nodeSprite(n) {
     if (animal(n)) return nodeArt(n); let c = nodeC.get(n.id);
@@ -368,7 +368,7 @@
       case 'shot': if (vis && (ev.k === 'ball' || ev.k === 'bullet')) { // powder smoke hangs in the air
         const big = ev.k === 'ball'; for (let i = 0; i < (big ? 5 : 2); i++) part({ k: 1, x: isoX(x, y) + R(-6, 6), y: isoY(x, y), h: big ? R(12, 22) : R(18, 24), vx: R(-3, 9), vy: 0, vh: R(5, 12), g: 0, life: big ? R(1, 1.8) : R(.6, 1.1), s: big ? R(5, 8) : R(2.4, 4), c: '236,230,220', a: .5 }); } break;
       case 'placed': if (vis) for (let i = 0; i < 2 + (ev.sz || 1) * 2; i++) dust(x + R(0, ev.sz || 1), y + R(0, ev.sz || 1), 1, 3, 7); break;
-      case 'built': if (vis) { const sz = ev.sz || 1; for (let i = 0; i < 4 + sz * 3; i++) dust(x + R(0, sz), y + R(0, sz), 1, 5, 8); if (sz > 1) shimmer({ x, y, sz }, sz * 6); } break;
+      case 'built': if (vis && !(D.PROJECTS || {})[ev.t]) { const sz = ev.sz || 1; for (let i = 0; i < 4 + sz * 3; i++) dust(x + R(0, sz), y + R(0, sz), 1, 5, 8); if (sz > 1) shimmer({ x, y, sz }, sz * 6); } break;
       case 'tech': case 'age': if (ev.p != null) for (const b of sim.blds) if (b.p === ev.p && b.done && b.sz > 1 && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2 && (ev.e === 'age' || (D.TECHS[ev.id] && D.TECHS[ev.id].at === b.t))) shimmer(b, ev.e === 'age' ? b.sz * 12 : b.sz * 6); break;
       case 'alert': if (ev.p === ME) ping(x, y); break;
       case 'wonder': if (x != null) { ping(x, y, '#ffd76a'); const b = sim.blds.find(b => b.t === 'wonder' && b.p === ev.p); if (b && vis) shimmer(b, 90); } break;
@@ -388,6 +388,8 @@
       case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'university', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
       case 'grown': { const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 26); break; }
       case 'book': { const b = sim.ents.get(ev.b); if (b && vis) shimmer(b, b.sz * 12); break; }
+      case 'stage': { const b = sim.ents.get(ev.id); if (b && vis) { shimmer(b, ev.last ? 110 : 60); for (let i = 0; i < 14; i++) dust(b.x + R(0, b.sz), b.y + R(0, b.sz), 1, 5, 9); } if (ev.p === ME) ping(x, y, '#ffd76a'); break; }
+      case 'feast': if (ev.p === ME || vis) for (const b of sim.blds) if (b.p === ev.p && b.done && (b.t === 'house' || b.t === 'tc' || b.stage) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 6); break;
       case 'marvel': if (ev.p === ME || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
       case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
       case 'capture': if (vis) { const c = colorOf(ev.p); spell('beam', x, y, 1.7, { col: c }); spell('cry', x, y, .9, { r: 2, col: c, dark: 'rgba(30,12,16,.5)', glow: c }); motes(x, y, .9, 8, [shd(c, .4), '#fff6d0']); } if (ev.p === ME) ping(x, y, colorOf(ME)); break;
@@ -459,6 +461,36 @@
     }
   }
 
+  /* ---------- life around the great projects: a pier with boats, birds, flowers at the doors. Drawn only; the rules know nothing of it ---------- */
+  const havens = new Map(), SEA = 4;
+  function haven(b) { // where the pier runs, where boats lie beside it, and the clearest way out to open water
+    const key = [b.x, b.y, (sim.sites || []).filter(s => s.box && s.done).length].join(); let h = havens.get(b.id); if (h && h.key === key && h.sim === sim) return h;
+    const J = root.PROJECTS, f = J.shore(sim, b.x, b.y, b.sz), T = (i, d) => J.tile(b.x, b.y, b.sz, f, i, d), wet = (i, d) => { const [x, y] = T(i, d); return x > 0 && y > 0 && x < sim.W - 1 && y < sim.W - 1 && sim.terr[y * sim.W + x] === SEA; };
+    h = { key, sim, f, len: 0, lie: [], way: null }; havens.set(b.id, h); if (f < 0) return h;
+    let at = -1, land = 9; for (let i = 0; i < b.sz - 1; i++) { let d = 1; while (d < 6 && !(wet(i, d) && wet(i + 1, d))) d++; const k = d * 4 + Math.abs(i - b.sz / 2 + 1); let n = d; while (n < d + 5 && wet(i, n) && wet(i + 1, n)) n++; if (n - d >= 2 && (at < 0 || k < land)) { land = k; at = i; h.len = Math.min(7, n - 1); } }
+    if (at < 0) return h; const put = (i, d) => { const p = T(0, 0), q = T(1, 0), r = T(0, 1); return { x: p[0] + .5 + (q[0] - p[0]) * i + (r[0] - p[0]) * d, y: p[1] + .5 + (q[1] - p[1]) * i + (r[1] - p[1]) * d }; };
+    const a = T(at, 1), z = T(at + 1, h.len); h.x = Math.min(a[0], z[0]); h.y = Math.min(a[1], z[1]); h.ax = f % 2 ? 'y' : 'x';
+    for (const [i, d] of [[at - 1, h.len], [at + 2, h.len - 1], [at - 1, h.len - 2], [at + 2, h.len - 3]]) if (d > 0 && wet(i, d) && wet(i, d - 1)) h.lie.push(put(i + (i < at ? .1 : -.1), d - .4));
+    let most = 5; for (let i = -4; i < b.sz + 4; i++) { if (i > at - 3 && i < at + 4) continue; let d = 1; while (d < 8 && !wet(i, d)) d++; const from = d; while (d < 26 && wet(i, d) && wet(i - 1, d) && wet(i + 1, d)) d++; if (d - from > most) { most = d - from; h.way = { a: put(i, from + 1.4), b: put(i, d - 1.6), n: d - from - 3 }; } }
+    return h;
+  }
+  const seen = (x, y, q) => sim.revealed || !sim.fog || sim.fog[(y | 0) * sim.W + (x | 0)] >= q;
+  function sea(b) { // called while the frame is put together
+    const A = root.ART_BUILDINGS, h = root.PROJECTS && A && A.pier && haven(b); if (!h || h.f < 0) return; const col = colorOf(b.p), near = (X, Y) => X > vx0 - 90 && X < vx1 + 90 && Y > vy0 - 40 && Y < vy1 + 130;
+    const float = (kind, f, x, y, n) => { const X = isoX(x, y), Y = isoY(x, y); if (!near(X, Y)) return; const s = attempt(() => A.ship(kind, f, n % 3 === 1 ? '#d8b24a' : col)); if (s) add('w', { id: -b.id * 8 - n, t: 'boat', x, y }, s, X, Y + Math.sin(animT * 1.3 + n * 2) * 1.1, x + y); };
+    if (h.len) { const s = attempt(() => A.pier(h.ax, h.len)); if (s && seen(h.x, h.y, 1)) decks.push({ e: b, s, x: isoX(h.x, h.y), y: isoY(h.x, h.y) }); }
+    h.lie.slice(0, b.stage).forEach((p, i) => { if (seen(p.x, p.y, 1)) float(i === 0 && b.stage > 2 ? 'ship' : 'boat', h.f, p.x, p.y, i); });
+    const w = h.way; if (!w || b.stage < 2) return; const go = w.n / .62, all = go * 2 + 26, t = (animT + b.id * 7) % all, out = t < go, back = t > go + 13 && t < all - 13, k = out ? t / go : back ? 1 - (t - go - 13) / go : t <= go + 13 ? 1 : 0, e = k * k * (3 - 2 * k), x = w.a.x + (w.b.x - w.a.x) * e, y = w.a.y + (w.b.y - w.a.y) * e;
+    if (seen(x, y, 2)) { float(b.stage > 3 ? 'ship' : 'boat', out || t <= go + 6 ? h.f : (h.f + 2) % 4, x, y, 6); if ((out || back) && Math.random() < dt * 5) decal(wake(), x, y, 2.6); }
+  }
+  let wakeC = null; function wake() { if (wakeC) return wakeC; const c = mk(40, 20), g = c.getContext('2d'); g.strokeStyle = 'rgba(240,252,255,.5)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(20, 10, 15, 6, 0, 0, TAU); g.stroke(); return wakeC = { c, ax: 10, ay: 5, w: 20, h: 10 }; }
+  function birds(X, Y, id, n, gull) { // they circle, tilt and glide
+    ctx.lineCap = 'round'; for (let i = 0; i < n; i++) {
+      const a = animT * (.34 + hash(id, i) * .16) + i * 2.4, r = 50 + hash(id, i + 20) * 70, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r * .42 - hash(id, i + 40) * 34, f = Math.sin(animT * 9 + i * 3) * (Math.sin(animT * .7 + i * 2) > -.2 ? 2.6 : .4), s = gull ? 4.6 : 3.7;
+      for (const [c, w] of [['rgba(50,32,40,.75)', 2.6], [gull ? '#ffffff' : '#f0e6e2', 1.5]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - s, y - f); ctx.quadraticCurveTo(x - s * .4, y - 1.6, x, y); ctx.quadraticCurveTo(x + s * .4, y - 1.6, x + s, y - f); ctx.stroke(); }
+    }
+  }
+
   /* ---------- shadows ---------- */
   const shH = {};
   function shadowHeight(t) { if (shH[t] != null) return shH[t]; const A = root.ART_BUILDINGS; let v = A && A.shadow && attempt(() => A.shadow(t)); if (typeof v !== 'number') v = { farm: 0, palisade: .7, wall: .9, gate: 1.4, tower: 3, castle: 3, wonder: 4.5, tc: 2.4 }[t]; return shH[t] = v == null ? 1.5 : v; }
@@ -481,13 +513,14 @@
     for (let i = 0; i < nItems; i++) {
       const it = items[i], e = it.e;
       if (it.k === 'b') {
-        const H = shadowHeight(artOf(e)) * (e.done ? 1 : e.prog || 0); if (H <= 0) continue;
+        const H = shadowHeight(artOf(e)) * (e.stage ? .3 : e.done ? 1 : e.prog || 0); if (H <= 0) continue;
         const m = e.sz > 1 ? .12 * e.sz / 2 : 0, a = e.x + m, b = e.y + m, c = e.x + e.sz - m, d = e.y + e.sz - m, pts = [], ox = H * 23, oy = H * 2.5, q = Math.max(0, .5 - m) * .5;
         for (const [px, py] of [[a, b], [c, b], [c, d], [a, d]]) pts.push([isoX(px, py), isoY(px, py)]);
         for (const [px, py] of [[a + q, b + q], [c - q, b + q], [c - q, d - q], [a + q, d - q]]) pts.push([isoX(px, py) + ox, isoY(px, py) + oy]);
         const p = hull(pts); g.beginPath(); for (let j = 0; j < p.length; j++) g.lineTo(p[j][0], p[j][1]); g.fill();
       } else if (it.k === 'u') { const t = e.t; if (isSiege(t)) ell(it.x + 8, it.y + 1, 29, 12); else if (isCav(t)) ell(it.x + 6, it.y + 1, 17, 6.5); else ell(it.x + 5, it.y + .5, 10.5, 4); }
       else if (e.t === 'tree') { const k = e.y * W + e.x; if (!(at && at[k + 1] && at[k + W] && at[k + W + 1])) ell(it.x + 11, it.y + 1, 21, 7.5); } // deep in a forest the ground is out of sight
+      else if (it.k === 'w') continue;
       else if (it.k === 's') { const q = SITE_R[e.t] || 20; ell(it.x + q * .2, it.y + 1, q * .8, q * .32); }
       else if (it.k === 'f') { if (e.a > .5) ell(it.x + 5 * e.k, it.y + .5, 10.5 * e.k, 4 * e.k); }
       else if (animal(e)) ell(it.x + 3, it.y + .5, 9, 3.6); else ell(it.x + 6, it.y + 2, 20 * (.5 + .5 * Math.min(1, e.n / (e.max || e.n || 1))), 8);
@@ -520,7 +553,7 @@
       ctx.beginPath(); ctx.arc(X - 5, Y + 1.5, 6.5, 0, TAU); ctx.fillStyle = shd(colorOf(e.p), -.45); ctx.fill(); ctx.strokeStyle = '#ffcf45'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = '#fff4d8'; ctx.font = '700 10px "Alegreya Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.lv || 1, X - 5, Y + 2);
     }
-    if (b && !e.done) { ctx.fillStyle = 'rgba(28,12,16,.85)'; ctx.fillRect(X - 1, Y + hh + 1, w + 2, 4); ctx.fillStyle = '#d9a441'; ctx.fillRect(X, Y + hh + 1.5, w * (e.prog || 0), 2.5); }
+    if (b && (!e.done || e.step != null)) { ctx.fillStyle = 'rgba(28,12,16,.85)'; ctx.fillRect(X - 1, Y + hh + 1, w + 2, 4); ctx.fillStyle = '#d9a441'; ctx.fillRect(X, Y + hh + 1.5, w * (e.done ? e.step : e.prog || 0), 2.5); }
   }
 
   function badge(it) { // how many are sheltering inside
@@ -564,6 +597,7 @@
     if (b.done) {
       if (b.t === 'mill') sails(it.x, it.y, b.p, animT * .8 + hash(b.id, 5) * 6);
       if (fx.flag) for (const f of fx.flag) banner(it.x + f[0], it.y + f[1], col, now / 1000 + hash(b.id, 3) * 9, b.sz > 3 ? 19 : 15, b.sz > 3 ? 11 : 9);
+      if (b.stage && b.t !== 'watergarden') birds(it.x, it.y + b.sz * 14 - (b.t === 'cathedral' && b.stage > 2 ? 130 : 84), b.id, b.stage + 1, b.t === 'harbour');
       if (fx.smoke && room) for (const f of fx.smoke) if (Math.random() < live * 1.7) part({ k: 1, x: it.x + f[0], y: it.y, h: -f[1], vx: R(4, 10), vy: 0, vh: R(13, 20), g: 0, life: R(2, 3.4), s: R(3, 4.6), c: SMOKE[0], a: .42 });
     }
     const q = b.hp / maxHp(b); if (!b.done || q > .6) return;
@@ -645,7 +679,7 @@
   }
 
   /* ---------- the frame ---------- */
-  const items = []; let nItems = 0, farms = [], decks = [], order = [];
+  const items = []; let nItems = 0, farms = [], decks = [], order = [], blooms = new Set();
   function add(k, e, s, x, y, d) {
     let it = items[nItems]; if (!it) it = items[nItems] = {}; nItems++;
     it.k = k; it.e = e; it.s = s; it.x = x; it.y = y; it.d = d; it.cov = false; return it;
@@ -654,8 +688,9 @@
   function folkSprite(o) { const A = root.ART_UNITS, F = root.FOLK, n = frames(o.st); return A && attempt(() => A.get('villager', F.LOOKS[o.look], o.age, o.f, o.st, Math.floor((animT + o.look * .13) * (o.st === 'walk' ? 6.4 / o.k : 2)) % n, { v: o.look })); }
   function collect(live) {
     nItems = 0; farms.length = decks.length = 0; const rev = sim.revealed || !sim.fog, W = sim.W;
+    blooms = new Set(sim.peace ? sim.blds.filter(b => b.t === 'watergarden' && b.stage > 3).map(b => b.p) : []);
     for (const b of sim.blds) {
-      if (b.p !== ME && !rev && !sim.saw(b)) continue;
+      if (b.p !== ME && !rev && !sim.saw(b)) continue; if (b.t === 'harbour' && b.stage) sea(b);
       const X = isoX(b.x, b.y), Y = isoY(b.x, b.y), r = b.sz * TW + 40;
       if (X + r < vx0 || X - r > vx1 || Y + b.sz * 32 + 20 < vy0 || Y - 260 > vy1) continue;
       const s = bldSprite(b); if (!inView(s, X, Y)) continue;
@@ -717,13 +752,13 @@
       const it = order[i]; if (it.k !== 'u' || it.cov) continue;
       for (let j = i + 1; j < order.length && order[j].d < it.d + 4; j++) { const t = order[j]; if (t.e.t !== 'tree' || Math.abs(t.x - it.x) >= 30) continue; if (solid(t, it.x, it.y - 12)) { it.cov = true; cov++; break; } }
     }
-    for (const it of order) { if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } put(it.s, it.x, it.y); if (it.k === 'b') buildingLife(it, live); else if (it.k === 's') siteLife(it, live); }
+    for (const it of order) { if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
     festLife(live); drawProj(); drawAbove(); drawParts(live);
     drawFog(); base();
     if (hpSeen.size > 900) for (const k of hpSeen.keys()) if (!sim.ents.has(k)) hpSeen.delete(k);
     for (const it of farms) bar(it, selSet.has(it.e.id) || hov === it.e || !it.e.done);
-    for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && !it.e.done && it.e.p === ME));
+    for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && (!it.e.done || it.e.step != null) && it.e.p === ME));
     for (const it of order) if (it.k === 'b' && it.e.gar) badge(it);
     if (floats.length) drawFloats();
     ghost(); base();
@@ -784,11 +819,17 @@
     if (k !== hintAt) {
       hintAt = k; const cx = at.x + B.sz / 2, cy = at.y + B.sz / 2;
       if (t === 'house') hint = { n: P.charmOf(sim, { p: ME, x: at.x, y: at.y, sz: B.sz }).length, l: [] };
-      else { const l = sim.blds.filter(b => b.p === ME && b.t === 'house' && b.done && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) <= P.CHARM_R + B.sz / 2).filter(b => { const c = P.charmOf(sim, b); return c.length < 4 && !sim.blds.some(o => o.p === ME && o.done && D.BUILDINGS[o.t].charm === B.charm && Math.hypot(o.x + o.sz / 2 - b.x - 1, o.y + o.sz / 2 - b.y - 1) <= P.CHARM_R + o.sz / 2); }); hint = { n: l.length, l }; }
+      else { const l = sim.blds.filter(b => b.p === ME && b.t === 'house' && b.done && Math.hypot(b.x + 1 - cx, b.y + 1 - cy) <= P.CHARM_R + B.sz / 2).filter(b => { const c = P.charmOf(sim, b); return c.length < 4 && !sim.blds.some(o => o.p === ME && o.done && (o.stage ? root.PROJECTS.charms(o).includes(B.charm) : D.BUILDINGS[o.t].charm === B.charm) && Math.hypot(o.x + o.sz / 2 - b.x - 1, o.y + o.sz / 2 - b.y - 1) <= P.CHARM_R + o.sz / 2); }); hint = { n: l.length, l }; }
     }
     for (const b of hint.l) { diamond(b.x, b.y, b.sz, .05); ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = 'rgba(255,214,110,.22)'; ctx.fill(); }
     const s = t === 'house' ? (hint.n ? `${hint.n} of 4 comforts near` : 'No comforts near') : `Pleases ${hint.n} more home${hint.n === 1 ? '' : 's'}`, x = isoX(at.x + B.sz / 2, at.y + B.sz / 2), u = 1 / Math.min(1, cam.z), y = isoY(at.x + B.sz, at.y + B.sz) + 17 * u;
     ctx.font = '700 ' + 15 * u + 'px "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,18,.9)'; ctx.lineWidth = 4 * u; ctx.strokeText(s, x, y); ctx.fillStyle = hint.n ? '#ffe07a' : '#f1e6cf'; ctx.fillText(s, x, y);
+  }
+  let shoreAt = '', shoreOk = new Set();
+  function shoreHint(t, B, at) { // where along the water it could stand
+    const k = [t, sim.blds.length, sim.tick / 100 | 0].join(), W = sim.W; if (k !== shoreAt) { shoreAt = k; shoreOk = new Set(); for (let y = 0; y <= W - B.sz; y++) for (let x = 0; x <= W - B.sz; x++) if (sim.canPlace(ME, t, x, y)) shoreOk.add((y + (B.sz >> 1)) * W + x + (B.sz >> 1)); }
+    ctx.fillStyle = 'rgba(255,220,120,.42)'; for (const i of shoreOk) { const x = i % W, y = i / W | 0, X = isoX(x, y), Y = isoY(x, y); if (X > vx0 - 40 && X < vx1 + 40 && Y > vy0 - 40 && Y < vy1 + 40) { diamond(x, y, 1, .08); ctx.fill(); } }
+    if (!sim.canPlace(ME, t, at.x, at.y)) { caption(shoreOk.size ? 'Needs open water beside it. Try the golden tiles.' : 'Needs open water beside it. Explore to find a shore.', at.x + B.sz, at.y + B.sz, false); return true; }
   }
   function ghost() {
     const m = V.mode; if (m && m.m === 'road') return roadGhost(); if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
@@ -802,6 +843,7 @@
       const s = bSprite(m.t, 0, 1, 1, 1, B.wall || m.t === 'gate' ? wallBits(t.x, t.y, 0, set) : 0);
       ctx.globalAlpha = .6; ctx.drawImage(tinted(s.c, ok ? '#7ede58' : '#f0402a'), isoX(t.x, t.y) - s.ax, isoY(t.x, t.y) - s.ay, s.w, s.h); if (m.t === 'mill') sails(isoX(t.x, t.y), isoY(t.x, t.y), 0, .6); ctx.globalAlpha = 1;
     });
+    if (B.shore && shoreHint(m.t, B, at)) return;
     if (sim.peace && root.PEACE && (B.charm || m.t === 'house')) charmHint(m.t, B, at);
   }
 
@@ -849,7 +891,7 @@
     for (let i = order.length - 1; i >= 0; i--) { const it = order[i]; if (it.k !== 'u' && sim.ents.has(it.e.id) && solid(it, p.x, p.y)) return it.e; }
     const w = toWorld(sx, sy);
     for (let i = order.length - 1; i >= 0; i--) { const e = order[i].e, z = e.sz || 1; if (order[i].k === 's') { if (sim.ents.has(e.id) && Math.hypot(w.x - e.x, w.y - e.y) < .6) return e; continue; } if (order[i].k !== 'u' && !animal(e) && sim.ents.has(e.id) && w.x >= e.x && w.y >= e.y && w.x < e.x + z && w.y < e.y + z) return e; }
-    for (const f of decks) { const b = f.e.box; if (sim.ents.has(f.e.id) && w.x >= b[0] - .4 && w.y >= b[1] - .4 && w.x < b[2] + .4 && w.y < b[3] + .4) return f.e; }
+    for (const f of decks) { const b = f.e.box; if (b && sim.ents.has(f.e.id) && w.x >= b[0] - .4 && w.y >= b[1] - .4 && w.x < b[2] + .4 && w.y < b[3] + .4) return f.e; }
     for (const f of farms) { const e = f.e; if (sim.ents.has(e.id) && w.x >= e.x && w.y >= e.y && w.x < e.x + e.sz && w.y < e.y + e.sz) return e; }
     return null;
   }
@@ -860,7 +902,7 @@
   const own = k => V.sel.map(id => sim.ents.get(id)).filter(e => e && e.p === ME && e.k === k);
   const ids = a => a.map(e => e.id);
   const GO = '#a8e06a', RED = '#ff5a3c', GOLD = '#ffd76a';
-  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.hp < maxHp(e) - .5) || e.t === 'farm' || (e.t === 'library' && e.done) || vils.some(v => carries(v, e)));
+  const wants = (vils, e) => e && e.k === 'b' && e.p === ME && vils.length && ((!e.done || e.step != null || e.hp < maxHp(e) - .5) || e.t === 'farm' || (e.t === 'library' && e.done) || vils.some(v => carries(v, e)));
   const carries = (v, b) => b.done && v.carry && v.carry.n > 0 && (D.BUILDINGS[b.t].drop || '').includes(v.carry.r);
   const shelter = e => e && e.k === 'b' && e.p === ME && e.done && D.BUILDINGS[e.t].gar;
   function garrison(e, q) { const us = own('u'); if (!us.length || !shelter(e)) return false; const r = cmd({ c: 'garrison', ids: ids(us), id: e.id, q: !!q }); if (typeof r !== 'string') { flash(e, GO); snd('order'); } return true; }
@@ -882,7 +924,7 @@
     else if (e && e.k === 'r' && vils.length) { r = cmd({ c: 'gather', ids: ids(vils), id: e.id, q }); if (rest.length) go(rest, w.x, w.y, q); flash(e, GOLD); }
     else if (e && wants(vils, e)) {
       const full = vils.filter(v => carries(v, e));
-      if (!e.done || (e.hp < maxHp(e) - .5 && !full.length)) r = cmd({ c: 'help', ids: ids(vils), id: e.id, q });
+      if (!e.done || e.step != null || (e.hp < maxHp(e) - .5 && !full.length)) r = cmd({ c: 'help', ids: ids(vils), id: e.id, q });
       else if (e.t === 'farm') r = cmd({ c: 'gather', ids: ids(vils), id: e.id, q });
       else if (e.t === 'library') r = cmd({ c: 'garrison', ids: ids(vils), id: e.id, q });
       else { r = cmd({ c: 'drop', ids: ids(full), q }); const o = vils.filter(v => !full.includes(v)); if (o.length) go(o, w.x, w.y, q); }

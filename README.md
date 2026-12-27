@@ -31,10 +31,11 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Homes that grow:** a cottage with two comforts near it, a road, a mill and a market becomes a townhouse, and later, with four comforts and a library, a manor. Larger homes hold more people and bring knowledge and renown. They grow by themselves when the stores allow it, or when you ask.
 - **Roads:** choose Road on the Town page and drag to lay them in any direction, or let a home lay its own way to the town centre. People walk faster on them. Drag along a road again to take it up.
 - **Townspeople** come out of happy homes and stroll along your roads to the market and the gardens.
+- **Great projects:** from the Kingdom Age you can begin Cathedral Square, a Grand Harbour or the Water Gardens. Each is built in four stages, for a lot of food and some goods, by villagers you send. Every stage changes the town: a nave, towers and bells, warehouses, a lighthouse and tall ships, a long pool, an orangery and a cascade. Once one is finished you can hold feast days.
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
 - **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks, and four stories shared with a neighbour are part of becoming allies.
-- **Five ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
+- **Six ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, or finish two great projects. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
 
@@ -70,7 +71,7 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 

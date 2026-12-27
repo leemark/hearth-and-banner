@@ -62,7 +62,7 @@ kbd { font: 700 12px/1 var(--body); }
 #cmd, #sel { box-shadow: inset 0 0 0 2px #14070f, inset 0 3px 0 0 var(--brass), inset 0 5px 0 0 var(--brass-lo), 0 5px 16px #0008; border-bottom: 0; }
 #tabs { display: flex; gap: 4px; height: 25px; margin: 1px 0 6px; align-items: stretch; }
 #tabs span { font: 700 19px/25px var(--title); color: var(--brass-hi); }
-#tabs button { flex: 1; padding: 0; font-weight: 700; font-size: 15px; line-height: 1; color: var(--dim); }
+#tabs button { flex: 1 1 auto; padding: 0 3px; font-weight: 700; font-size: 14.5px; line-height: 1; color: var(--dim); }
 #tabs button[aria-pressed=true] { background: var(--brass); color: #2a1010; box-shadow: inset 0 1px 0 #fff8, inset 0 -2px 0 #0003; }
 #grid { display: grid; grid-template-columns: repeat(5, var(--cell)); grid-auto-rows: var(--cell); gap: 4px; }
 #b-back { display: none; }
