@@ -15,7 +15,7 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 ## A building
 
 1. `BUILDINGS` in `js/data.js`. `sz` is its side in tiles, `drop` the resources it accepts, `gar` how many fit inside, `pop` the room it gives.
-2. A menu page: `BUILD_MENU`, `WALL_MENU` (the Defence tab) or `CITY_MENU` (the Town tab, peaceful games only; it is nearly full too). A page has **15 slots** and `BUILD_MENU` is full, so a sixteenth entry would never be seen.
+2. A menu page: `BUILD_MENU`, `WALL_MENU` (the Defence tab) or `CITY_MENU` (the Town tab, peaceful games only; one slot is left). A page has **15 slots** and `BUILD_MENU` is full, so a sixteenth entry would never be seen.
 3. Art in `js/art-buildings.js`: a function in `B`, an entry in `META` (height, masses for the scaffolding, smoke, flags, shadow), and `MIN_AGE`. Without `META` it is drawn as a **house**. Give it a look for every age it can stand in. Lit windows and snowy roofs come by themselves if you use the shared helpers for windows, lamps and roofs; check with `sky=night` and `sky=snow` on the sheet ([TESTING.md](TESTING.md)).
 4. `USES` in `js/guide.js`: a sentence or two on what it is for.
 5. Rivals build only what `js/ai.js` names: `HANDS` (how many builders), `military`, `civics` or the `order` of a style.
@@ -35,6 +35,14 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 3. **Art** in `art-buildings.js`: one function that takes the stage, and sprites named with the stage number (`harbour1` to `harbour4`), each with its `META`; its name in `PROJECT`, and its size in `SZ` when it is not 6. While `bare` is on, draw only the new part unfinished. The code around `artOf` counts on four stages.
 4. **Words:** `USES` in `guide.js`. Its drawing extras, such as the harbour's boats, are in the "life around the great projects" part of `view.js`.
 5. `node test/peace.js 5 medium 2`, then the same with `NOWORKS=1`, shows how much food it takes and when stages are finished.
+
+## A fine place (bought with gold)
+
+1. An entry beside the others in `BUILDINGS` in `data.js`: a cost of gold only, `fine` (renown a minute), `more` (how much dearer each further one gets), `disc`, `charm`, and perhaps `works` for an effect that counts once. Its name in `FINE_MENU`, which has room for 15, and in `opens` and the words of its discovery.
+2. Never let one bring gold, or trade income: they exist to use it up.
+3. Art beside the others in `art-buildings.js`, with `META` and `MIN_AGE`. Anything with `walk: 1` has to lie flat, because people are drawn on top of it.
+4. Its first page in the story: `FIRST` in `saga.js`. The guide's page `fine` follows by itself, but the number nine is written out in the guide, the README and `docs/DECISIONS.md`.
+5. `node test/peace.js 5 medium 2`, then the same with `NOFINE=1`, shows how much gold it takes.
 
 ## An upgrade
 

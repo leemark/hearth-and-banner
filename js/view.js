@@ -449,6 +449,7 @@
       case 'book': { const b = sim.ents.get(ev.b); if (b && vis) shimmer(b, b.sz * 12); break; }
       case 'stage': { const b = sim.ents.get(ev.id); if (b && vis) { shimmer(b, ev.last ? 110 : 60); for (let i = 0; i < 14; i++) dust(b.x + R(0, b.sz), b.y + R(0, b.sz), 1, 5, 9); } if (ev.p === ME) ping(x, y, '#ffd76a'); break; }
       case 'feast': if (ev.p === ME || vis) for (const b of sim.blds) if (b.p === ev.p && b.done && (b.t === 'house' || b.t === 'tc' || b.stage) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 6); break;
+      case 'fireworks': if (ev.p === ME) ping(x, y, '#ffd76a'); break;
       case 'marvel': if (ev.p === ME || vis) { ping(x, y, '#ffd76a'); const b = sim.ents.get(ev.id); if (b && vis) shimmer(b, 90); } break;
       case 'met': if (x != null) ping(x, y, '#ffd76a'); break;
       case 'capture': if (vis) { const c = colorOf(ev.p); spell('beam', x, y, 1.7, { col: c }); spell('cry', x, y, .9, { r: 2, col: c, dark: 'rgba(30,12,16,.5)', glow: c }); motes(x, y, .9, 8, [shd(c, .4), '#fff6d0']); } if (ev.p === ME) ping(x, y, colorOf(ME)); break;
@@ -505,6 +506,17 @@
   }
 
   const fairs = () => { const F = sim.peace && sim.peace.fest, L = []; for (const q in F || {}) if (F[q] >= sim.tick) { const b = sim.blds.find(c => c.p === +q && c.t === 'tc' && c.done && !c.dead); if (b && fogAt(b.x + 2, b.y + 2) === 2) L.push(b); } return L; };
+  const shows = () => { const F = sim.peace && sim.peace.sky, L = []; for (const q in F || {}) if (F[q] >= sim.tick) { const b = sim.blds.find(c => c.p === +q && c.t === 'palace' && c.done && !c.dead); if (b && fogAt(b.x + 2, b.y + 2) === 2) L.push(b); } return L; };
+  const ROCKETS = ['#ff6a5a', '#7ad0ff', '#ffe06a', '#b48cff', '#8ef08a', '#ff9ad0'], shells = [];
+  function rockets(live) { // from the palace terrace: a streak goes up, then a round shell, a double ring or a golden willow
+    for (const b of shows()) if (Math.random() < live * 2.6 && shells.length < 9) shells.push({ x: isoX(b.x + 2.5, b.y + 3) + R(-60, 60), y: isoY(b.x + 2.5, b.y + 3), dx: R(-70, 70), top: R(190, 330), t: 0, up: R(.7, 1), kind: Math.random() * 3 | 0, c: Math.random() * 6 | 0 });
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const r = shells[i]; r.t += live; const q = Math.min(1, r.t / r.up), e = q * (2 - q), x = r.x + r.dx * e, h = 20 + r.top * e;
+      if (q < 1) { if (live) part({ k: 2, x: x + R(-1, 1), y: r.y, h, vx: R(-3, 3), vy: 0, vh: -20, g: 0, life: R(.25, .5), s: R(1.2, 2.2), c: '#ffe9b0', a: 1 }); continue; }
+      shells.splice(i, 1); const c = ROCKETS[r.c], d = ROCKETS[(r.c + 2) % 6], n = r.kind === 2 ? 30 : 44; // slower on the way down, like real ones
+      for (let j = 0; j < n; j++) { const a = j / n * TAU, out = r.kind === 1 ? (j % 2 ? 78 : 42) : r.kind === 2 ? R(20, 62) : R(24, 84); part({ k: 2, x, y: r.y, h, vx: Math.cos(a) * out, vy: 0, vh: Math.sin(a) * out + 20, g: r.kind === 2 ? 46 : 36, life: r.kind === 2 ? R(1.6, 2.5) : R(1, 1.7), s: R(1.7, 3), c: r.kind === 2 ? (j % 3 ? '#ffd76a' : '#fff6d0') : r.kind === 1 && j % 2 ? d : j % 6 ? c : '#fff6d0', a: 1 }); }
+    }
+  }
   const FLAGS = ['#d8483c', '#f0b63c', '#3f7ec8', '#5fa04a', '#f4ead2'];
   function bunting(x0, y0, h0, x1, y1, h1, k) { // a sagging string of flags between two points, h above the ground
     const at = t => [x0 + (x1 - x0) * t, y0 - h0 + (y1 - h1 - y0 + h0) * t + Math.sin(Math.PI * t) * 16]; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const p = at(i / 12); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); } ctx.strokeStyle = 'rgba(60,34,24,.8)'; ctx.lineWidth = 1; ctx.stroke();
@@ -795,7 +807,7 @@
       const X = isoX(b.x, b.y), Y = isoY(b.x, b.y), r = b.sz * TW + 40;
       if (X + r < vx0 || X - r > vx1 || Y + b.sz * 32 + 20 < vy0 || Y - 260 > vy1) continue;
       const s = bldSprite(b); if (!inView(s, X, Y)) continue;
-      if (b.t === 'farm') farms.push({ k: 'b', e: b, s, x: X, y: Y }); else add('b', b, s, X, Y, b.x + b.y + b.sz);
+      if (D.BUILDINGS[b.t].walk) farms.push({ k: 'b', e: b, s, x: X, y: Y }); else add('b', b, s, X, Y, b.x + b.y + b.sz);
     }
     for (const n of sim.nodes) {
       const an = animal(n), x = an ? ux(n) : n.x + .5, y = an ? uy(n) : n.y + .5, X = isoX(x, y), Y = isoY(x, y);
@@ -860,7 +872,7 @@
     }
     for (const it of order) { if (it.k === 'w' && it.e.a < 1) { ctx.globalAlpha = Math.max(0, it.e.a); put(it.s, it.x, it.y); ctx.globalAlpha = 1; continue; } if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
-    festLife(live); drawProj(); drawAbove(); drawParts(live);
+    festLife(live); rockets(live); drawProj(); drawAbove(); drawParts(live);
     const AS = root.ART_SKY; if (AS && root.SKY) {
       const E = { k: sky, sim, W: cv.width, H: cv.height, S, OX, OY, dpr, t: animT, q: V.quality, x0: vx0, y0: vy0, x1: vx1, y1: vy1 };
       lights(); attempt(() => AS.weather(ctx, E)); attempt(() => AS.light(ctx, E, lamps, V.sky.weather)); if (sky.dark > 0) attempt(() => AS.glow(ctx, E, order)); base(); drawLate(); attempt(() => AS.sparks(ctx, E));
