@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Great voyages: every picture</title>
+<style>body{margin:8px;background:#2a1420;color:#f1e6cf;font:14px sans-serif}canvas{display:block}.s{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.s canvas{width:100%}.f{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}</style>
+<div class="s" id="s"></div><div class="f" id="f"></div><div class="f" id="g"></div><div class="f" id="m" style="background:#7f9a55"></div><canvas id="c" width="1500" height="930" style="width:1000px"></canvas>
+<script src="../../js/data.js"></script><script src="../../js/art-voyages.js"></script>
+<script>
+const A = ART_VOYAGES, put = (id, w, h, n, f) => { const d = document.createElement('div'), c = document.createElement('canvas'); c.width = w; c.height = h; d.append(c, n); document.getElementById(id).append(d); f(c); return c; };
+for (const k of A.SCENES) put('s', 1240, 400, k, c => A.scene(c, k));
+for (const k in DATA.CREW) put('f', 150, 150, k, c => A.face(c, k)); for (const k in DATA.FINDS) put('g', 120, 120, k, c => A.find(c, k));
+for (const k in DATA.FINDS) if (DATA.FINDS[k].kind !== 'treasure') put('m', 216, 252, k, c => { c.style.width = '144px'; c.getContext('2d').drawImage(A.sprite(k, false, 1).c, 0, 0); });
+const L = {}; Object.keys(DATA.LANDS).forEach((k, i) => (L[k] = i === 6 ? 'open' : i === 8 ? 'dark' : 'charted')); A.chart(document.getElementById('c'), { lands: L, ships: [{ to: 'cliffs', part: .5, leg: 'out' }] });
+</script>
