@@ -33,6 +33,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | Great projects (#13) | Asked what to improve next in peaceful games, the owner chose landmarks built in stages that use up late food and goods and change the town. Offered too, and not chosen for now: more pieces for designing a town, such as squares and avenues |
 | 27th | Seven more ideas at the University | The owner asked for a few more University discoveries. Which ones was a judgement call |
 | 27th | A new opening screen | The owner asked for it to look more professional. One long form became a short menu and a page for a new game, the wood and rivets went, and a grown town replaced two computer players starting out, whose raiders, health bars and black map corners showed. The town is laid out by hand in `front.js` |
+| 27th | Day and night, seasons and weather | Asked how to make the game more epic, the owner chose three additions, to be built one after another: this living world, then great voyages from the Grand Harbour, then an illustrated story of your town |
 
 ## Choices behind the rules
 
@@ -57,6 +58,12 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **The pier and the ships are only drawn.** There are no boats to command. Real ships would need their own rules for moving on water.
 - **Taking up a road gives no wood back,** and dragging along it is the only way. There is no separate tool.
 - **Townspeople are not part of the rules.** Counting them as people would slow the sim and could make shared worlds differ.
+- **The sky is scenery only.** Night, rain and winter change nothing in the rules, for the same reason that homes never shrink. A harvest that failed or soldiers who saw less far would punish a town for the calendar.
+- **The sky is worked out, not stored.** It comes from the tick and the seed alone, so shared worlds agree, old saves have it at once, and the sim knows nothing of it.
+- **Night stays readable.** The picture never falls below about half its brightness, and health bars, marks and the unexplored dark are drawn after the light. A day is seven minutes, with about a minute and a half of full darkness.
+- **Each land begins on a fair morning in its own season:** Frostfell in winter, the desert in summer, the amber land in autumn, the green land in spring, so that the first look is still the one it was designed for. Fair weather holds more than half of the time.
+- **It can be switched off in three parts,** for people who want a bright map or have a slow computer.
+- **Weather is silent for now.** Rain and night sounds were left out because nobody could judge them by ear.
 - **Every solo game has its own save.** Nothing is ever dropped to make room: when the browser is full the player is told and chooses. A large late town takes about 250 KB of the usual 5 MB.
 - **Libraries are not shelters.** The town bell leaves scholars at their desks.
 - **A peaceful game goes on after a win.** Reaching a goal never sets `sim.over`.
@@ -74,6 +81,7 @@ Not fixed yet:
 ## Not judged by a person yet
 
 - Sounds have only been measured, never tuned by ear. That includes muskets and cannon.
+- The sky: how dark the nights feel, how long days and seasons should be, and how smoothly it runs on a real graphics chip or a phone. Drawn by the processor alone, a night in the big title town takes about twice as long a frame as the plain day did, and a winter's day a little longer; the view lowers its resolution by itself when that is too slow.
 - Two-player games have not been tried between two different networks, and the second player's sounds not between two real computers.
 - Touch and touchpad control was tested with simulated gestures, not on a phone or a real touchpad. Drawing roads and reading the guide are the parts most worth trying.
 - Balance and pace: campaign difficulty, how strong a fully upgraded army feels, the length of the last age, how much scholars and books bring, how quickly discoveries come, how often neighbours tell a story, how soon homes grow (from about 12 to 17 minutes in bot games), and whether great projects cost the right amount (bots finish the first stage at about 21 minutes, a whole project at about 35, and win by them between 45 and 57).

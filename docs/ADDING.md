@@ -16,7 +16,7 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 
 1. `BUILDINGS` in `js/data.js`. `sz` is its side in tiles, `drop` the resources it accepts, `gar` how many fit inside, `pop` the room it gives.
 2. A menu page: `BUILD_MENU`, `WALL_MENU` (the Defence tab) or `CITY_MENU` (the Town tab, peaceful games only; it is nearly full too). A page has **15 slots** and `BUILD_MENU` is full, so a sixteenth entry would never be seen.
-3. Art in `js/art-buildings.js`: a function in `B`, an entry in `META` (height, masses for the scaffolding, smoke, flags, shadow), and `MIN_AGE`. Without `META` it is drawn as a **house**. Give it a look for every age it can stand in.
+3. Art in `js/art-buildings.js`: a function in `B`, an entry in `META` (height, masses for the scaffolding, smoke, flags, shadow), and `MIN_AGE`. Without `META` it is drawn as a **house**. Give it a look for every age it can stand in. Lit windows and snowy roofs come by themselves if you use the shared helpers for windows, lamps and roofs; check with `sky=night` and `sky=snow` on the sheet ([TESTING.md](TESTING.md)).
 4. `USES` in `js/guide.js`: a sentence or two on what it is for.
 5. Rivals build only what `js/ai.js` names: `HANDS` (how many builders), `military`, `civics` or the `order` of a style.
 6. Advancing needs two different buildings of the present age. If yours should not count, exclude it in `ageReq` (`js/sim.js`) **and** `COUNTS` (`js/guide.js`).
@@ -78,7 +78,7 @@ The rules, orders and events are under "Neighbour stories" in [CONTRACT.md](../C
 
 ## A map, a people, a level of difficulty
 
-- **Map:** `MAPS` in `data.js`, `THEME` in `mapgen.js`, and the tables keyed by map in `art-terrain.js` and `mapArt` in `ui.js`. Add it to the list in `test/world/mapgen.test.js`, which checks fair starts.
+- **Map:** `MAPS` in `data.js`, `THEME` in `mapgen.js`, and the tables keyed by map in `art-terrain.js` and `mapArt` in `ui.js`. For its light, seasons and weather: `HOME`, `NIGHT`, `LOOK` and `ODDS` in `sky.js`. Add it to the list in `test/world/mapgen.test.js`, which checks fair starts.
 - **People:** `PEOPLES` in `data.js`, a crest in `CREST` (`ui.js`), and a leaning in `LEAN` (`ai.js`).
 - **Difficulty:** `LEVELS` in `data.js`. `calm` and `raids` make Easy gentle. Last stand and the campaign have scales of their own (`this.wave.k` in `sim.js`, `SCALE` in `campaign.js`).
 

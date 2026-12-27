@@ -29,6 +29,7 @@
   function invite(s, sees) { // somebody opens their door
     const homes = s.blds.filter(b => b.t === 'house' && b.done && sees(b.x + 1, b.y + 1)); if (!homes.length) return;
     const want = Math.min(MOST, homes.reduce((k, b) => k + PER[b.lv || 1], 0) + 1 | 0); if (list.length >= want) return;
+    if (root.SKY && Math.random() < root.SKY.at(s, root.VIEW && root.VIEW.sky).dark * .6) return; // most people are at home at night
     const h = pick(homes); if (Math.random() > PER[h.lv || 1] / 1.5) return;
     const to = s.blds.filter(b => b.p === h.p && b.done && (D.BUILDINGS[b.t].charm || b.t === 'tc') && Math.hypot(b.x - h.x, b.y - h.y) < FAR); if (!to.length) return;
     const t = pick(to), L = way(s, h, t); if (!L || L.length < 3) return;

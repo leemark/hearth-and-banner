@@ -5,7 +5,7 @@ The technical reference: what each file owns, its fields, orders, events and fun
 Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, guide, front, art-terrain, art-buildings, art-roads, art-units, folk, audio, view, ui, net, main.
+Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, sky, guide, front, art-terrain, art-buildings, art-roads, art-units, sky-art, folk, audio, view, ui, net, main.
 
 | file | global | what it does | runs in node |
 |---|---|---|---|
@@ -21,6 +21,8 @@ Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, 
 | js/guide.js | GUIDE | help pages and their search | yes |
 | js/front.js | FRONT | `stage(map)` -> { sim, home }: the grown town behind the opening screen, a peaceful game nobody plays | yes |
 | js/art-terrain.js, js/art-buildings.js, js/art-roads.js, js/art-units.js | ART_TERRAIN, ART_BUILDINGS, ART_ROADS, ART_UNITS | paint sprites and ground, and cache them | no |
+| js/sky.js | SKY | the hour, season and weather, worked out from the sim; only for the eye | yes |
+| js/sky-art.js | ART_SKY | rain, snow, mist, dust, the light of the hour, glowing windows | no |
 | js/folk.js | FOLK | townspeople out for a stroll; only for the eye | no |
 | js/audio.js | AUDIO | makes and plays all sound and music | no |
 | js/view.js | VIEW | camera, drawing, fog, minimap, map input | no |
@@ -153,6 +155,19 @@ Help pages and search, no DOM. Hand-written pages are in `PAGES`; every unit, bu
 - All orders go through `GAME.cmd`. In a shared world it can only report a refusal later, as a toast.
 - Tests: `node test/net.js [seed] [minutes]`, and `node --experimental-websocket test/view/friend.js outPrefix [phone|again]` (two browser profiles through the real service).
 
+## The living world: day, night, seasons, weather
+
+Only for the eye. **No rule may read any of this**, nothing of it is saved, and `test/sky.js` checks that looking at it changes nothing.
+
+- **`SKY.at(sim, prefs)`** works everything out from `sim.tick`, `sim.seed` and `sim.map`, so two people in a shared world see the same sky, and pausing or changing the speed carries it along. `prefs` is `{day, seasons, weather}`; leave it out for all on. `sim.skyFrom` (seconds, never saved) moves the clock, for the title screen and for pictures.
+- **What it returns:** `amb` [r,g,b] multiplies the finished picture, `dark` 0..1 lights lamps and windows, `grey` is how overcast it is, `long` and `shade` are the length and strength of shadows; `rain`, `snow`, `mist`, `dust` 0..1; `part`, `name` (the season) and `now`/`say` (the weather) are words for the interface; `day` and `season` count.
+- **`look`** says how the ground is painted: `a` and `b` are the season it is and the one it turns into, `q` how far, plus `tone`, `bloom`, `snow`, `thaw`, `under` and `roof`. It moves in ten steps, and `look.key` names the step, so that sprites and ground can be cached under it. It is null when seasons are off, which gives the land as it always was.
+- **Numbers** are at the top of `sky.js`: `DAY` 420 s, `SEASON` 600 s, `SPELL` 100 s of one weather, `HOME` the season each land begins in, `LIGHT` the colours through the day, `NIGHT` the darkest each land may get, `LOOK` each land in each season, `ODDS` the weather.
+- **ART_TERRAIN** `chunk`, `node`, `color` and `warm` take `look` as a last argument. **ART_BUILDINGS** `get` takes `snow` and `dark` (the painting with its lights out) among its options. `glow(type, color, age, o)` -> `{c,x,y,w,h,n}` or null is what the windows add: the normal painting minus the dark one, so lights painted in a new building glow without more work. `street(snow)` is a lantern post.
+- **ART_SKY** `weather(ctx,E)`, `light(ctx,E,lamps,clouds)`, `glow(ctx,E,order)`, `sparks(ctx,E)`, called by VIEW in that order after everything on the ground and before the fog of the unexplored, health bars and marks, so those stay bright. `E` holds the sky, the sim and the camera.
+- **VIEW:** `VIEW.sky` is the player's `prefs`, `VIEW.now` the last answer from `SKY.at`. When `look.key` changes, one piece of ground is repainted about every 140 ms and faded in. Lantern posts stand along roads from the second age.
+- **UI:** `#b-sky` in the top bar and **Sky and seasons** in the menu open the dialog `sky`; `data-k` names the preference.
+
 ## Campaign
 js/campaign.js (CAMPAIGN, no DOM, loaded after ai.js) holds the six missions as data plus small scripts. `CAMPAIGN.create({id,level,lv,xp,perks})` returns a Sim whose `sim.mission = {id,level,k,guards,got,seen,v}` is saved with the game. `sim.step` calls `CAMPAIGN.run(sim)` once a second; the mission alone decides `sim.over` (why 'mission', words in `mission.text`). `CAMPAIGN.goals(sim)` is what the goals panel draws. Events: say{who,text} raid{x,y,p,text} ping{x,y} goal{id,text,opt} goalnew{id,text}. Player fields: perks, lvCap, rove; `bare` players start without a town. Progress lives in localStorage under `hearth-and-banner-campaign` (GAME.progress, startMission, missionWon, pickPerk).
 
@@ -167,4 +182,5 @@ js/campaign.js (CAMPAIGN, no DOM, loaded after ai.js) holds the six missions as 
 | `hearth-and-banner-shared-CODE` | One world shared with a friend |
 | `hearth-and-banner-campaign` | Missions won, keepsakes, the Captain's experience |
 | `hearth-and-banner-friend` | A random id, so that a host can tell one friend from another |
+| `hb.sky` | `{day, seasons, weather}`, each true or false; missing means on |
 | `hb.prefs`, `hb.cam`, `hb.form`, `hb.name`, `hb.adviser` | Sound, map controls, last choices on the title screen, your name, adviser on or off |

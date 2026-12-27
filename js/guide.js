@@ -8,6 +8,7 @@
   const D = root.DATA || require('./data.js');
   const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
+  const SKY = root.SKY || require('./sky.js');
   const ST = root.STORIES || (inNode ? require('./stories.js') : null);
 
   /* ---------- words made from the data ---------- */
@@ -163,6 +164,7 @@ With something selected, the letters on its buttons work first.` },
 - **House icon:** people you have, and room for them.
 - **Age and clock:** which age you are in, and how long you have played.
 - **Person with a Z:** villagers with nothing to do. Press it to find them.
+- **Sun, moon or cloud:** the hour, the season and the weather. Press it to choose what you see of [[sky|the sky]].
 - **1×:** game speed. Press it to go faster.
 - **Top right:** your Captain with the three skills. The thin line is experience toward the next level.
 - **Under the Captain, in a peaceful game:** the discovery being studied, your renown, and each neighbour you have met.
@@ -601,6 +603,16 @@ Find each other’s town first. Then you can trade, become allies, and give or a
 The world is saved in both browsers. Either of you can reopen it from the title screen or the link, and it waits for the other. You can also carry on alone for a while.
 ## If it does not connect
 Both of you should refresh the page, so you have the same version. Some office and mobile networks block direct connections; try another network. Joining lets each of you see the other’s internet address.` },
+    { id: 'sky', g: 'play', n: 'Day and night, seasons and weather', ask: 'Does winter hurt my farms?', k: 'sky sun moon night dark darkness too dark day evening sunset sunrise dawn time hour season seasons spring summer autumn fall winter snow snowing rain raining mist fog foggy weather storm sand cloud clouds lantern lanterns lamp lamps windows stars fireflies northern lights turn off always day brighter crops cold freeze', t: `
+The sun rises and sets over your town, the seasons turn, and the weather comes and goes. **All of it is only to look at.** Night, rain and winter never slow your people, spoil a field or cost you anything.
+## What you will see
+- **Day and night:** a day lasts about ${Math.round(SKY.DAY / 60)} minutes at normal speed. As it gets dark, windows light up, and lanterns come on along your [[roads|roads]].
+- **Seasons:** each lasts about ${Math.round(SKY.SEASON / 60)} minutes, and turns slowly into the next. Woods blossom, change colour and stand bare, and snow settles on the roofs.
+- **Weather:** rain, snow and drifting mist, with fair skies in between. The desert has blowing sand, and never snow.
+Each land begins in a season of its own: ${Object.keys(MAPS).map(m => `${MAPS[m].n} in ${SKY.SEASONS[SKY.HOME[m]].toLowerCase()}`).join(', ')}.
+## If you would rather not
+Press the sun or moon at the top of the screen, or open the menu and choose **Sky and seasons**. You can keep it always day, and turn the seasons or the weather off. The choice is kept for all your games.
+With a friend, you both have the same hour and the same weather, but each of you chooses what to see of it.` },
     { id: 'saving', g: 'more', n: 'Saving, your towns, pausing and speed', ask: 'Can I have more than one saved town?', k: 'saves saved town towns more than one several rename name remove delete old earlier game back save load continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
 - The game saves itself every minute and when you leave the page. **Continue** on the title screen opens the one you played last.
 - To save now, open the menu (\`Esc\`) and press **Save**.
@@ -651,6 +663,7 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 - **Nobody is being trained:** you are [[houses|out of room]], or something else is first in line.
 - **A trader stands still:** see [[trade|trade routes]].
 - **The Captain earns nothing:** they have to be close when it happens. See [[levels|levelling up]].
+- **The map is too dark, or too busy:** open **Sky and seasons** in the menu. You can keep it always day, and turn the seasons and the weather off.
 - **Two fingers zoom instead of moving the map:** choose **Map controls** in the menu and set it to move.
 - **Letters do something else:** with a unit or building selected, its buttons use the letters first. Press \`Esc\` to clear the selection.
 - **No sound:** press \`M\`, or look at the sliders in the menu.
@@ -809,6 +822,6 @@ ${Object.values(PERKS).map(p => `- **${p.n}:** ${p.d}`).join('\n')}` },
     return (a ? '… ' : '') + W.slice(a, a + 18).map(w => (is(w) ? `<mark>${esc(w)}</mark>` : esc(w))).join(' ') + (a + 18 < W.length ? ' …' : '');
   }
 
-  const GUIDE = { GROUPS, ALL, byId, label, html, text, search, snippet, path, COUNTS, XP, common: ['projects', 'wonders', 'levels', 'trade', 'comforts', 'homes', 'library', 'ages', 'win', 'discoveries', 'friends', 'gather', 'explore', 'mapmove'] };
+  const GUIDE = { GROUPS, ALL, byId, label, html, text, search, snippet, path, COUNTS, XP, common: ['projects', 'wonders', 'levels', 'trade', 'comforts', 'homes', 'library', 'ages', 'win', 'discoveries', 'friends', 'gather', 'explore', 'mapmove', 'sky'] };
   if (inNode) module.exports = GUIDE; else root.GUIDE = GUIDE;
 })(typeof window !== 'undefined' ? window : globalThis);

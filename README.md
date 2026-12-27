@@ -39,6 +39,11 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 
 Bandits still sit in their camps out in the wild, but they stay there.
 
+## Day, night, seasons and weather
+The sun rises and sets over your town about every seven minutes. At dusk the windows light up and lanterns come on along your roads. Spring blossom turns to summer, autumn colour and snow on the roofs, a season every ten minutes, with rain, snow and drifting mist in between, and blowing sand in the desert. Each land begins in a season of its own.
+
+All of it is only to look at. Night, rain and winter never slow your people or cost you anything. Press the sun or moon at the top of the screen (or Menu, **Sky and seasons**) to keep it always day, or to turn off the seasons or the weather.
+
 ## Playing with a friend
 Choose **Play with a friend** on the title screen, make an invite link and send it. You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
 
@@ -71,10 +76,10 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
-Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/guide.js` (the guide) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
+Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
 
 Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them.

@@ -16,7 +16,7 @@ Start from the newest `main`: several agents have worked here at the same time, 
 ## The code in one minute
 
 - **No build step and no dependencies.** Plain `<script>` files, loaded in order by `index.html`. The game must keep working when someone double-clicks `index.html`, so no ES modules and no `fetch` of local files. Fonts and, for two-player games, PeerJS come from the web when needed.
-- **Rules are separate from the screen.** `data`, `mapgen`, `sim`, `ai`, `peace`, `homes`, `projects`, `stories`, `campaign`, `guide` and `front` never touch the DOM and also run in Node. `view`, `folk`, `ui`, `audio`, `net`, `main` and the `art-*` files are for the browser (`net.js` also loads in Node for its test).
+- **Rules are separate from the screen.** `data`, `mapgen`, `sim`, `ai`, `peace`, `homes`, `projects`, `stories`, `campaign`, `sky`, `guide` and `front` never touch the DOM and also run in Node. `view`, `folk`, `ui`, `audio`, `net`, `main`, `sky-art` and the `art-*` files are for the browser (`net.js` also loads in Node for its test).
 - **One direction of flow.** The screen gives orders through `GAME.cmd(o)`, which reaches `sim.cmd(player, o)`. The sim answers with `true` or a sentence for the player. The sim reports what happened by pushing events to `sim.ev`; `main.js` hands them to the view, the interface and the sound.
 - **20 steps a second.** `sim.step()` advances the world by 0.05 seconds. Times in `data.js` are seconds; times stored in the sim are usually ticks.
 
@@ -28,7 +28,7 @@ node -e "const S=require('./js/sim.js');const s=new S.Sim({map:'green',size:'sma
 
 ## Rules that are easy to break
 
-1. **The simulation must repeat exactly.** Two-player games run the same sim in both browsers. In code that runs during play (`sim`, `ai`, `peace`, `homes`, `projects`, `stories`) use `sim.rand()` and `DATA.EXACT`, never `Math.random`, `Math.sin/cos/atan2/hypot`, `Date`, or who is looking (`sim.me`). `folk.js` may be random because it only draws; it must never change the sim.
+1. **The simulation must repeat exactly.** Two-player games run the same sim in both browsers. In code that runs during play (`sim`, `ai`, `peace`, `homes`, `projects`, `stories`) use `sim.rand()` and `DATA.EXACT`, never `Math.random`, `Math.sin/cos/atan2/hypot`, `Date`, or who is looking (`sim.me`). `folk.js` and `sky-art.js` may be random because they only draw; they must never change the sim. The hour, season and weather are worked out from `sim.tick` and `sim.seed` in `sky.js`, and no rule may depend on them.
 2. **Clear the cache of worked-out stats.** `sim.us`, `sim.bs`, `sim.eco` and others remember their answers in `sim.uc`. After changing techs, discoveries, books, perks or the Captain's level by hand, set `sim.uc = {}`. `sim.learn()` does it for you.
 3. **Old saves must still load.** Games live in players' browsers. A new field may be missing in a save, so read it with a fallback or fill it in inside `Sim.load`. Anything kept on the sim itself must be listed in both `toJSON` and `load`. Keep saved state plain JSON.
 4. **`sim.peace` is the test for a peaceful game**, and `sim.foe(p, q)` is the only test for who may fight whom.
@@ -51,6 +51,7 @@ node test/sim.test.js     # rules
 node test/stories.js      # every answer of every neighbour story
 node test/guide.js        # guide pages, links, searches and numbers
 node test/net.js          # two worlds stay identical
+node test/sky.js          # the sky changes no rules, and is never too dark
 ```
 
 These take a few seconds each. Changes to balance or rivals also need computer-versus-computer games, and changes to the screen need a look at the real page at desktop and phone size. [docs/TESTING.md](docs/TESTING.md) has both.

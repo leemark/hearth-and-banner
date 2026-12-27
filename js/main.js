@@ -58,7 +58,7 @@
     },
     pickPerk(i, k) { const R = GAME.progress(); R.perks[i] = k; GAME.keepProgress(); },
     startDemo(map) { // the town behind the opening screen, on the land last chosen there
-      const f = FRONT.stage(map || (has('UI', 'land') && UI.land())); GAME.home = f.home; use(f.sim, true); VIEW.cam.z = innerWidth < 700 ? .72 : Math.max(.95, Math.min(1.35, innerWidth / 1500)); demoCam(performance.now()); prime();
+      const f = FRONT.stage(map || (has('UI', 'land') && UI.land())); GAME.home = f.home; f.sim.skyFrom = 150; /* late afternoon, so that the lamps are lit before long */ use(f.sim, true); VIEW.cam.z = innerWidth < 700 ? .72 : Math.max(.95, Math.min(1.35, innerWidth / 1500)); demoCam(performance.now()); prime();
     },
     setSpeed(v) { if (net()) NET.rate(v, GAME.paused); else GAME.speed = v; },
     pause(b, both) { if (net()) { if (both) NET.rate(GAME.speed, !!b); return; } GAME.paused = !!b; }, // in a shared world, opening a window does not stop your friend
@@ -147,7 +147,7 @@
   }
   function use(sim, demo) {
     GAME.sim = sim; GAME.demo = demo; GAME.paused = false; acc = 0; autoAt = performance.now();
-    if (has('ART_TERRAIN', 'warm')) ART_TERRAIN.warm(sim);
+    if (has('ART_TERRAIN', 'warm')) ART_TERRAIN.warm(sim, window.SKY ? SKY.at(sim, VIEW.sky).look : null);
     VIEW.setSim(sim); VIEW.inputOn = !demo; UI.setSim(sim); if (!demo) UI.hideMenu();
   }
   function events(sim) {
