@@ -840,7 +840,7 @@
       <h3>Renown: ${Math.floor(E.fame[ME])}</h3><p>${rows.length ? 'Every minute brings ' + near1(P.fameRate(sim, ME)) + ': ' + rows.map(r => `${r[0].toLowerCase()} ${near1(r[1])}`).join(', ') + '.' : 'Discoveries, friendships, wonders and happy homes bring renown.'}</p></section>
       <section>${VG() && VG().harbour(sim, ME) ? `<h3>Your ships</h3><div class="nbs sea">${seaHtml()}</div><p>${VG().peek(sim, ME).ships.length ? '' : 'They lie in the harbour, ready to sail. '}<button type="button" class="link" data-chart>Open the chart</button></p>` : ''}<h3>Neighbours</h3><div class="nbs">${l.filter(q => my().met[q]).map(nbHtml).join('')}</div>${friendBox()}${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
       <p>Trade visits, gifts, help and the stories you share all warm a friendship. Good neighbours show you their town, friends teach you a craft, and allies share their stores. To become allies, share ${TL() ? STORIES.BOND_NEED : 4} stories with a neighbour first.</p>${boonHtml()}
-      <h3>Happy homes: ${E.charm[ME]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p><p>${hc[1]} cottage${hc[1] === 1 ? '' : 's'}, ${hc[2]} townhouse${hc[2] === 1 ? '' : 's'}, ${hc[3]} manor${hc[3] === 1 ? '' : 's'}. With comforts, a road and the right goods, a cottage grows into a townhouse and then a manor.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'wide realm');
+      <h3>Happy homes: ${E.charm[ME]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p><p>${hc[1]} cottage${hc[1] === 1 ? '' : 's'}, ${hc[2]} townhouse${hc[2] === 1 ? '' : 's'}, ${hc[3]} manor${hc[3] === 1 ? '' : 's'}. With comforts, a road and the right goods, a cottage grows into a townhouse and then a manor.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>${bookBtn('more')}`, 'wide realm');
     wireNb($('#dialog'), () => realm()); wireFriend($('#dialog')); wireSea($('#dialog')); const ch = $('#dialog [data-chart]'); if (ch) press(ch, () => { snd('click'); chartRoom(); });
   }
   const boonHtml = () => { const l = Object.keys(me().boons || {}).filter(k => D.BOONS[k]); return l.length ? `<h3>Lasting thanks</h3><ul class="boons">${l.map(k => `<li>${ic(D.BOONS[k].ic)}<span><b>${D.BOONS[k].n}.</b> ${D.BOONS[k].d}</span></li>`).join('')}</ul>` : ''; };
@@ -862,7 +862,7 @@
   function peaceWon(id) {
     const g = PC().GOALS.find(q => q.id === id), n = Object.keys(my().won).length, E = sim.peace; if (G().pause) G().pause(true);
     openDialog('peacewin', `<h1 class="won">${g.n}</h1><p class="lead">${g.win}</p><p class="tally">${n === 1 ? 'You have won this game' : `That is ${n} of ${PC().GOALS.length} ways to win`}, ${time(sim.tick * dt())} after lighting the first hearth.</p><ol class="ways">${PC().GOALS.map(goalLi).join('')}</ol>
-      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, ME).length} wonders, ${PROJECTS.finished(sim, ME).length} great projects, ${VG() ? VG().charted(sim, ME) : 0} lands charted, ${Math.floor(E.earned[ME]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[ME])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button><button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
+      <p class="tally">${Object.keys(me().disc).length} discoveries, ${PC().marvels(sim, ME).length} wonders, ${PROJECTS.finished(sim, ME).length} great projects, ${VG() ? VG().charted(sim, ME) : 0} lands charted, ${Math.floor(E.earned[ME]).toLocaleString('en')} gold from trade, ${Math.floor(E.fame[ME])} renown.</p><div class="col"><button type="button" class="big" data-first data-a="resume">Keep building</button>${told() ? '<button type="button" data-a="film">Watch your town grow</button>' : ''}<button type="button" data-a="doquit">Save and go to the title</button></div>`, 'end');
   }
 
   /* ---------- dialogs ---------- */
@@ -904,7 +904,7 @@
     if (G().pause) G().pause(true);
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
     openDialog('pause', `<h2>${G().townName && G().townName() ? esc(G().townName()) + ' <small>paused</small>' : 'Game paused'}</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
-      <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="towns">Your towns</button></div>
+      <div class="two"><button type="button" data-a="save">Save</button><button type="button" data-a="towns">Your towns</button></div>${bookBtn()}
       <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><div class="${sim.over ? 'col' : 'two'}"><button type="button" data-a="sky">Sky and seasons</button>${sim.over ? '' : '<button type="button" data-a="cheats">Cheats</button>'}</div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
@@ -958,6 +958,12 @@
   }
   function drawCheats() { if (dialogKind === 'cheats') $('#dialog').querySelectorAll('.cheat').forEach(x => set(x.querySelector('small b'), 'text', Math.floor(me().res[x.dataset.r]).toLocaleString('en'))); } // also on every update: with a friend the game runs on behind the page, and a guest's order takes a moment
   const confirmBox = (h, p, yes, a) => openDialog('confirm', `<h2>${h}</h2><p>${p}</p><div class="two"><button type="button" data-first data-a="menu">Go back</button><button type="button" class="red" data-a="${a}">${yes}</button></div>`, 'narrow');
+  // The story of the town (book.js): the book and the film, and the way back to wherever they were opened.
+  const told = () => has('BOOK') && has('SAGA') && !!sim && !!sim.saga && !!sim.saga[ME] && !sim.mission && !G().demo, bookBtn = cls => (told() ? `<button type="button" ${cls ? `class="${cls}" ` : ''}data-a="book">The story of your town</button>` : '');
+  function book(film) {
+    if (!told()) return; const from = dialogKind, back = { pause: () => pauseMenu(), realm: () => realm(), over: () => { ended = false; UI.over(sim); } }[from] || resume; if (G().pause) G().pause(true);
+    BOOK.open(sim, ME, { name: G().townName ? G().townName() : '', back, film: !!film });
+  }
   function resume() { closeDialog(); if (G().pause) G().pause(false); refresh(); }
   function act(a) {
     const note = t => { const n = $('#dialog .note'); if (n) n.textContent = t; };
@@ -966,7 +972,7 @@
     else if (a === 'towns') towns();
     else if (a === 'load') { closeDialog(); if (G().load && G().load($('#t-cont').dataset.id)) { UI.hideMenu(); if (G().pause) G().pause(false); } else if (document.body.classList.contains('title')) { const c = $('#t-cont'); c.textContent = 'That save could not be opened'; c.disabled = true; } else UI.toast('The saved game could not be opened', 'bad'); }
     else if (a === 'invite') invite(); else if (a === 'join') knock(); else if (a === 'hold') { G().pause(!G().paused, true); netMenu(); } else if (a === 'leave') { closeDialog(); G().quit(); }
-    else if (a === 'help') guide(); else if (a === 'controls') controls(); else if (a === 'sky') skyPage(); else if (a === 'cheats') cheats();
+    else if (a === 'help') guide(); else if (a === 'controls') controls(); else if (a === 'sky') skyPage(); else if (a === 'cheats') cheats(); else if (a === 'book') book(); else if (a === 'film') book(true);
     else if (a === 'adviser') { store.set('adviser', 'on'); UI._advOff = false; UI._advSmall = false; advSig = ''; drawAdviser(); resume(); }
     else if (a === 'resign') confirmBox('Give up the fight?', sim.mission ? 'The mission ends here. You can start it again from the campaign.' : 'Your banner falls and the game ends in defeat.', 'Resign', 'doresign');
     else if (a === 'quit') confirmBox('Leave this game?', sim.over ? 'The battle is already decided.' : 'It is saved first, so you can go on with it from Your towns.', 'Quit to title', 'doquit');
@@ -1039,7 +1045,7 @@
   function netMenu() {
     const N = NT(), host = N.role === 'host', st = N.state; lobby = null;
     openDialog('pause', `<h2>${G().paused ? 'Game paused' : 'Menu'}</h2><p class="lead">${st === 'playing' ? `Playing with ${esc(names(1 - ME))}` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
-      <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button><button type="button" data-a="link">Show the invite link</button>
+      <button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button><button type="button" data-a="link">Show the invite link</button>${bookBtn()}
       <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><div class="two"><button type="button" data-a="sky">Sky and seasons</button><button type="button" data-a="cheats">Cheats</button></div>
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
@@ -1234,7 +1240,7 @@
         case 'farmdry': if (mineEv && once('farm', 12)) UI.toast('A farm lies bare. Replanting takes 60 wood.', 'bad'); break;
       }
     },
-    land: () => form.map,
+    land: () => form.map, open: openDialog, close: closeDialog, get dialog() { return dialogKind; }, icon: ic,
     showMenu() { document.body.classList.add('title'); setup(false, true); closeDialog(); hideTip(); savedButton(); sharedButton(); const cp = G().progress ? G().progress() : { done: 0 }, cn = CAMPAIGN.MISSIONS; $('#t-camp small').textContent = cp.done >= cn.length ? 'All six missions won' : cp.done ? `Next: ${cn[cp.done].n}` : 'Six missions with your Captain'; $('#hud').inert = true; },
     hideMenu() { document.body.classList.remove('title'); $('#hud').inert = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
     over(s) {
@@ -1242,12 +1248,12 @@
       const row = p => { const t = p.stats, g = D.RES.reduce((a, r) => a + (t.gathered[r] || 0), 0); return `<tr class="${sim.over && sim.over.winner === p.i ? 'win' : ''}"><th scope="row"><i class="dot" style="background:${p.color}"></i>${esc(p.i !== ME ? names(p.i) : 'You')}</th><td>${p.raid ? '' : D.AGES[p.age].replace(' Age', '')}</td><td>${p.raid ? '' : Math.round(g)}</td><td>${t.trained}</td><td>${t.kills}</td><td>${t.lost}</td><td>${t.razed}</td></tr>`; };
       openDialog('over', `<h1 class="${win ? 'won' : 'lost'}">${win ? 'Victory' : 'Defeat'}</h1><p class="lead">${win ? (wd ? 'Your Wonder stood its ground.' : sim.over.why === 'stand' ? `You held the line through ${sim.wave ? sim.wave.total : 12} waves.` : 'No rival banner is left on the field.') : sim.wave ? (sim.wave.n ? `The raiders broke through on wave ${sim.wave.n}.` : 'Your town fell before the first wave.') : (wd ? 'A rival held their Wonder to the end.' : 'Your hearth has gone cold.')} ${time(sim.tick * dt())} played.</p>
         <div class="tbl"><table><thead><tr><th scope="col">Player</th><th scope="col">Age</th><th scope="col">Gathered</th><th scope="col">Trained</th><th scope="col">Kills</th><th scope="col">Lost</th><th scope="col">Razed</th></tr></thead><tbody>${people().map(row).join('')}</tbody></table></div>${timeline()}
-        <div class="col"><button type="button" class="big" data-first data-a="again">Play again</button><div class="two"><button type="button" data-a="look">Look at the map</button><button type="button" data-a="doquit">Back to title</button></div></div>`, 'wide end');
+        <div class="col"><button type="button" class="big" data-first data-a="again">Play again</button>${told() ? '<div class="two"><button type="button" data-a="book">The story of your town</button><button type="button" data-a="film">Watch it grow</button></div>' : ''}<div class="two"><button type="button" data-a="look">Look at the map</button><button type="button" data-a="doquit">Back to title</button></div></div>`, 'wide end');
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
       if (['tale', 'voyage'].includes(dialogKind) && /^[1-9]$/.test(k)) { const b = $('#dialog').querySelectorAll('.ans button')[k - 1]; if (b && !b.disabled) b.click(); return true; }
-      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'guide') closeGuide(); else if (dialogKind === 'fit') chartRoom(); else if (['pause', 'tree', 'realm', 'tale', 'chart', 'voyage', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' || (dialogKind === 'towns' && document.body.classList.contains('title')) ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
+      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'guide') closeGuide(); else if (dialogKind === 'book') BOOK.close(); else if (dialogKind === 'fit') chartRoom(); else if (['pause', 'tree', 'realm', 'tale', 'chart', 'voyage', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' || (dialogKind === 'towns' && document.body.classList.contains('title')) ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;
@@ -1265,6 +1271,7 @@
         case '?': case '/': case 'F1': guide(); return true;
         case 'k': if (!PC()) return false; tree(); return true;
         case 'n': if (!PC()) return false; realm(); return true;
+        case 'j': if (!told()) return false; book(); return true;
         case 'l': if (!VG()) return false; chartRoom(); return true;
         case 'Enter': if (!NT()) return false; talkBox(); return true;
         case 'p': if (G().pause) G().pause(!G().paused, true); drawTop(); return true;

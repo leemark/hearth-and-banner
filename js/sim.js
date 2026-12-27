@@ -12,6 +12,7 @@
   const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null), getHomes = () => root.HOMES || (inNode ? require('./homes.js') : null);
   const getProjects = () => root.PROJECTS || (inNode ? require('./projects.js') : null);
   const getStories = () => root.STORIES || (inNode ? require('./stories.js') : null);
+  const getSaga = () => root.SAGA || (inNode ? require('./saga.js') : null); // the town's story: written here, never read by the rules
   const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
@@ -55,7 +56,7 @@
       });
       if (!o.tame) this.wilds();
       if (o.mode === 'peace') getPeace().setup(this);
-      this.flush(); this.count(); this.see();
+      this.flush(); this.count(); this.see(); getSaga().begin(this);
     }
     grids() {
       const N = this.W * this.W;
@@ -71,7 +72,7 @@
     saw(e) { return !!(e.seen & 1 << this.me); } // seen holds one bit for each person
     seers() { return this.players.filter(P => P.p === 0 || P.human); } // the people, as against computer players
     rand() { let t = this.rng = (this.rng + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
-    emit(e, o) { if (this.ev.length > 600) this.ev.length = 0; o.e = e; this.ev.push(o); }
+    emit(e, o) { if (this.ev.length > 600) this.ev.length = 0; if (this.saga) getSaga().hear(this, e, o); o.e = e; this.ev.push(o); }
 
     /* ---------- entities ---------- */
     addUnit(t, p, x, y) {
@@ -680,7 +681,7 @@
       if (r < 0) { o.miss = (o.miss || 0) + 1; const n = this.nearestNode(e.t, u.x, u.y, 9, e.id, u.p); if (n && o.miss < 5) { o.id = n.id; o.x = n.x; o.y = n.y; u.fail = 0; u.path = null; } else this.next(u); return; }
       if (!r) return;
       const N = NODES[e.t], m = this.mid(e); u.f = atan2(m[1] - u.y, m[0] - u.x); e.held = this.tick; o.miss = 0;
-      this.dig(u, o, N.rate, N.r, n => { e.n -= n; if (e.n <= 0 && !e.dead) { this.drop(e); if (!N.animal) { const i = e.y * this.W + e.x; this.block[i] = 0; this.nodeAt[i] = 0; } if (e.t === 'tree') this.emit('treefall', { x: e.x + .5, y: e.y + .5 }); } }, cap);
+      this.dig(u, o, N.rate, N.r, n => { e.n -= n; if (e.n <= 0 && !e.dead) { this.drop(e); if (!N.animal) { if (this.saga) getSaga().cut(this, u.p, e); const i = e.y * this.W + e.x; this.block[i] = 0; this.nodeAt[i] = 0; } if (e.t === 'tree') this.emit('treefall', { x: e.x + .5, y: e.y + .5 }); } }, cap);
     }
     capc(p) { const k = p + 'cap'; return this.uc[k] || (this.uc[k] = this.cap(p)); }
     dig(u, o, rate, wk, take, cap) {
@@ -931,14 +932,14 @@
       this.projectiles(); this.flush(); this.separate(); this.count();
       if (this.tick % 5 === 0) { this.see(); if (this.sites.length) this.siteTick(); }
       if (this.tick % 20 === 10) this.heroTick();
-      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); if (this.peace && !this.over) getPeace().run(this); }
+      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); if (this.peace && !this.over) getPeace().run(this); if (this.saga) getSaga().run(this); }
       if (this.tick % 1200 === 0) for (const P of this.players) if (!P.out && !P.wild) this.note(P);
       if (!this.over) { const A = getAI(); if (A) for (const P of this.players) if (P.level && !P.out && (this.tick + P.p * 3) % 10 === 0) A.think(this, P.p); }
     }
 
     /* ---------- saving ---------- */
     toJSON() {
-      this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission', 'peace']) o[k] = this[k];
+      this.flush(); const o = {}; for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'sites', 'mission', 'peace', 'saga']) o[k] = this[k];
       o.terr = Array.from(this.terr).join(''); o.fog = Array.from(this.fogs[0]).join(''); for (const P of this.seers()) if (P.p) (o.fogs = o.fogs || {})[P.p] = Array.from(this.fogs[P.p]).join('');
       if (this.roadV) { o.roads = []; this.road.forEach((v, i) => { if (v) o.roads.push(i, v); }); }
       o.units = this.units.map(u => Object.assign({}, u, { path: null })); o.blds = this.blds;
@@ -946,12 +947,12 @@
     }
     static load(j) {
       if (typeof j === 'string') j = JSON.parse(j); else j = JSON.parse(JSON.stringify(j)); const s = new Sim();
-      for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'units', 'blds']) s[k] = j[k];
+      for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'saga', 'units', 'blds']) s[k] = j[k];
       s.terr = Uint8Array.from(j.terr, Number); s.me = 0; s.fogs = [Uint8Array.from(j.fog, Number)]; for (const p in j.fogs || {}) s.fogs[p] = Uint8Array.from(j.fogs[p], Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids(); const R = j.roads || []; for (let i = 0; i < R.length; i += 2) { s.road[R[i]] = R[i + 1]; s.roadV++; }
       s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
       for (const b of s.blds) { s.stampB(b, true); if (BUILDINGS[b.t].gar && !b.gar) b.gar = []; } // libraries in older saves had no desks
       for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);
-      s.dirty = true; s.flush(); return s;
+      s.dirty = true; s.flush(); if (s.saga === undefined) getSaga().recall(s); return s; // towns from before the story was written
     }
   }
   /* Two people share a world by running the same simulation. A saved copy forgets paths and caches, so when one side

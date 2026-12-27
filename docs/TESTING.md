@@ -9,6 +9,7 @@ All tests are plain Node scripts. There is nothing to install, and no test runne
 | `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
 | `node test/stories.js` | Every answer of every neighbour story, and building a bridge | 3 s |
 | `node test/voyages.js` | Every answer of every great voyage, what the harbour allows, saves, effects of the finds | 2 s |
+| `node test/saga.js` | The story of the town: what is written down, that it changes no rules, old saves, every kind of page, the film | 8 s |
 | `node test/guide.js` | Guide links, coverage, what searches find, numbers repeated from the rules | 2 s |
 | `node test/sky.js` | The sky changes no rules, is the same for two people, never too dark or sudden, no snow in the desert | 1 s |
 | `node test/net.js [seed] [minutes]` | Two worlds joined by a slow pretend line stay identical, notice drift and repair it | 2 s |
@@ -27,7 +28,7 @@ These print results to compare with those from before your change. Most do not f
 | `bash test/ai/batch.sh [minutes]` | Six such games, two at a time, with ages, idle time and thinking time |
 | `node test/ai/run.js levels=normal,hard map=dune seed=3 min=30` | The same in detail, with what rivals own and spend. `v=0` prints only the summary |
 | `node test/ai/save.js` | Saves half way through a game, loads and plays on |
-| `node test/peace.js 5` | A bot plays a peaceful game: when discoveries, wonders, stories, larger homes, great projects, feast days and wins come. More: seed, size, neighbours, as in `5 medium 2`; `NOTALES=1` before it leaves the stories unanswered, `NOWORKS=1` leaves great projects out, and `NOSEA=1` great voyages |
+| `node test/peace.js 5` | A bot plays a peaceful game: when discoveries, wonders, stories, larger homes, great projects, feast days and wins come. More: seed, size, neighbours, as in `5 medium 2`; `SAVE=town.json` before it writes the grown town to a file, `NOTALES=1` leaves the stories unanswered, `NOWORKS=1` leaves great projects out, and `NOSEA=1` great voyages |
 | `node test/stand.js easy hard 3` | A computer player survives Last stand: strength of the waves, of the player, seed |
 | `node test/perf.js`, `node test/profile.js 14` | Time for each tick in a big battle, and where the time goes |
 

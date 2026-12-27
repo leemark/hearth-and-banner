@@ -5,7 +5,7 @@ The technical reference: what each file owns, its fields, orders, events and fun
 Isometric RTS for the browser, for one player or for two in a shared peaceful world, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, voyages, sky, guide, front, art-terrain, art-buildings, art-roads, art-units, sky-art, art-voyages, folk, audio, view, ui, net, main.
+Script order: data, mapgen, sim, saga, ai, campaign, homes, projects, peace, stories, voyages, sky, guide, front, art-terrain, art-buildings, art-roads, art-units, sky-art, art-voyages, folk, audio, view, ui, net, main.
 
 | file | global | what it does | runs in node |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, 
 | js/mapgen.js | MAPGEN | makes maps | yes |
 | js/sim.js | SIM | the rules, the clock, saving and loading | yes |
 | js/ai.js | AI | computer players | yes |
+| js/saga.js | SAGA | the story of each person's town: writing it down, its pages, the town as it was at any second | yes |
 | js/campaign.js | CAMPAIGN | the six missions | yes |
 | js/homes.js | HOMES | homes that grow, and roads (peaceful games) | yes |
 | js/projects.js | PROJECTS | great projects built in stages, and feast days (peaceful games) | yes |
@@ -25,10 +26,12 @@ Script order: data, mapgen, sim, ai, campaign, homes, projects, peace, stories, 
 | js/sky.js | SKY | the hour, season and weather, worked out from the sim; only for the eye | yes |
 | js/sky-art.js | ART_SKY | rain, snow, mist, dust, the light of the hour, glowing windows | no |
 | js/art-voyages.js | ART_VOYAGES | pictures of the voyages: scenes, the chart, the crew, the finds | no |
+| js/art-saga.js | ART_SAGA | the pictures in the book | no |
 | js/folk.js | FOLK | townspeople out for a stroll, and animals from the voyages; only for the eye | no |
 | js/audio.js | AUDIO | makes and plays all sound and music | no |
 | js/view.js | VIEW | camera, drawing, fog, minimap, map input | no |
 | js/ui.js, index.html, style.css | UI | panels, menus, windows, tooltips, keys | no |
+| js/book.js | BOOK | the book and the film of the town | no |
 | js/net.js | NET | playing with a friend | for its test |
 | js/main.js | GAME | the frame loop, starting, saving, passing on events | no |
 
@@ -182,11 +185,24 @@ Only for the eye. **No rule may read any of this**, nothing of it is saved, and 
 - **VIEW:** `VIEW.sky` is the player's `prefs`, `VIEW.now` the last answer from `SKY.at`. When `look.key` changes, one piece of ground is repainted about every 140 ms and faded in. Lantern posts stand along roads from the second age.
 - **UI:** `#b-sky` in the top bar and **Sky and seasons** in the menu open the dialog `sky`; `data-k` names the preference.
 
+## The story of the town (js/saga.js, `SAGA`; js/art-saga.js; js/book.js, `BOOK`)
+Every person's town keeps a story, in every mode but the campaign. The code says SAGA, because STORIES are the neighbours' and the Town chronicle is a library book. Players read "The story of your town".
+- **`sim.saga`** = `{ [person]: L }`, null in a mission, saved with the sim. The fields of L (buildings, moments, used-up trees and mines, roads) are listed at the top of saga.js. Times are whole seconds of play. The sim writes it and **no rule reads it**; `sim.hash()` leaves it out, so it cannot part two worlds. It takes about 10 KB after 70 minutes. The kinds in `SMALL` stop being collected when a story is very long.
+- **Writing:** `begin(s)` (end of the constructor), `run(s)` (once a second: buildings, roads, population), `hear(s, e, o)` (every `emit`; `HEAR` turns an event into a moment), `cut(s, p, node)` (a tree or mine used up). `recall(s)` runs in `Sim.load` for saves without `saga`: order and time are guessed from the ids of what still stands, guesses are marked `'~'` and read "About spring", and `L.old` is the second at which the writing began. `saga: null` in a save means none, and is left alone.
+- **Reading:** `pages(s, p, townName)` -> [{ t, date, h, x | notes, pic, chapter, kind, start, last, big }], built from `TELL` (words for each kind, more than one version, chosen by how often it has come up). `date(s, sec)` "Spring, the first year".
+- **`ghost(s, p)`** -> a sim to look at and never step: it borrows from the real one (`Object.create`) and replaces this person's town. `ghost.seek(sec)` sets it to that second and returns `[['built'|'grown'|'gone'|'age', building or age]]`. It has no units, and `film: true`.
+- **`film(s, p)`** -> { secs 16 to 75, end, at(k), back(t), marks }: 40% of the film is spread evenly over the time played and 60% over how much was going on.
+- **`ART_SAGA.paint(canvas, ghost, page, done)`** queues a picture; `fit(ghost, w, h, min, max)` finds the camera that holds the whole town; `clear()` empties the queue.
+- **`BOOK.open(sim, p, { name, back, film })`**, `BOOK.close()`, `BOOK.film` (the running film or null). It uses `UI.open(kind, html, cls)`, `UI.close()`, `UI.dialog` and `UI.icon(name)`.
+- **`GAME.showFilm({ sim, step(ms), gone() })`** gives VIEW another sim to draw, stops the interface, input and autosave, and keeps the camera and selection; `GAME.endFilm()` puts them back, and so does starting or loading a game. `GAME.show` is what is showing. A solo game stands still meanwhile, and a shared world goes on.
+- **For the eye:** `sim.hour` (0 to 1) overrides the hour of day in sky.js. `sim.film` turns weather and bars off in view.js and keeps things moving although the game is paused.
+- **Test:** `node test/saga.js`. `SAVE=town.json node test/peace.js 5` writes a grown town to look at.
+
 ## Campaign
 js/campaign.js (CAMPAIGN, no DOM, loaded after ai.js) holds the six missions as data plus small scripts. `CAMPAIGN.create({id,level,lv,xp,perks})` returns a Sim whose `sim.mission = {id,level,k,guards,got,seen,v}` is saved with the game. `sim.step` calls `CAMPAIGN.run(sim)` once a second; the mission alone decides `sim.over` (why 'mission', words in `mission.text`). `CAMPAIGN.goals(sim)` is what the goals panel draws. Events: say{who,text} raid{x,y,p,text} ping{x,y} goal{id,text,opt} goalnew{id,text}. Player fields: perks, lvCap, rove; `bare` players start without a town. Progress lives in localStorage under `hearth-and-banner-campaign` (GAME.progress, startMission, missionWon, pickPerk).
 
 ## Saving
-`sim.toJSON()` and `SIM.load(json)` carry a whole world; paths, caches and fog helpers are rebuilt. The fields of the sim itself are listed by name in both, so a new one has to be added to both. Units, buildings and players are saved whole. main.js wraps the world as `{v:1, sim, opts, cam, speed}`, and shared worlds add `net` (room, names, seat, past).
+`sim.toJSON()` and `SIM.load(json)` carry a whole world; paths, caches and fog helpers are rebuilt. The fields of the sim itself are listed by name in both, so a new one has to be added to both. Units, buildings and players are saved whole. main.js wraps the world as `{v:1, sim, opts, cam, speed}`, and shared worlds add `net` (room, names, seat, past). `saga` (the story of the town) is worked out for saves that do not have it.
 
 | localStorage key | What |
 |---|---|

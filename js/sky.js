@@ -41,6 +41,7 @@
     frost: [{ snow: .26, mist: .14 }, { rain: .16, mist: .10 }, { snow: .26, mist: .14 }, { snow: .44, mist: .08 }],
   };
   const KINDS = ['rain', 'snow', 'mist', 'dust'], SAY = { rain: 'Rain', snow: 'Snowfall', mist: 'Mist', dust: 'Blowing sand', fair: 'Fair weather' };
+  // sim.hour: the film of a town's story sets its own hour, so that a whole evening can fall over many years
   const secs = sim => sim.tick * .05 + (sim.skyFrom || 0); // skyFrom: the town behind the opening screen starts at a chosen hour
   function season(sim, t) { const n = t / SEASON, i = Math.floor(n); return { i: ((HOME[sim.map] || 0) + i) & 3, k: n - i }; }
   function spell(sim, n) { // the weather of one spell. Every game opens under a fair sky.
@@ -54,7 +55,7 @@
 
   const ON = { day: true, seasons: true, weather: true };
   function at(sim, prefs) {
-    const P = prefs || ON, t = secs(sim), f = P.day ? (FROM + t / DAY) % 1 : .3, map = LOOK[sim.map] ? sim.map : 'green';
+    const P = prefs || ON, t = secs(sim), f = P.day ? (sim.hour != null ? sim.hour : (FROM + t / DAY) % 1) : .3, map = LOOK[sim.map] ? sim.map : 'green';
     const s = P.seasons ? season(sim, t) : { i: HOME[map], k: 0 }, turn = clamp((s.k - (1 - TURN)) / TURN, 0, 1), q = Math.floor(turn * STEPS + 1e-6) / STEPS;
     const w = P.weather ? weather(sim, t) : { rain: 0, snow: 0, mist: 0, dust: 0, now: 'fair' };
     if (!P.seasons) { const h = w.snow; if (map !== 'frost' && h) { w.snow = 0; w.rain = Math.max(w.rain, h); if (w.now === 'snow') w.now = map === 'dune' ? 'dust' : 'rain'; } } // no snowfall on a land that always stays green

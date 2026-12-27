@@ -148,6 +148,7 @@ Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fin
 | \`U\` \`I\` \`O\` | War cry, Earthbreaker, Hearthlight |
 | \`K\` | Discoveries, in a peaceful game |
 | \`N\` | Your realm: neighbours, renown, ways to win |
+| \`J\` | The story of your town |
 | \`L\` | The chart: ships, unknown lands and what they brought home, in a peaceful game |
 | \`.\` and \`,\` | Next idle villager, next idle soldier |
 | \`H\` | Town centre |
@@ -641,9 +642,26 @@ Each land begins in a season of its own: ${Object.keys(MAPS).map(m => `${MAPS[m]
 ## If you would rather not
 Press the sun or moon at the top of the screen, or open the menu and choose **Sky and seasons**. You can keep it always day, and turn the seasons or the weather off. The choice is kept for all your games.
 With a friend, you both have the same hour and the same weather, but each of you chooses what to see of it.` },
+    { id: 'saga', g: 'more', n: 'The story of your town', ask: 'Can I look back at how my town grew?', k: 'story history book pages album diary journal chronicle remember memories past look back film movie video time-lapse timelapse replay watch grow growing beginning first cottage', t: `
+Your town keeps a book about itself. It writes down the first cottage, each new age, every finished wonder and landmark, new friends, ships that come home and a good deal of small news, with a picture of the town as it was that day.
+Press \`J\` to open it, or choose **The story of your town** in the menu (\`Esc\`), in your realm, or when a game is over.
+## The book
+- Turn the pages with **Back** and **Next**, the arrow keys, or a swipe on a touch screen.
+- The names along the top jump to an age, and **Today** to the last page.
+- You have nothing to write yourself, and it costs nothing.
+## Watch your town grow
+The red button plays your whole town from the first fire until now, in about a minute or less. Busy times pass more slowly than quiet ones. The years go by in one long day that ends at lamplight.
+- **Pause** stops it, and you can drag the slider to any moment.
+- \`Esc\` or **Close** goes back to where you were. Your game waits meanwhile, except in a game with a friend.
+## Good to know
+- The story is saved with your town. If you started the town before there was a book, its first years are pieced together from what still stands, so some dates say “about”, and what was pulled down is missing.
+- With a [[friend|friend]], each of you has a book of your own town. The [[campaign|campaign]] has none, because it tells its own story.
+- This is not the **Town chronicle**, which scholars write in a [[library|library]] for renown.` },
+
     { id: 'saving', g: 'more', n: 'Saving, your towns, pausing and speed', ask: 'Can I have more than one saved town?', k: 'saves saved town towns more than one several rename name remove delete old earlier game back save load continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
 - The game saves itself every minute and when you leave the page. **Continue** on the title screen opens the one you played last.
 - To save now, open the menu (\`Esc\`) and press **Save**.
+- [[saga|The story of your town]] is saved with it.
 ## Your towns
 Every game you start is a save of its own and stays until you remove it. Open **Your towns** on the title screen or in the menu to see them all.
 - **Open** goes to another town. The one you are in is saved first.

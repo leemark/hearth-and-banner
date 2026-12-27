@@ -299,7 +299,8 @@
     for (const [cx, cy, c] of have) { // the season creeps over the ground: a new picture fades in over the old one
       if (c.old) { const q = (now - c.at) / 2200; if (q >= 1) c.old = null; else { blit(cx, cy, c.old); ctx.globalAlpha = Math.max(0, q); } } blit(cx, cy, c.c); ctx.globalAlpha = 1;
     }
-    if (stale && !miss.length && now - redrawn > 140) { redrawn = now; const c = stale[3], n = attempt(() => A.chunk(sim, stale[1], stale[2], sky.look)); if (n) { c.old = c.c; c.at = now; c.c = asBitmap(n); } c.look = lookKey; }
+    if (stale && !miss.length && now - redrawn > (sim.film ? 55 : 140)) { // in the film a season is over in a few seconds
+      redrawn = now; const c = stale[3], n = attempt(() => A.chunk(sim, stale[1], stale[2], sky.look)); if (n) { c.old = c.c; c.at = now; c.c = asBitmap(n); } c.look = lookKey; }
     if (!miss.length && frame % 8 === 0 && chunks.size < 70) { // quiet time: build outwards from the view
       const lim = vw < 700 ? 1 : 5; let bd = 1e9, pickC = null;
       for (let cy = y0 - lim; cy <= y1 + lim; cy++) for (let cx = x0 - lim; cx <= x1 + lim; cx++) { const d = Math.max(x0 - cx, cx - x1, 0) + Math.max(y0 - cy, cy - y1, 0); if (d && d < bd && inMap(cx, cy) && lit(cx, cy) && !chunks.has(cx + ',' + cy)) { bd = d; pickC = [0, cx, cy, cx + ',' + cy, 1]; } }
@@ -788,8 +789,8 @@
     if (frame % 30 === 1 || Q.q !== V.quality || vw !== cv.clientWidth || vh !== cv.clientHeight) resize();
     if (!sim) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height); return; }
     alpha = clamp(al == null ? 1 : al, 0, 1); simT = (sim.tick + alpha) * .05;
-    const g = G(), live = g && g.paused ? 0 : dt; animT += live;
-    prune(); moveCamera(); if (seasonal !== V.sky.seasons) { if (seasonal != null) chunks.clear(); seasonal = V.sky.seasons; } sky = root.SKY ? root.SKY.at(sim, V.sky) : CALM; V.now = sky; lookKey = sky.look ? sky.look.key : ''; spare = 5;
+    const g = G(), live = g && g.paused && !sim.film ? 0 : dt; animT += live;
+    prune(); moveCamera(); if (seasonal !== V.sky.seasons) { if (seasonal != null) chunks.clear(); seasonal = V.sky.seasons; } sky = root.SKY ? root.SKY.at(sim, sim.film ? Object.assign({}, V.sky, { weather: false }) : V.sky) : CALM; V.now = sky; lookKey = sky.look ? sky.look.key : ''; spare = 5;
     S = cam.z * dpr; shake *= Math.exp(-dt * 7); if (shake < .15) shake = 0;
     OX = Math.round(cv.width / 2 - isoX(cam.x, cam.y) * S + (shake && Math.sin(now * .09) * shake * dpr)); OY = Math.round(cv.height / 2 - isoY(cam.x, cam.y) * S + (shake && Math.cos(now * .11) * shake * dpr));
     vx0 = -OX / S; vy0 = -OY / S; vx1 = (cv.width - OX) / S; vy1 = (cv.height - OY) / S;
@@ -823,7 +824,7 @@
     } else drawLate();
     drawFog(); base();
     if (hpSeen.size > 900) for (const k of hpSeen.keys()) if (!sim.ents.has(k)) hpSeen.delete(k);
-    if (!(g && g.demo)) { // the town behind the opening screen is a picture, without bars
+    if (!(g && g.demo) && !sim.film) { // the town behind the opening screen and the film of its story are pictures, without bars
       for (const it of farms) bar(it, selSet.has(it.e.id) || hov === it.e || !it.e.done);
       for (const it of order) if (it.k === 'u' || it.k === 'b') bar(it, it.e.t === 'hero' || selSet.has(it.e.id) || hov === it.e || (it.k === 'b' && (!it.e.done || it.e.step != null) && it.e.p === ME));
     }
