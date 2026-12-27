@@ -281,7 +281,7 @@
     refresh();
   }
   // Same rounding as the trade order in sim.js
-  const buyPrice = r => Math.round(me().price[r] * 1.15), sellPrice = r => Math.round(me().price[r] * .8);
+  const buyPrice = r => sim.buyPrice(ME, r), sellPrice = r => sim.sellPrice(ME, r);
   const plural = (n, w) => (n === 1 ? w : /man$/.test(w) ? w.slice(0, -2) + 'en' : /(ch|s)$/.test(w) ? w + 'es' : /y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's');
 
   function build(es) {
@@ -574,7 +574,7 @@
   function makeTop() {
     for (const r of D.RES) { const el = $('#r-' + r); el.innerHTML = ic(r) + '<b>0</b><small></small>'; tipOn(el, () => { if (!sim) return ''; const n = sim.workers(ME)[r]; return `<h3>${D.RES_NAME[r]}</h3><p>${n || 'No'} villager${n === 1 ? '' : 's'} gathering.</p>`; }); }
     $('#r-pop').innerHTML = ic('pop') + '<b>0/0</b>';
-    tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${!me().cap ? 'You are on the march, without a town.' : me().pop >= me().cap ? (me().cap >= D.POP_MAX ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
+    tipOn($('#r-pop'), () => (sim ? `<h3>Population</h3><p>${!me().cap ? 'You are on the march, without a town.' : me().pop >= me().cap ? (me().cap >= sim.most(ME) ? 'You have reached the largest possible population.' : 'No room left. Build a house.') : `Room for ${me().cap - me().pop} more.`}</p>` : ''));
     $('#b-idle').innerHTML = ic('idle') + '<b>0</b>'; press($('#b-idle'), () => cycle('v')); tipOn($('#b-idle'), () => '<h3>Idle villagers<kbd>.</kbd></h3><p>Jumps to the next villager with nothing to do.</p>');
     press($('#b-speed'), () => { const S = [1, 1.5, 2, 3], n = S[(S.indexOf(G().speed) + 1) % 4]; if (G().setSpeed) G().setSpeed(n); snd('click'); drawTop(); }); tipOn($('#b-speed'), () => '<h3>Game speed</h3>');
     press($('#b-sfx'), () => toggleSound('sfx')); press($('#b-music'), () => toggleSound('music')); tipOn($('#b-sfx'), () => '<h3>Sound<kbd>M</kbd></h3>'); tipOn($('#b-music'), () => '<h3>Music</h3>');
@@ -1108,7 +1108,7 @@
         case 'goalnew': UI.toast('New goal: ' + ev.text, 'good'); break;
         case 'wonderlost': UI.banner(mineEv ? 'Your Wonder has fallen' : names(ev.p) + '’s Wonder has fallen', '', mineEv ? 'bad' : 'good'); break;
         case 'defeat': if (!mineEv) UI.banner(names(ev.p) + ' is defeated', '', 'good'); break;
-        case 'noroom': if (mineEv && once('room', 12)) UI.toast(me().cap >= D.POP_MAX ? 'Your population is at its limit' : 'No room for more people. Build a house.', 'bad'); break;
+        case 'noroom': if (mineEv && once('room', 12)) UI.toast(me().cap >= sim.most(ME) ? 'Your population is at its limit' : 'No room for more people. Build a house.', 'bad'); break;
         case 'loot': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); } break;
         case 'capture': if (mineEv || ev.from === ME) { lastAlert = { x: ev.x, y: ev.y }; UI.toast(mineEv ? 'The hearth shrine is yours. Gold will follow.' : ev.p >= 0 ? names(ev.p) + ' has taken your shrine' : 'You have lost a shrine', mineEv ? 'gold' : 'bad'); } break;
         case 'level': if (mineEv) { lastAlert = { x: ev.x, y: ev.y }; const S = Object.values(D.SPELLS).find(q => q.lv === ev.lv); UI.toast(`Your Captain is now level ${ev.lv}${S ? '. ' + S.n + ' learned.' : ''}`, 'gold'); } break;

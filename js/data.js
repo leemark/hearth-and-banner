@@ -151,6 +151,7 @@
   const WALL_MENU = ['palisade', 'wall', 'gate', 'tower', 'castle', 'foundry', 'bastion'];
 
   // Effects. u: unit type or class, k: stat, a: add, x: multiply. vs: class that a counts as extra damage against. g: gather multiplier. b: building stat.
+  // peace: only in peaceful games. fair: taken off the market's fee both ways. pop: more room, and a higher limit.
   const TECHS = {
     age2: { n: 'Village Age', at: 'tc', age: 1, to: 2, cost: { f: 400 }, time: 45, d: 'Unlocks archers, cavalry, the smithy, market and stone defences.' },
     age3: { n: 'Kingdom Age', at: 'tc', age: 2, to: 3, cost: { f: 700, g: 200 }, time: 60, d: 'Unlocks knights, siege, castles and extra town centres.' },
@@ -197,6 +198,13 @@
     surveying: { n: 'Surveying', at: 'university', age: 4, cost: { w: 200, g: 100 }, time: 36, ic: 'road', d: 'Everything is built and repaired 25% faster.', fx: [{ build: 1.25 }] },
     inoculation: { n: 'Inoculation', at: 'university', age: 5, cost: { f: 350, g: 250 }, time: 46, ic: 'heal', d: 'Villagers, infantry, archers and cavalry have 10% more health.', fx: ['vil', 'inf', 'arc', 'cav'].map(u => ({ u, k: 'hp', x: 1.1 })) },
     ballistics: { n: 'Ballistics', at: 'university', age: 5, cost: { w: 300, g: 300 }, time: 46, ic: 'flask', d: 'Catapults and cannon reach 1 tile further. Towers, castles and bastions gain damage and range.', fx: [{ u: 'siege', k: 'rng', a: 1, has: 'min' }, { shot: 1 }, { shot: 1 }] },
+    schooling: { n: 'Village schools', at: 'university', age: 4, cost: { f: 300, g: 100 }, time: 36, ic: 'men', d: 'New villagers are trained 25% faster, and every villager carries 4 more.', fx: [{ u: 'villager', k: 'time', x: .75 }, { carry: 4 }] },
+    almanacs: { n: 'Almanacs', at: 'university', age: 4, cost: { w: 250, g: 100 }, time: 36, ic: 'leaf', d: 'Farmers know when to sow. Food is gathered 10% faster and farms last longer.', fx: [{ g: 'f', x: 1.1 }, { farm: 160 }] },
+    optics: { n: 'Optics', at: 'university', age: 4, cost: { f: 150, g: 200 }, time: 36, ic: 'light', d: 'With ground lenses, all your people and buildings see a quarter further.', fx: ['vil', 'inf', 'arc', 'cav', 'siege', 'healer', 'trade'].map(u => ({ u, k: 'los', x: 1.25 })).concat({ b: 'los', x: 1.25 }) },
+    lectures: { n: 'Public lectures', at: 'university', age: 4, peace: 1, cost: { f: 400, g: 200 }, time: 40, ic: 'book', d: 'Anyone may come and listen. Brings 5 more knowledge every minute.', fx: [{ know: 5 }] },
+    measures: { n: 'Standard measures', at: 'university', age: 5, cost: { w: 200, g: 250 }, time: 42, ic: 'g', d: 'The same pound and yard for everyone. At the market you pay less when you buy and get more when you sell.', fx: [{ fair: .1 }] },
+    cleanwater: { n: 'Clean water', at: 'university', age: 5, cost: { f: 600, s: 200 }, time: 50, ic: 'pot', d: 'Wells and drains keep a large town healthy. There is room for 10 more people, and the most you can ever have rises by 10 too.', fx: [{ pop: 10 }] },
+    languages: { n: 'Modern languages', at: 'university', age: 5, peace: 1, req: 'lectures', cost: { f: 500, g: 250 }, time: 46, ic: 'hands', d: 'Friendships grow 25% faster and trade routes bring 15% more gold.', fx: [{ warm: 1.25 }, { trade: 1.15 }] },
     irontools: { n: 'Cast-iron tools', at: 'foundry', age: 4, cost: { w: 200, g: 150 }, time: 36, ic: 'pick', d: 'Everything is gathered 8% faster.', fx: ['f', 'w', 'g', 's'].map(g => ({ g, x: 1.08 })) },
     grapeshot: { n: 'Grapeshot', at: 'foundry', age: 5, cost: { w: 250, g: 300 }, time: 46, ic: 'cannon', d: 'Cannon hit a wider area and deal 8 more damage.', fx: [{ u: 'cannon', k: 'area', a: .4 }, { u: 'cannon', k: 'atk', a: 8 }] },
     flintlocks: { n: 'Flintlocks', at: 'barracks', age: 5, cost: { f: 250, g: 250 }, time: 42, ic: 'musket', d: 'Musketeers and dragoons load 20% faster.', fx: [{ u: 'gun', k: 'cd', x: .8 }] },

@@ -38,7 +38,7 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
 
 ## An upgrade
 
-1. `TECHS` in `js/data.js`: `at` is the building, `req` an earlier upgrade, `ic` an icon from `I` in `js/ui.js` (a missing one shows a shield).
+1. `TECHS` in `js/data.js`: `at` is the building, `req` an earlier upgrade, `ic` an icon from `I` in `js/ui.js` (a missing one shows a shield). `peace: 1` keeps it out of conquest games.
 2. Effects in `fx`, read by `us`, `bs`, `eco`, `hands`, `cap` and `farmFood` in `js/sim.js`:
 
    | Effect | Meaning |
@@ -50,6 +50,7 @@ Recipes, each with the places that are easy to miss. Names in `code` can be sear
    | `{ shot: 1 }` | One damage and half a tile of range for buildings that shoot |
    | `{ carry }`, `{ farm }`, `{ build }` | Load a villager carries, food in a farm, building speed |
    | `{ know }`, `{ knowx }`, `{ trade }`, `{ warm }` | Peaceful games: knowledge a minute, knowledge, trade income, friendship |
+   | `{ fair }`, `{ pop }` | Taken off the market's fee both when buying and selling; room for more people, which also raises the limit of `POP_MAX` |
 
    Peoples, discoveries, books and wonders use the same effects.
 3. Rivals: `TECH_ORDER` for everyone, or `WAR_TECHS` for rivals above Easy in ordinary conquest games.

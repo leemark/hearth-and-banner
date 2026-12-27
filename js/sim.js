@@ -246,6 +246,11 @@
     hands(p) { const k = p + 'h'; if (this.uc[k]) return this.uc[k]; let x = 1; for (const m of this.fx(p)) if (m.build) x *= m.build; return this.uc[k] = x; } // how fast builders work
     cap(p) { let c = 10; for (const m of this.fx(p)) if (m.carry) c += m.carry; return c; }
     farmFood(p) { let c = BUILDINGS.farm.food; for (const m of this.fx(p)) if (m.farm) c += m.farm; return c; }
+    extra(p) { const k = p + 'more'; if (this.uc[k] == null) { let n = 0; for (const m of this.fx(p)) if (m.pop) n += m.pop; this.uc[k] = n; } return this.uc[k]; } // room for people that no building brings
+    most(p) { return D.POP_MAX + this.extra(p); } // the largest town this player can have
+    fair(p) { let n = 0; for (const m of this.fx(p)) if (m.fair) n += m.fair; return n; }
+    buyPrice(p, r) { return Math.round(this.players[p].price[r] * (1.15 - this.fair(p))); } // gold for 100 at the market
+    sellPrice(p, r) { return Math.round(this.players[p].price[r] * (.8 + this.fair(p))); }
     costOf(k, id) { return (k === 'u' ? UNITS : k === 'b' ? BUILDINGS : k === 'w' ? D.BOOKS : TECHS)[id].cost; }
     missing(p, c) { const r = this.players[p].res; for (const k in c) if (r[k] < c[k]) return k; return null; }
     afford(p, c) { return !this.missing(p, c); }
@@ -270,6 +275,7 @@
         return BUILDINGS[id].age > P.age ? 'Needs ' + D.AGES[BUILDINGS[id].age] : null;
       }
       const T = TECHS[id];
+      if (T.peace && !this.peace) return 'Only in peaceful games';
       if (P.techs[id]) return 'Already researched';
       if (T.age > P.age) return 'Needs ' + D.AGES[T.age];
       if (T.req && !P.techs[T.req]) return 'Needs ' + TECHS[T.req].n;
@@ -279,7 +285,7 @@
     }
     techsAt(p, bt) {
       const P = this.players[p], out = [];
-      for (const id in TECHS) { const T = TECHS[id]; if (T.at !== bt || P.techs[id] || (T.req && !P.techs[T.req]) || (T.to && T.to !== P.age + 1)) continue; out.push(id); }
+      for (const id in TECHS) { const T = TECHS[id]; if (T.at !== bt || P.techs[id] || (T.peace && !this.peace) || (T.req && !P.techs[T.req]) || (T.to && T.to !== P.age + 1)) continue; out.push(id); }
       return out;
     }
     workers(p) {
@@ -554,8 +560,8 @@
         case 'rally': for (const id of o.ids) { const b = this.ents.get(id); if (b && b.k === 'b' && b.p === p && BUILDINGS[b.t].trains) b.rally = o.x == null ? null : { x: o.x, y: o.y, id: o.id || null }; } return true;
         case 'trade': {
           if (!this.own(p, 'market', true)) return 'You need a market'; const r = o.buy || o.sell, pr = P.price; if (!pr[r]) return 'Cannot trade that';
-          if (o.buy) { const c = Math.round(pr[r] * 1.15); if (P.res.g < c) return 'Not enough gold'; P.res.g -= c; P.res[r] += 100; pr[r] = Math.min(400, pr[r] + 4); }
-          else { if (P.res[r] < 100) return 'Not enough ' + D.RES_NAME[r].toLowerCase(); P.res[r] -= 100; P.res.g += Math.round(pr[r] * .8); pr[r] = Math.max(25, pr[r] - 4); }
+          if (o.buy) { const c = this.buyPrice(p, r); if (P.res.g < c) return 'Not enough gold'; P.res.g -= c; P.res[r] += 100; pr[r] = Math.min(400, pr[r] + 4); }
+          else { if (P.res[r] < 100) return 'Not enough ' + D.RES_NAME[r].toLowerCase(); P.res[r] -= 100; P.res.g += this.sellPrice(p, r); pr[r] = Math.max(25, pr[r] - 4); }
           return true;
         }
       }
@@ -827,7 +833,7 @@
       for (const P of this.players) { P.pop = 0; P.cap = 0; }
       for (const u of this.units) if (!u.dead && u.t !== 'hero') this.players[u.p].pop++;
       for (const b of this.blds) if (b.done && !b.dead) { if (b.gar) this.players[b.p].pop += b.gar.length; if (BUILDINGS[b.t].pop) this.players[b.p].cap += BUILDINGS[b.t].pop + (b.t === 'house' && this.peace && this.players[b.p].disc.medicine ? 1 : 0) + (b.lv ? getHomes().room(b) : 0); if (b.stage) this.players[b.p].cap += getProjects().room(b); }
-      for (const P of this.players) P.cap = Math.min(D.POP_MAX, P.cap);
+      for (const P of this.players) if (P.cap) P.cap = Math.min(this.most(P.p), P.cap + this.extra(P.p)); // nobody has room without a town
     }
     see() {
       for (const P of this.seers()) this.look(P.p, this.fogs[P.p]);
@@ -836,8 +842,8 @@
       const W = this.W, bit = 1 << p; if (this.revealed) { F.fill(2); for (const b of this.blds.concat(this.sites)) b.seen |= bit; return; }
       for (let i = 0; i < F.length; i++) if (F[i] === 2) F[i] = 1;
       const stamp = (cx, cy, r) => { const r2 = r * r, y0 = Math.max(0, Math.ceil(cy - r - .5)), y1 = Math.min(W - 1, Math.floor(cy + r - .5)); for (let y = y0; y <= y1; y++) { const dy = y + .5 - cy, w = Math.sqrt(Math.max(0, r2 - dy * dy)), x0 = Math.max(0, Math.ceil(cx - w - .5)), x1 = Math.min(W - 1, Math.floor(cx + w - .5)); F.fill(2, y * W + x0, Math.max(y * W + x0, y * W + x1 + 1)); } };
-      for (const u of this.units) if (u.p === p && !u.dead) stamp(u.x, u.y, UNITS[u.t].los);
-      for (const b of this.blds) if (b.p === p && !b.dead) stamp(b.x + b.sz / 2, b.y + b.sz / 2, (b.done ? BUILDINGS[b.t].los : 2) + b.sz / 2);
+      for (const u of this.units) if (u.p === p && !u.dead) stamp(u.x, u.y, this.us(p, u.t).los);
+      for (const b of this.blds) if (b.p === p && !b.dead) stamp(b.x + b.sz / 2, b.y + b.sz / 2, (b.done ? this.bs(p, b.t).los : 2) + b.sz / 2);
       for (const c of this.sites) if (!(c.seen & bit) && F[(c.y | 0) * W + (c.x | 0)] === 2) c.seen |= bit;
       for (const b of this.blds) if (!(b.seen & bit)) { out: for (let y = b.y; y < b.y + b.sz; y++) for (let x = b.x; x < b.x + b.sz; x++) if (F[y * W + x] === 2) { b.seen |= bit; break out; } }
     }
