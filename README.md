@@ -1,6 +1,6 @@
 # Hearth & Banner
 
-A medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through five ages, from a camp of tents to the brick and slate of the Enlightenment, either in peace with your neighbours or at war with them.
+A medieval strategy game that runs in the browser. Gather food, wood, gold and stone, build a town and advance through six ages, from a camp of tents to railways, factories and a World's Fair, either in peace with your neighbours or at war with them.
 
 **Play it online:** https://leemark.github.io/hearth-and-banner/
 
@@ -25,7 +25,7 @@ Press `?` (or the **?** button, or Guide in the menu and How to play on the titl
 ## Peaceful games
 Nobody attacks in a peaceful game. The other towns are neighbours, and you win in your own time.
 
-- **Discoveries** (`K`): 24 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
+- **Discoveries** (`K`): 28 ideas in a tree, from tally marks to a golden age. Pick one far along and your people work toward it. Libraries, people and happy homes bring knowledge faster.
 - **Libraries:** select villagers and right-click a finished library to send up to four inside. Each scholar brings 1.5 knowledge a minute, or they write a book you choose: lasting help with farming, gathering, trade or building, a town chronicle for renown, or copies that warm every friendship. They go back to their old work when you send them out.
 - **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues, coffee houses and wonders. While you place one, the homes it would please light up.
 - **Homes that grow:** a cottage with two comforts near it, a road, a mill and a market becomes a townhouse, and later, with four comforts and a library, a manor. Larger homes hold more people and bring knowledge and renown. They grow by themselves when the stores allow it, or when you ask.
@@ -36,9 +36,18 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
 - **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks, and four stories shared with a neighbour are part of becoming allies.
-- **Seven ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, or chart all nine lands across the sea. You can keep building afterwards.
+- **Eight ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, chart all nine lands across the sea, or hold a World's Fair. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
+
+## The Age of Steam
+The sixth and last age works in peaceful games and in conquest. Build an engine house in the Enlightenment Age to begin.
+
+- **Railways:** build stations, then lay track between them by dragging, or press one button and let it find the way. Trains run by themselves and earn gold from travellers, more the further they go. Right-click a station with people selected and they take the train.
+- **Factories:** send villagers in, and they turn food and wood into crates. Trains fetch the crates and sell them at another station, for half as much again near a steam dock or a neighbour's town.
+- **Steam docks:** a steamship brings the resource you choose every 75 seconds.
+- **The World's Fair:** a palace of glass that your trains fill with 50 crates. In a peaceful game the whole world comes, and you have won when it ends. In conquest, hold it for three minutes while your rivals hurry to stop you.
+- **In a war** there are landships, repeating guns and armoured trains, and troops travel to the front by rail. Enemies who stop on your track tear it up, and your railwaymen mend it when it is quiet again. Rivals on Normal and above do all of this too, except the Fair.
 
 ## Day, night, seasons and weather
 The sun rises and sets over your town about every seven minutes. At dusk the windows light up and lanterns come on along your roads. Spring blossom turns to summer, autumn colour and snow on the roofs, a season every ten minutes, with rain, snow and drifting mist in between, and blowing sand in the desert. Each land begins in a season of its own.
@@ -76,16 +85,16 @@ The Captain's Road is six linked missions, from rebuilding a burned village to b
 ## Winning
 In the Enlightenment Age armies take up muskets and cannon, and gun bastions guard the walls.
 
-You win by destroying every rival, or by building a Wonder in the Crown Age and holding it for four minutes.
+You win by destroying every rival, or by building a Wonder in the Crown Age and holding it for four minutes, or by opening a World's Fair in the Age of Steam and holding it for three.
 
 ## Cheats
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/rails.js` the Age of Steam and `js/art-rails.js` its track and trains, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
-Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
+Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
 
 Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them.

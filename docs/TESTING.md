@@ -9,6 +9,7 @@ All tests are plain Node scripts. There is nothing to install, and no test runne
 | `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
 | `node test/stories.js` | Every answer of every neighbour story, and building a bridge | 3 s |
 | `node test/voyages.js` | Every answer of every great voyage, what the harbour allows, saves, effects of the finds | 2 s |
+| `node test/rails.js` | The Age of Steam: laying and mending track, trains, passengers, crates, steamships, the Fair, old saves | 5 s |
 | `node test/saga.js` | The story of the town: what is written down, that it changes no rules, old saves, every kind of page, the film | 8 s |
 | `node test/guide.js` | Guide links, coverage, what searches find, numbers repeated from the rules | 2 s |
 | `node test/sky.js` | The sky changes no rules, is the same for two people, never too dark or sudden, no snow in the desert | 1 s |
@@ -71,6 +72,7 @@ To look at an hour or a season, set `GAME.sim.skyFrom = seconds - GAME.sim.tick 
 | `node --experimental-websocket test/view/play.js MODE out` | `desk`, `touch`, `hero`, `campaign`, `peace` or `peacetouch`, with real mouse and touch input. Pictures go to `out-*.png` |
 | `node --experimental-websocket test/view/friend.js out [phone\|again]` | Two browsers meet through a real invite link. Needs the internet: the PeerJS library and its public service |
 | `node test/view/rt.js out` | Frame rate. Only means something on a computer with a graphics chip |
+| `node test/view/play-steam.js conquest\|peace desk\|touch out` | The Age of Steam with real clicks: track drawn by hand, trains, a factory, a dock and the Fair. Uses Playwright, not Chrome's Windows path. `DPR=2` for sharp pictures |
 | `node test/audio/run.js` | Loudness and length of every sound, and that each of two people hears only their own news |
 | `node test/ui/shoot.js folder town@1366x768 real:town@390x844` | Pictures of the interface, with pretend (`town`) or real game data. It rewrites `test/ui/mock.html` and `real.html` from `index.html` |
 
@@ -105,5 +107,6 @@ Open these as files, or load them with Playwright and take a picture after a few
 | `test/buildings/sheet.html` | `?t=castle,house&a=5&z=2`: types, age, zoom. `&sky=snow` for winter roofs, `&sky=night` for lit windows |
 | `test/units/sheet.html` | `?t=knight&a=3&st=walk&z=3`: types, age, `idle`, `walk`, `attack` or `work`, zoom |
 | `test/world/page.html` | `?map=frost&s=5&z=1`: a map, its seed, zoom |
+| `test/rails/sheet.html` | Every piece of track, and trains in eight directions |
 | `test/voyages/sheet.html` | Every scene, face and find of the great voyages, and the chart |
 | `test/view/index.html` | `#town,green,7`: a scene (`town`, `battle`, `fire`, `fog`, `place`, `input`, `perf`), map, seed |

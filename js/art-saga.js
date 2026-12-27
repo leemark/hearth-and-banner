@@ -67,6 +67,7 @@
     if (pic.fair) for (const [i, j] of [[-1.5, 1.6], [1.6, -1.5]]) { const x = V.on.x + V.on.sz + i, y = V.on.y + V.on.sz + j, s = tryIt(() => root.ART_BUILDINGS.site('tables', null, false)); if (s) up.push({ s, X: isoX(x, y), Y: isoY(x, y), d: x + y - 1 }); }
     if (V.on) for (const o of crowd(g, pic, V.on, me, seed)) up.push({ s: o.s, X: isoX(o.x, o.y), Y: isoY(o.x, o.y), d: o.d, k: o.small || 1, man: 1 });
     const R = [], A = root.ART_ROADS; if (A) for (let i = 0; i < g.road.length; i++) if (g.road[i]) { const x = i % g.W, y = (i - x) / g.W, X = isoX(x, y), Y = isoY(x, y); if (near(X, Y)) R.push([tryIt(() => A.get(A.DIR.reduce((m, d, k) => m | (g.road[(y + d[1]) * g.W + x + d[0]] ? 1 << k : 0), 0), A.look(age))), X, Y]); }
+    if (A && root.ART_RAILS && g.rail) for (let i = 0; i < g.rail.length; i++) if (g.rail[i]) { const x = i % g.W, y = (i - x) / g.W, X = isoX(x, y), Y = isoY(x, y); if (near(X, Y)) R.push([tryIt(() => root.ART_RAILS.get(A.DIR.reduce((m, d, k) => m | (root.RAILS.joined(g, x, y, d[0], d[1]) ? 1 << k : 0), 0))), X, Y]); }
     up.sort((a, b) => a.d - b.d);
     q.fillStyle = '#e9d8b4'; q.fillRect(0, 0, w, h); q.imageSmoothingQuality = 'high';
     for (let cy = Math.floor(y0 / CH); cy <= Math.floor(y1 / CH); cy++) for (let cx = Math.floor(x0 / CH); cx <= Math.floor(x1 / CH); cx++) { let p = piece(g, look, cx, cy); if (p === undefined) { p = piece(g, look, cx, cy, true); yield; } if (p) { base(); q.drawImage(p, cx * CH, cy * CH, CH + 1, CH + 1); } }

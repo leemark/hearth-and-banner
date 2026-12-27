@@ -102,7 +102,7 @@
   }
 
   /* ---------- the words ---------- */
-  const low = t => t[0].toLowerCase() + t.slice(1), cap = t => t[0].toUpperCase() + t.slice(1), an = t => (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
+  const low = t => t[0].toLowerCase() + t.slice(1), cap = t => t[0].toUpperCase() + t.slice(1), an = t => (/^(?!uni)[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
   const TH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'], NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const num = n => NUM[n] || String(n), some = (n, w, ws) => `${num(n)} ${n === 1 ? w : ws || w + 's'}`;
   // {town} is its name. {of} is the season: "spring". A list offers several ways to say it, and each town has its own.
