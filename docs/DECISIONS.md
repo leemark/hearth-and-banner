@@ -24,7 +24,7 @@ What was chosen, so that nobody undoes it by accident. "Owner" marks a request o
 | 26th | 18 troop upgrades (#4) | Rivals on Easy, in the campaign and in peaceful games do not buy them |
 | 26th | A fifth age, the Enlightenment (#5) | The owner chose a full age for both kinds of game |
 | 26th | Neighbours' stories (#9) | The owner asked for small stories with choices, such as a festival, a lost caravan or a bridge to build together, because later in a peaceful game there was little left to do with neighbours |
-| 26th | Homes that grow, roads, strolling townspeople, more than one saved town | The owner chose these three improvements together with the stories. The details below were judgement calls |
+| 26th | Homes that grow, roads, strolling townspeople, more than one saved town (#10) | The owner chose these three improvements together with the stories. The details below were judgement calls |
 
 ## Choices behind the rules
 
