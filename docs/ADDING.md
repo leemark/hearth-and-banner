@@ -128,3 +128,9 @@ If the order can last, `unit()` needs a `case` for it, and `give`, `next` and `r
 ## The guide
 
 Pages in `PAGES` are written by hand; pages for units, buildings, upgrades and discoveries come from the data. In the text, `[[id|words]]` is a link, `{rc}` becomes "right-click" or "tap", and numbers should come from `DATA`, not be typed. `k` holds the words people might search for. `live` names a block in `guideNow` (`ui.js`) that shows the present game. When a question should find a page, add it to `ASK` in `test/guide.js`.
+
+## Windows and panels
+
+- `openDialog(kind, html, cls)` adds the cross. If a new kind of window should go somewhere other than the menu when it closes, say so in `leave`. If it needs an answer, add it to the kinds without a cross.
+- Colours, edges and keys come from `--panel`, `--edge`, `--key` and `--key-edge` at the top of `style.css`. Use `--body` for text and headings; `--title` is for great moments.
+- A new step of the adviser needs a line in `MORE` (its guide page) and, if something can be pointed at, in `SHOW`.

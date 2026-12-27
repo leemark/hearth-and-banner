@@ -37,6 +37,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | Great voyages | The second of those three additions. The owner asked for ships from the Grand Harbour to unknown lands, with a crew and supplies to choose, choices along the way, and treasures, plants, animals and maps to bring home. The rest were judgement calls, below |
 | 27th | The story of your town | The last of those three additions. The owner asked for an illustrated record of the first cottage, each new age, finished landmarks and new friends, ending in a time-lapse of the town growing. The rest were judgement calls, below |
 | 27th | The Age of Steam | Asked what to build next, the owner chose a sixth age with railways laid across the map, steamships, factories and a World's Fair as its finale, and asked that it work in conquest too. The rest were judgement calls, below. Offered too, and not chosen for now: a realm of several towns, great people, and pieces for designing a capital |
+| 27th | Playtest and polish | The owner asked for a playtest, a UX audit and a polished, production-ready game. What to change was a judgement call, below under The screen |
 
 ## Choices behind the rules
 
@@ -98,10 +99,26 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **The view lowers its resolution when frames are slow** (`adapt` in `view.js`) and puts it back when that did not help.
 - **All sound is synthesised** in `audio.js`. There are no sound files.
 
+## The screen
+
+From the playtest of the 27th. Each of these answers something that went wrong for a new player, or on a phone.
+
+- **A box round the first camp picks the villagers.** It used to pick the Captain and the scout, as in most games of this kind, and the first order of every new game then did nothing. In a peaceful game villagers always come first. In a war soldiers do, but the Captain and a scout alone are not an army.
+- **Nothing is refused without a reason.** "Cannot build there" says what is in the way, and soldiers sent to a berry bush say that only villagers gather.
+- **Show me does half of a step, never the whole.** It selects, opens the page and points. The order is the player's, because giving it is what they are learning.
+- **The adviser folds itself away** when it has nothing left to teach.
+- **The windows look like the opening screen:** plain dark panels and the reading face. Blackletter is left for the name of the game, victories and other great moments, the book, the film and the chart. The wood grain, rivets and gold frames are gone, because text on them was hard to read.
+- **Every window has a cross that stays in sight,** and Escape does the same (`leave` in `ui.js`). Windows that need an answer have none.
+- **Discoveries show minutes, not a price in knowledge,** because nobody can judge a price they never pay. Only for ideas within reach: further ones would look much slower than they turn out to be.
+- **On a phone every button has its name under it,** because nobody finds out that a long press explains it.
+- **Towns can be copied to a file.** Some browsers clear the storage of pages by themselves after a while, and until then a town had no other home. A file is checked before it is stored, since it may come from anybody.
+- **A game that keeps failing stops saving** and says so, so that the last good save survives.
+
 ## Known problems
 
 Not fixed yet:
 
+- **Gold piles up late in a peaceful game** even more than food. Bots hold 33,000 to 95,000 after 65 minutes, and there is little left to spend it on. Not changed in the polish, because it is a question of balance for the owner.
 - **Food can still pile up very late in a peaceful game,** once all three great projects stand and only feast days are left. After 70 minutes, bots that build projects have between 11,000 and 30,000 food; without them it was more than 80,000.
 - **Browser test scripts look for Chrome only at its Windows path.** [TESTING.md](TESTING.md) has a way round it.
 

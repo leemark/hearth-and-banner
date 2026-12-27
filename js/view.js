@@ -1066,7 +1066,7 @@
       else if (e.t === 'library' || D.BUILDINGS[e.t].desks) r = cmd({ c: 'garrison', ids: ids(vils), id: e.id, q });
       else { r = cmd({ c: 'drop', ids: ids(full), q }); const o = vils.filter(v => !full.includes(v)); if (o.length) go(o, w.x, w.y, q); }
       if (rest.length) go(rest, w.x, w.y, q); flash(e, GO);
-    } else { r = go(us, clamp(w.x, .1, sim.W - .1), clamp(w.y, .1, sim.W - .1), q); mark(w.x, w.y, GO); }
+    } else { r = go(us, clamp(w.x, .1, sim.W - .1), clamp(w.y, .1, sim.W - .1), q); mark(w.x, w.y, GO); if (e && e.k === 'r' && r === true) V.say('Only villagers can gather. Select some of them first'); }
     snd('order'); return true;
   }
   function rally(e, w, bs) {
@@ -1107,7 +1107,9 @@
   function boxSelect(d, shift) {
     const a = toIso(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1)), b = toIso(Math.max(d.x0, d.x1), Math.max(d.y0, d.y1));
     let u = order.filter(i => i.k === 'u' && i.e.p === ME && sim.ents.has(i.e.id) && i.x + 6 > a.x && i.x - 6 < b.x && i.y > a.y && i.y - 22 < b.y).map(i => i.e);
-    const mil = u.filter(e => e.t !== 'villager' && e.t !== 'trader' && e.t !== 'train'), vil = u.filter(e => e.t === 'villager'); if (mil.length) u = mil; else if (vil.length) u = vil; const s = ids(u);
+    const mil = u.filter(e => e.t !== 'villager' && e.t !== 'trader' && e.t !== 'train'), vil = u.filter(e => e.t === 'villager');
+    if (vil.length && (sim.peace || mil.every(e => e.t === 'hero' || e.t === 'scout'))) u = vil; else if (mil.length) u = mil; // a box round the first camp means the villagers; round an army, the soldiers
+    const s = ids(u);
     if (shift) select([...new Set(ownSel('u').concat(s))]); else select(s); if (s.length) snd('select');
   }
 

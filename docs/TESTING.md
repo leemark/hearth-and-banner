@@ -71,6 +71,7 @@ To look at an hour or a season, set `GAME.sim.skyFrom = seconds - GAME.sim.tick 
 |---|---|
 | `node --experimental-websocket test/view/play.js MODE out` | `desk`, `touch`, `hero`, `campaign`, `peace` or `peacetouch`, with real mouse and touch input. Pictures go to `out-*.png` |
 | `node --experimental-websocket test/view/friend.js out [phone\|again]` | Two browsers meet through a real invite link. Needs the internet: the PeerJS library and its public service |
+| `node test/view/first.js desk\|phone [out]` | The first minutes and the windows: the box round the camp, Show me, reasons for refusals, the cross on every window, panels that must not overlap, towns as files, and a game that breaks. Uses Playwright and fails by itself |
 | `node test/view/rt.js out` | Frame rate. Only means something on a computer with a graphics chip |
 | `node test/view/play-steam.js conquest\|peace desk\|touch out` | The Age of Steam with real clicks: track drawn by hand, trains, a factory, a dock and the Fair. Uses Playwright, not Chrome's Windows path. `DPR=2` for sharp pictures |
 | `node test/audio/run.js` | Loudness and length of every sound, and that each of two people hears only their own news |
