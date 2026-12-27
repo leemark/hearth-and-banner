@@ -9,6 +9,7 @@
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
   const { UNITS, BUILDINGS, DISC, BOOKS } = D, { hyp, atan2 } = D.EXACT;
+  const TALES = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
   const STEPS = [0, 20, 50, 85], RANK = ['Strangers', 'Good neighbours', 'Friends', 'Allies'];
   const WHO = { 'Lady Ysolde': 'ysolde', 'Baron Hask': 'hask', 'Queen Maerwen': 'maerwen' };
@@ -37,7 +38,8 @@
   const sum = (s, p, k) => { let n = 0; for (const m of s.fx(p)) if (m[k]) n += m[k]; return n; };
   const mul = (s, p, k) => { let n = 1; for (const m of s.fx(p)) if (m[k]) n *= m[k]; return n; };
   const of = (s, p) => (p === 0 ? s.peace : (s.peace.of || {})[p]); // what one person has met, been asked for and won; nothing for computer players
-  const say = (s, p, q, text) => { const P = s.players[q]; if (P.level) s.emit('say', { p, who: WHO[P.name] || 'ysolde', text, col: P.color, name: P.name }); };
+  const who = (s, q) => WHO[s.players[q].name] || 'ysolde';
+  const say = (s, p, q, text, more) => { const P = s.players[q]; if (P.level) s.emit('say', Object.assign({ p, who: who(s, q), text, col: P.color, name: P.name }, more)); };
   const town = (s, q) => s.blds.find(b => b.p === q && b.t === 'tc' && b.done && !b.dead);
   const knows = (s, p, q) => !of(s, p) || !!of(s, p).met[q];
 
@@ -51,7 +53,8 @@
   /* ---------- friendship ---------- */
   function warm(s, a, b, n) {
     const k = key(a, b), was = rankOf(s.peace.f[k] || 0); if (n > 0) n *= Math.max(mul(s, a, 'warm'), mul(s, b, 'warm'));
-    const v = s.peace.f[k] = Math.max(0, Math.min(100, (s.peace.f[k] || 0) + n)), now = rankOf(v); if (now <= was) return;
+    const old = s.peace.f[k] || 0, shy = old < STEPS[3] && [[a, b], [b, a]].some(([p, q]) => of(s, p) && TALES().short(s, p, q)); // allies have shared a few stories first
+    const v = s.peace.f[k] = Math.max(0, Math.min(shy ? STEPS[3] - .1 : 100, old + n)), now = rankOf(v); if (now <= was) return;
     for (const p of [a, b]) fame(s, p, 15 * now);
     for (const p of [a, b]) if (of(s, p)) closer(s, p, p === a ? b : a, now);
   }
@@ -171,6 +174,7 @@
       const l = others(s, p).filter(q => s.players[q].level && E.met[q] && !E.want[q] && friend(s, p, q) < 100), age = s.players[p].age; E.next = s.tick + (100 + s.rand() * 60) * SEC;
       if (l.length) { const q = l[s.rand() * l.length | 0], r = D.RES[s.rand() * (age > 1 ? 4 : 2) | 0], n = 50 + 25 * age; E.want[q] = { r, n, until: s.tick + 240 * SEC }; say(s, p, q, `${ASK[r]} Could you spare ${n} ${D.RES_NAME[r].toLowerCase()}?`); s.emit('want', { q, p }); }
     }
+    TALES().run(s, p, E);
     for (const g of GOALS) if (!E.won[g.id] && met(g, s, p)) { E.won[g.id] = s.tick; s.emit('peacewin', { id: g.id, p, n: Object.keys(E.won).length }); }
   }
   function neighbour(s, P) { // rivals keep a couple of traders on the road
@@ -207,6 +211,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
+  const PEACE = { say, who, scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);

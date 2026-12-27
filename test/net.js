@@ -1,5 +1,5 @@
 // node test/net.js [seed] [minutes] : two worlds joined by a slow, jittery pretend line. Bots give both people's orders; the worlds must stay identical.
-const SIM = require('../js/sim.js'), AI = require('../js/ai.js'), NET = require('../js/net.js'), assert = require('assert');
+const SIM = require('../js/sim.js'), AI = require('../js/ai.js'), NET = require('../js/net.js'), STORIES = require('../js/stories.js'), assert = require('assert'), told = [0, 0];
 const seed = +process.argv[2] || 5, mins = +process.argv[3] || 6; let now = 0, rs = seed; const rnd = () => (rs = rs * 16807 % 2147483647) / 2147483647;
 const wire = () => { let q = [], last = 0; return { put(s) { last = Math.max(last, now + 40 + rnd() * 160); q.push([last, s]); }, take(fn) { while (q.length && q[0][0] <= now) fn(q.shift()[1]); }, drop() { q = []; } }; };
 const A = wire(), B = wire(); let bytes = 0, big = 0;
@@ -24,6 +24,10 @@ for (let i = 0; i < mins * 60 * 60; i++) {
   if (i === 60 * 30) { for (const p of [0, 1]) { const c = sim.starts[p]; Object.assign(sim.players[p], { age: 2 }); sim.players[p].res.g += 300; let ok = 0; for (let r = 4; r < 14 && !ok; r++) for (let a = -r; a <= r && !ok; a++) for (let b = -r; b <= r && !ok; b++) if (sim.canPlace(p, 'library', c.x + a, c.y + b)) ok = sim.addBld('library', p, c.x + a, c.y + b, true); } host.world(now); } // both towns get a library
   if (i === 60 * 33 && guest.sim) { host.cmd(0, { c: 'cheat', r: 's' }); guest.cmd({ c: 'cheat' }); }
   if (i === 60 * 34) for (const p of [0, 1]) { const x = p ? guest.sim : host.sim, b = x.blds.find(b => b.p === p && b.t === 'library'), give = o => (p ? guest.cmd(o) : host.cmd(0, o)); give({ c: 'garrison', ids: x.units.filter(u => u.p === p && u.t === 'villager').map(u => u.id), id: b.id }); give({ c: 'write', b: b.id, id: 'fields' }); }
+  if (i % 300 === 150) for (const p of [0, 1]) if (!p || (guest.sim && !cut)) { // both people answer Baron Hask's stories, each in their own way
+    const x = p ? guest.sim : host.sim, give = o => (p ? guest.cmd(o) : host.cmd(0, o)), v = STORIES.view(x, p, 2), h = x.heroOf(p); if (i < 60 * 60 * 1 && h && h.ord == null) give({ c: 'move', ids: [h.id], x: x.starts[2].x + 6, y: x.starts[2].y + 6 }); if (!v) continue;
+    const c = v.choices.filter(c => !c.lock && !c.off); if (c.length) { give({ c: 'tale', q: 2, i: c[p % c.length].i, at: v.at }); told[p]++; } else if (v.job && v.job.k === 'find' && h) give({ c: 'move', ids: [h.id], x: v.job.x, y: v.job.y });
+  }
   if (i === 60 * 60 * 2) { cut = 1; A.drop(); B.drop(); } // the line goes dead for a while, then comes back
   if (i === 60 * 60 * 2 + 60 * 20) { assert(!host.live, 'the host noticed'); cut = 0; A.drop(); B.drop(); host.world(now); }
 }
@@ -35,4 +39,4 @@ assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash()); asse
 g.players[0].res.w += 5; assert.notStrictEqual(s.hash(), g.hash());
 for (let i = 0; i < 60 * 15; i++) { now += 1000 / 60; A.take(gin); B.take(hin); if (i % 60 === 0) guest.send({ k: 'a', t: guest.sim.tick }); if (i < 60 * 12) host.advance(1000 / 60, now, 1e9); guest.advance(1000 / 60, 1e9); }
 assert.strictEqual(guest.fixes, 1, 'drift noticed once'); assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash(), 'and repaired');
-console.log('ok');
+assert(told[0] && told[1], 'both people answered a story'); console.log('ok');

@@ -156,11 +156,11 @@
     const c = { tree: '#3f6b2c', gold: '#e2b23a', stone: '#9a9a96', berries: '#a5304a', sheep: '#eee', deer: '#a8703c' }[n.t], big = n.t === 'tree';
     return placeholder('n' + n.t, 40, 60, 20, 52, g => { g.fillStyle = c; g.beginPath(); g.ellipse(20, big ? 26 : 46, big ? 17 : 12, big ? 25 : 9, 0, 0, TAU); g.fill(); });
   }
-  const SITE_R = { chest: 16, camp: 42, ruin: 42, shrine: 34 };
+  const SITE_R = { caravan: 24, fold: 38, outcrop: 24, stone: 14, mine: 40, beacon: 22, bridge: 40, chest: 16, camp: 42, ruin: 42, shrine: 34 };
   function siteSprite(e) {
-    const A = root.ART_BUILDINGS, col = e.t === 'shrine' && e.owner >= 0 ? colorOf(e.owner) : null, s = A && A.site && attempt(() => A.site(e.t, col, !!e.done)); if (s) return s;
+    const A = root.ART_BUILDINGS, col = e.t === 'shrine' && e.owner >= 0 ? colorOf(e.owner) : null, s = A && A.site && attempt(() => A.site(e.t, col, !!e.done, e.prog)); if (s) return s;
     const w = SITE_R[e.t] * 2 || 40, h = e.t === 'chest' ? 22 : 56;
-    return placeholder('s' + e.t + col + !!e.done, w, h, w / 2, h - w / 5, g => { g.fillStyle = e.done ? '#7d7468' : { chest: '#c98a34', camp: '#9c5a3a', ruin: '#a39c8e', shrine: col || '#d8d0bc' }[e.t]; g.strokeStyle = 'rgba(40,22,14,.7)'; g.beginPath(); g.moveTo(w / 2, 1); g.lineTo(w - 2, h - w / 4); g.lineTo(w / 2, h - 1); g.lineTo(2, h - w / 4); g.closePath(); g.fill(); g.stroke(); });
+    return placeholder('s' + e.t + col + !!e.done, w, h, w / 2, h - w / 5, g => { g.fillStyle = e.done ? '#7d7468' : { chest: '#c98a34', camp: '#9c5a3a', ruin: '#a39c8e', shrine: col || '#d8d0bc' }[e.t] || '#b89a6c'; g.strokeStyle = 'rgba(40,22,14,.7)'; g.beginPath(); g.moveTo(w / 2, 1); g.lineTo(w - 2, h - w / 4); g.lineTo(w / 2, h - 1); g.lineTo(2, h - w / 4); g.closePath(); g.fill(); g.stroke(); });
   }
   const frameCount = {};
   function frames(st) { if (frameCount[st]) return frameCount[st]; const A = root.ART_UNITS; return frameCount[st] = (A && A.frames && A.frames(st)) || { idle: 1, walk: 8, attack: 6, work: 6 }[st] || 1; }
@@ -381,6 +381,7 @@
       case 'level': case 'heroback': if (vis) { spell('beam', x, y, 1.5, { col: '#ffd65a' }); motes(x, y, .7, 12, ['#ffd76a', '#fff6d0']); if (ev.e === 'level' && ev.p === ME) float(x, y, 'Level ' + ev.lv, '#ffe07a'); } break;
       case 'herodown': if (vis) { dust(x, y, 6, 12, 10); spell('beam', x, y, 1.8, { col: colorOf(ev.p) }); } if (ev.p === ME) ping(x, y); break;
       case 'loot': if (vis) { burst(x, y, 16, ['#ffd24a', '#fff0a8', '#d9951c'], { h: 8, v: 42, up: 120, g: 230, life: 1, s: 2.6 }); motes(x, y, .5, 6, ['#ffd76a', '#fff6d0']); if (ev.p === ME) { const m = /\d+ (?!seconds|minutes)[a-z]+/i.exec(ev.text || ''); float(x, y, m ? '+' + m[0] : ev.t === 'camp' ? 'Camp cleared' : 'Found!', '#ffe07a'); } } break;
+      case 'raised': if (ev.p === ME) ping(x, y, '#ffd76a'); if (vis) { spell('beam', x, y, 1.6, { col: '#ffd65a' }); motes(x, y, 1.6, 18, ['#ffd76a', '#fff6d0']); } if (ev.t === 'bridge') { terrC = null; miniAt = -1e9; } break;
       case 'traded': if (vis) { float(x, y, '+' + ev.n + ' gold', '#ffe07a'); motes(x, y, .4, 4, ['#ffd76a', '#fff6d0']); } break;
       case 'found': if (ev.p === ME) for (const b of sim.blds) if (b.p === ME && b.done && ['library', 'chapel', 'archive', 'university', 'tc'].includes(b.t) && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2) shimmer(b, b.sz * 7); break;
       case 'book': { const b = sim.ents.get(ev.b); if (b && vis) shimmer(b, b.sz * 12); break; }
@@ -436,7 +437,23 @@
     ctx.globalAlpha = 1;
   }
   function siteLife(it, live) { // now and then a glint says there is something left to find
-    const e = it.e; if (!e.done && (e.t === 'chest' || e.t === 'ruin') && fogAt(e.x, e.y) === 2 && Math.random() < live * 1.6) { const q = SITE_R[e.t] * .6; part({ k: 2, x: it.x + R(-q, q), y: it.y, h: R(2, e.t === 'chest' ? 18 : 40), vx: 0, vy: 0, vh: R(4, 12), g: 0, life: R(.7, 1.3), s: R(1.6, 3), c: Math.random() < .6 ? '#ffd76a' : '#fff6d0', a: 1 }); }
+    const e = it.e; if (!e.done && (e.t === 'chest' || e.t === 'ruin' || e.tale) && fogAt(e.x, e.y) === 2 && Math.random() < live * 1.6) { const q = SITE_R[e.t] * .6; part({ k: 2, x: it.x + R(-q, q), y: it.y, h: R(2, e.t === 'chest' ? 18 : 40), vx: 0, vy: 0, vh: R(4, 12), g: 0, life: R(.7, 1.3), s: R(1.6, 3), c: Math.random() < .6 ? '#ffd76a' : '#fff6d0', a: 1 }); }
+  }
+
+  const fairs = () => { const F = sim.peace && sim.peace.fest, L = []; for (const q in F || {}) if (F[q] >= sim.tick) { const b = sim.blds.find(c => c.p === +q && c.t === 'tc' && c.done && !c.dead); if (b && fogAt(b.x + 2, b.y + 2) === 2) L.push(b); } return L; };
+  const FLAGS = ['#d8483c', '#f0b63c', '#3f7ec8', '#5fa04a', '#f4ead2'];
+  function bunting(x0, y0, h0, x1, y1, h1, k) { // a sagging string of flags between two points, h above the ground
+    const at = t => [x0 + (x1 - x0) * t, y0 - h0 + (y1 - h1 - y0 + h0) * t + Math.sin(Math.PI * t) * 16]; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const p = at(i / 12); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); } ctx.strokeStyle = 'rgba(60,34,24,.8)'; ctx.lineWidth = 1; ctx.stroke();
+    const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 15)); for (let i = 1; i < n; i++) { const p = at(i / n), s = Math.sin(animT * 3 + i + k) * 1.4; ctx.beginPath(); ctx.moveTo(p[0] - 4, p[1]); ctx.lineTo(p[0] + 4, p[1]); ctx.lineTo(p[0] + s, p[1] + 9); ctx.closePath(); ctx.fillStyle = FLAGS[(i + k) % 5]; ctx.fill(); ctx.strokeStyle = 'rgba(50,26,20,.6)'; ctx.lineWidth = .7; ctx.stroke(); }
+  }
+  function festLife(live) { // a fair: lanterns over the roofs and rockets above them
+    for (const b of fairs()) {
+      const X = isoX(b.x + 2, b.y + 2), Y = isoY(b.x + 2, b.y + 2), C = [[-2, 7.6], [7.6, 7.6], [7.6, -2]].map(c => [isoX(b.x + c[0], b.y + c[1]), isoY(b.x + c[0], b.y + c[1])]);
+      for (const [x, y] of C) { ctx.strokeStyle = 'rgba(50,28,20,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 58); ctx.stroke(); ctx.strokeStyle = '#b98a54'; ctx.lineWidth = 2.4; ctx.stroke(); }
+      C.forEach((c, i) => { bunting(X, Y, 84, c[0], c[1], 56, i * 2); if (i) bunting(C[i - 1][0], C[i - 1][1], 56, c[0], c[1], 56, i + 1); });
+      if (Math.random() < live * 24) part({ k: 2, x: X + R(-190, 190), y: Y + R(-80, 80), h: R(10, 30), vx: R(-4, 4), vy: 0, vh: R(9, 20), g: 0, life: R(1.6, 3), s: R(2, 3.4), c: ['#ffd76a', '#ff9a4a', '#fff2c0'][Math.random() * 3 | 0], a: 1, w: R(0, .5) });
+      if (Math.random() < live * 1.5) { const x = X + R(-150, 150), h = R(110, 190), c = ['#ff6a5a', '#7ad0ff', '#ffe06a', '#b48cff', '#8ef08a'][Math.random() * 5 | 0]; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, v = R(34, 52); part({ k: 2, x, y: Y, h, vx: Math.cos(a) * v, vy: 0, vh: Math.sin(a) * v + 14, g: 34, life: R(.9, 1.5), s: R(1.5, 2.6), c: i % 5 ? c : '#fff6d0', a: 1 }); } }
+    }
   }
 
   /* ---------- shadows ---------- */
@@ -479,7 +496,7 @@
     ctx.beginPath(); ctx.moveTo(isoX(x - g, y - g), isoY(x - g, y - g)); ctx.lineTo(isoX(x + sz + g, y - g), isoY(x + sz + g, y - g)); ctx.lineTo(isoX(x + sz + g, y + sz + g), isoY(x + sz + g, y + sz + g)); ctx.lineTo(isoX(x - g, y + sz + g), isoY(x - g, y + sz + g)); ctx.closePath();
   }
   function ring(e, col, w) {
-    const p = entPos(e), X = isoX(p.x, p.y), Y = isoY(p.x, p.y);
+    const p = entPos(e), X = isoX(p.x, p.y), Y = isoY(p.x, p.y); if (e.box) { const [a, b, c, d] = e.box; ctx.beginPath(); for (const q of [[a, b], [c, b], [c, d], [a, d]]) ctx.lineTo(isoX(q[0], q[1]), isoY(q[0], q[1])); ctx.closePath(); ctx.strokeStyle = 'rgba(24,10,16,.75)'; ctx.lineWidth = w + 2.2; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); return; }
     if (e.k === 'b') diamond(e.x, e.y, e.sz, .06);
     else { const r = e.k === 'r' ? (animal(e) ? 13 : 22) : isSiege(e.t) ? 29 : isCav(e.t) ? 19 : e.t === 'hero' ? 15 : 12, q = e.k === 's' ? SITE_R[e.t] || 20 : r; ctx.beginPath(); ctx.ellipse(X, Y, q, q * .5, 0, 0, TAU); }
     if (e.t === 'hero' && e.p === ME) { col = '#ffcf45'; w *= 1.4; }
@@ -624,14 +641,14 @@
   }
 
   /* ---------- the frame ---------- */
-  const items = []; let nItems = 0, farms = [], order = [];
+  const items = []; let nItems = 0, farms = [], decks = [], order = [];
   function add(k, e, s, x, y, d) {
     let it = items[nItems]; if (!it) it = items[nItems] = {}; nItems++;
     it.k = k; it.e = e; it.s = s; it.x = x; it.y = y; it.d = d; it.cov = false; return it;
   }
   const inView = (s, x, y) => x - s.ax < vx1 && x - s.ax + s.w > vx0 && y - s.ay < vy1 && y - s.ay + s.h > vy0;
   function collect() {
-    nItems = 0; farms.length = 0; const rev = sim.revealed || !sim.fog, W = sim.W;
+    nItems = 0; farms.length = decks.length = 0; const rev = sim.revealed || !sim.fog, W = sim.W;
     for (const b of sim.blds) {
       if (b.p !== ME && !rev && !sim.saw(b)) continue;
       const X = isoX(b.x, b.y), Y = isoY(b.x, b.y), r = b.sz * TW + 40;
@@ -645,9 +662,12 @@
       if (!rev) { const f = sim.fog[(y | 0) * W + (x | 0)]; if (!f || (an && f < 2)) continue; }
       add('r', n, nodeSprite(n), X, Y, x + y);
     }
+    for (const b of fairs()) for (const [i, j] of [[2, 6], [6, 2]]) { const x = b.x + i, y = b.y + j, X = isoX(x, y), Y = isoY(x, y); if (X > vx0 - 100 && X < vx1 + 100 && Y > vy0 - 60 && Y < vy1 + 130) add('s', { id: -b.id * 2 - (i > j), t: 'tables', x, y }, siteSprite({ t: 'tables' }), X, Y, x + y - 1.2); }
     for (const e of sim.sites || []) {
       if (!rev && !sim.saw(e) && fogAt(e.x, e.y) < 2) continue; const X = isoX(e.x, e.y), Y = isoY(e.x, e.y);
-      if (X < vx0 - 90 || X > vx1 + 90 || Y < vy0 - 60 || Y > vy1 + 130) continue; add('s', e, siteSprite(e), X, Y, e.x + e.y);
+      if (X < vx0 - 90 || X > vx1 + 90 || Y < vy0 - 60 || Y > vy1 + 130) continue;
+      if (e.box) { const s = root.ART_BUILDINGS && attempt(() => root.ART_BUILDINGS.bridge(e.ax, e.box[2] - e.box[0], e.box[3] - e.box[1], e.done ? 1 : e.prog || 0)); if (s) decks.push({ e, s, x: isoX(e.box[0], e.box[1]), y: isoY(e.box[0], e.box[1]) }); continue; }
+      add('s', e, siteSprite(e), X, Y, e.x + e.y);
     }
     for (const u of sim.units) {
       const x = ux(u), y = uy(u), X = isoX(x, y), Y = isoY(x, y); if (X < vx0 - 60 || X > vx1 + 60 || Y < vy0 - 20 || Y > vy1 + 80) continue;
@@ -673,7 +693,7 @@
     ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height);
     drawGround(); collect();
     const base = () => ctx.setTransform(S, 0, 0, S, OX, OY); base(); ctx.lineJoin = 'round';
-    for (const f of farms) put(f.s, f.x, f.y);
+    for (const f of farms) put(f.s, f.x, f.y); for (const f of decks) put(f.s, f.x, f.y); // people walk on a bridge, so it lies under them
     drawDecals(live); drawShadows();
     hover();
     const selSet = new Set(V.sel);
@@ -691,7 +711,7 @@
     }
     for (const it of order) { put(it.s, it.x, it.y); if (it.k === 'b') buildingLife(it, live); else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
-    drawProj(); drawAbove(); drawParts(live);
+    festLife(live); drawProj(); drawAbove(); drawParts(live);
     drawFog(); base();
     if (hpSeen.size > 900) for (const k of hpSeen.keys()) if (!sim.ents.has(k)) hpSeen.delete(k);
     for (const it of farms) bar(it, selSet.has(it.e.id) || hov === it.e || !it.e.done);
@@ -744,7 +764,7 @@
     tiles.slice().sort((a, b) => a.x + a.y - b.x - b.y).forEach(t => {
       const ok = sim.canPlace(ME, m.t, t.x, t.y);
       for (let j = 0; j < B.sz; j++) for (let i = 0; i < B.sz; i++) {
-        const x = t.x + i, y = t.y + j, k = y * W + x, off = x < 0 || y < 0 || x >= W || y >= W, bad = off || (!ok && (sim.block[k] || sim.terr[k] === 4 || (sim.nodeAt && sim.nodeAt[k])));
+        const x = t.x + i, y = t.y + j, k = y * W + x, off = x < 0 || y < 0 || x >= W || y >= W, bad = off || (!ok && (sim.block[k] || sim.terr[k] >= 4 || (sim.nodeAt && sim.nodeAt[k])));
         diamond(x, y, 1, -.03); ctx.fillStyle = bad ? 'rgba(232,52,34,.55)' : ok ? 'rgba(126,214,84,.38)' : 'rgba(232,92,54,.3)'; ctx.fill(); ctx.strokeStyle = ok ? 'rgba(214,255,180,.6)' : 'rgba(255,170,140,.6)'; ctx.lineWidth = .8; ctx.stroke();
       }
       const s = bSprite(m.t, 0, 1, 1, 1, B.wall || m.t === 'gate' ? wallBits(t.x, t.y, 0, set) : 0);
@@ -795,7 +815,8 @@
     if (best) return best;
     for (let i = order.length - 1; i >= 0; i--) { const it = order[i]; if (it.k !== 'u' && sim.ents.has(it.e.id) && solid(it, p.x, p.y)) return it.e; }
     const w = toWorld(sx, sy);
-    for (let i = order.length - 1; i >= 0; i--) { const e = order[i].e, z = e.sz || 1; if (order[i].k === 's') { if (Math.hypot(w.x - e.x, w.y - e.y) < .6) return e; continue; } if (order[i].k !== 'u' && !animal(e) && sim.ents.has(e.id) && w.x >= e.x && w.y >= e.y && w.x < e.x + z && w.y < e.y + z) return e; }
+    for (let i = order.length - 1; i >= 0; i--) { const e = order[i].e, z = e.sz || 1; if (order[i].k === 's') { if (sim.ents.has(e.id) && Math.hypot(w.x - e.x, w.y - e.y) < .6) return e; continue; } if (order[i].k !== 'u' && !animal(e) && sim.ents.has(e.id) && w.x >= e.x && w.y >= e.y && w.x < e.x + z && w.y < e.y + z) return e; }
+    for (const f of decks) { const b = f.e.box; if (sim.ents.has(f.e.id) && w.x >= b[0] - .4 && w.y >= b[1] - .4 && w.x < b[2] + .4 && w.y < b[3] + .4) return f.e; }
     for (const f of farms) { const e = f.e; if (sim.ents.has(e.id) && w.x >= e.x && w.y >= e.y && w.x < e.x + e.sz && w.y < e.y + e.sz) return e; }
     return null;
   }
@@ -823,7 +844,7 @@
       if (heal.length) go(heal, w.x, w.y, q);
     }
     else if (e && e.k === 's') { // walk up to it; soldiers expect a fight there
-      if (rest.length) r = cmd({ c: 'amove', ids: ids(rest), x: e.x, y: e.y, q }); if (vils.length) go(vils, e.x, e.y, q); flash(e, GOLD);
+      if (rest.length) r = cmd({ c: 'amove', ids: ids(rest), x: e.x, y: e.y, q }); if (vils.length) { if (e.work) r = cmd({ c: 'aid', ids: ids(vils), id: e.id, q }); else go(vils, e.x, e.y, q); } flash(e, GOLD);
     }
     else if (e && e.k === 'r' && vils.length) { r = cmd({ c: 'gather', ids: ids(vils), id: e.id, q }); if (rest.length) go(rest, w.x, w.y, q); flash(e, GOLD); }
     else if (e && wants(vils, e)) {

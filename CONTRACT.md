@@ -3,7 +3,7 @@
 Single-player isometric RTS for the browser, inspired by the classic genre. All art, names and sound are original and made in code.
 No build step, no libraries. Classic `<script>` files (NOT ES modules: the game must open by double-clicking index.html from file://).
 Each file is wrapped in an IIFE with 'use strict' and exposes ONE global. Files without DOM use also set module.exports so node can run them (see js/data.js, the balance data: READ IT FIRST).
-Script order: data, mapgen, sim, ai, art-terrain, art-buildings, art-units, audio, view, ui, main.
+Script order: data, mapgen, sim, ai, campaign, peace, stories, guide, art-terrain, art-buildings, art-units, audio, view, ui, net, main.
 
 | file | global | owner |
 |---|---|---|
@@ -29,7 +29,7 @@ Rich, painterly, warm storybook miniatures with crisp dark-brown soft outlines (
 HUD: dark wine wood (#34182a / #4a2438), brass (#d9a441), bone text (#f1e6cf). Title font "Grenze Gotisch", body "Alegreya Sans" (Google Fonts link, with local fallbacks, must work offline).
 
 ## MAPGEN.generate({map:'green', W, seed, players:n}) -> {terr:Uint8Array(W*W), nodes:[{t,x,y}], starts:[{x,y}]}
-terr: 0 ground a, 1 ground b, 2 earth c, 3 sand, 4 water (blocks). Index y*W+x. starts = integer top-left tile of each 4x4 town centre.
+terr: 0 ground a, 1 ground b, 2 earth c, 3 sand, 4 water (blocks); the sim adds 5, a bridge over water (see Neighbour stories). Index y*W+x. starts = integer top-left tile of each 4x4 town centre.
 Nodes with integer tile x,y for tree/gold/stone/berries (block their tile); sheep/deer have float centre positions. Deterministic from seed. Fair starts, all land-connected.
 
 ## SIM (js/sim.js)  20 ticks per second, SIM.DT=0.05
@@ -87,6 +87,18 @@ data.js: units `hero` (the Captain) and `wolf`; SPELLS (cry, strike, light), HER
 ## Peaceful mode (js/peace.js, `mode:'peace'`)
 `sim.peace` (plain JSON: friendship `f`, `met`, `want`, `won`, renown `fame`, trade `earned`) exists only in this mode, so `if (sim.peace)` is the test everywhere. `sim.foe(p,q)` answers who may fight whom; nothing else should compare owners for hostility. Players carry `disc` (known) and `study` (current, progress, plan). Commands: `route {ids,id}`, `study {id}`, `send {q}`, `gift {q}`. `write {b,id}` (a book from DATA.BOOKS). Events: found, book, marvel, met, friends, want, thanks, traded, peacewin. Discoveries and charms live in DATA (`DISC`, `CHARMS`, `CITY_MENU`); goals and ranks in PEACE.
 Libraries have `gar` (4 villagers, sent in with `garrison`, out with `ungarrison`). Scholars add `DATA.SCHOLAR` knowledge a minute each, up to `SCHOLARS_MAX`, unless their library is writing: a queue entry `{k:'w',id,left,total}` whose `left` is seconds of one scholar's work. Finished books are in `player.books` (missing in older saves). Libraries are not shelters for the town bell.
+
+## Neighbour stories (js/stories.js, `STORIES`)
+Small tales with choices, told by computer-run towns in peaceful games. No DOM, and exactly repeatable like the rest of the sim. `PEACE.run` calls `STORIES.run(sim, p, E)` once a second for each person.
+- **The words and choices are data** in `ALL`; the comment above it lists every field. To add a story, add an entry: `nodes.start` with a `line` (spoken), a `text` and 2 to 4 `choices` (ending with `OFF`, so the person can say Not now). A choice either ends the story (`gain` and `say`), or leads on (`to`), and may first need a `job`. Then run `node test/stories.js`, which plays every answer of every story to its end. New lasting rewards go in `DATA.BOONS`, new places in `DATA.SITES` plus a drawing in `SITE` and `SITE_SZ` (art-buildings.js) and a size in `SITE_R` (view.js).
+- **State** is in `PEACE.of(sim, p)`: `tales`, `told`, `later`, `bond`, `taleAt` (described at the top of the file), and `player.boons`, whose `fx` count in `sim.fx`. All are missing in older saves and made on first use. `sim.peace.fest = {town: tick}` says where a fair is on, for VIEW only.
+- **Pace:** a new story every 130 to 200 seconds, one at a time from each neighbour, starting with whoever has told least. Follow-ups first, then stories not heard yet, then those with `again`. Unanswered stories wait for ever.
+- **Allies:** `PEACE.warm` holds friendship just under the last step until `BOND_NEED` stories are shared with that neighbour. `STORIES.short` says how many are missing. It does not apply between two people, or to those who were allies in an older save.
+- **Commands:** `tale {q, i, at}` answers neighbour q with choice i (`i: -1` gives up a job; `at` = `view().at`, so a late click in a shared world cannot answer the next part). `aid {ids, id, q}` sends villagers to work at a site with `work`.
+- **Events:** `tale{p,q,k:'ask'|'end',text}`, `raised{p,x,y,t}` (a job at a place is done), and `say` with `tale: q` when a click on the words should open the story. `STORIES.view(sim, p, q)` has everything the window shows; `story(q)` in ui.js draws it.
+- **Sites of a story** have `tale: {p, q}`. `siteTick` and computer Captains leave them alone. Work sites have `work` (villager-seconds) and `prog` 0..1 until finished. All but the bridge, beacon and border stone disappear afterwards.
+- **Bridges:** `terr` value **5** is water with a bridge over it: walkable, never buildable, painted as water. The site has `box` [x0,y0,x1,y1] and `ax`. `crossing()` looks for water two tiles wide and up to eight long with a long way around; the story is skipped where there is none. VIEW draws bridges (`decks`) before units, because people walk on them.
+- **Tests:** `node test/stories.js`; `node test/peace.js 5 medium 2` lets a bot answer stories in a whole game (`NOTALES=1` leaves them unanswered); `node test/net.js` answers them in a shared world.
 
 ## The guide (js/guide.js, `GUIDE`)
 Help pages and search, no DOM. Hand-written pages are in `PAGES`; every unit, building, upgrade and discovery gets a page from data.js by itself. `GUIDE.search(q)` returns pages, best first; `GUIDE.html(page, touch)` renders one. ui.js draws the window (`guide(id)`). A new rule, message or button needs a line in the right page, and a new building a line in `USES`. Costs and effects are read from DATA; experience amounts live in sim.js and are repeated in `XP`, which `node test/guide.js` checks against the rules.

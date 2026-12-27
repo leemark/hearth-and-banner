@@ -454,11 +454,11 @@
   const hpCls = f => (f > .6 ? '' : f > .3 ? 'mid' : 'low');
   function drawSite(e) {
     const S = D.SITES[e.t], own = e.owner >= 0 ? sim.players[e.owner] : null, c = e.cap, pk = [e.id, e.owner, e.done].join(), who = p => (p === ME ? 'you' : esc(names(p)));
-    if (one.pk !== pk) { one.pk = pk; paint(one.cv, 's', e.t, own ? own.color : null, !!e.done); }
+    if (one.pk !== pk) { one.pk = pk; paint(one.cv, 's', e.t, own ? own.color : null, !!e.done); } // stories' places are explained in the window of the story
     set(one.h, 'text', S.n);
-    set(one.sub, 'html', e.t === 'shrine' ? (own ? `<i class="dot" style="background:${own.color}"></i>Held by ${who(e.owner)}` : 'Nobody holds it') : e.done ? { chest: 'Already claimed', camp: 'Cleared', ruin: 'Explored' }[e.t] : { chest: 'Unclaimed', camp: 'Guarded', ruin: 'Unexplored' }[e.t]);
+    set(one.sub, 'html', e.t === 'shrine' ? (own ? `<i class="dot" style="background:${own.color}"></i>Held by ${who(e.owner)}` : 'Nobody holds it') : e.done ? { chest: 'Already claimed', camp: 'Cleared', ruin: 'Explored' }[e.t] || 'Two towns share it' : { chest: 'Unclaimed', camp: 'Guarded', ruin: 'Unexplored' }[e.t] || (e.work ? `${Math.floor(e.prog * 100)}% done` : 'Part of a story'));
     set(one.bar, 'hidden', !c); if (c) { set(one.bar.firstChild, 'w', Math.round(c.v * 100) + '%'); set(one.bar.firstChild, 'cls', 'node'); set(one.bar.lastChild, 'text', `${e.t === 'shrine' ? 'Claimed' : 'Searched'} by ${c.p === ME ? 'you' : names(c.p)}: ${Math.round(c.v * 100)}%`); }
-    set(one.stats, 'html', e.done ? '' : `<p class="desc">${esc(S.d)}</p>`); set(one.work, 'hidden', true);
+    set(one.stats, 'html', e.done ? '' : `<p class="desc">${esc(e.work ? 'Select villagers and ' + (touch() ? 'tap' : 'right-click') + ' here to work.' : S.d)}</p>`); set(one.work, 'hidden', true);
   }
   function drawSel(es) {
     const isMany = es.length > 1; $('#one').hidden = isMany; $('#many').hidden = !isMany;
@@ -564,7 +564,7 @@
   /* ---------- adviser ---------- */
   const own = (t, done) => sim.blds.filter(b => b.p === ME && (!t || t.includes(b.t)) && (!done || b.done)).length;
   // The guide page that says more about each step
-  const MORE = { 'Gather food': 'gather', 'Train villagers until you have 8': 'training', 'Build a house': 'houses', 'Explore with your Captain': 'explore', 'Chop wood': 'gather', 'Build a mill or lumber camp': 'gather', 'Build a barracks': 'b-barracks', 'Advance to the Village Age': 'ages', 'Train an army of 8': 'fight', 'Choose a discovery': 'discoveries', 'Meet a neighbour': 'meet', 'Plant a garden': 'comforts', 'Send out a trader': 'trade', 'Build a library': 'library', 'Send scholars to the library': 'library' };
+  const MORE = { 'Gather food': 'gather', 'Train villagers until you have 8': 'training', 'Build a house': 'houses', 'Explore with your Captain': 'explore', 'Chop wood': 'gather', 'Build a mill or lumber camp': 'gather', 'Build a barracks': 'b-barracks', 'Advance to the Village Age': 'ages', 'Train an army of 8': 'fight', 'Choose a discovery': 'discoveries', 'Meet a neighbour': 'meet', 'Plant a garden': 'comforts', 'Send out a trader': 'trade', 'Answer a neighbour’s story': 'stories', 'Build a library': 'library', 'Send scholars to the library': 'library' };
   const STEPS0 = [
     ['Gather food', 'Select your villagers, then % the berries or sheep near your town centre.', () => me().stats.gathered.f > 0],
     ['Train villagers until you have 8', 'Select the town centre and train more. Never let it stand idle.', () => sim.units.filter(u => u.p === ME && u.t === 'villager').length >= 8],
@@ -584,6 +584,7 @@
     ['Plant a garden', 'Discover Pottery first. Then select a villager, choose Town, and set the garden among your houses.', () => own(['garden'], 1) > 0],
     ['Advance to the Village Age', 'Finish two different Camp Age buildings and save 400 food, then use the crown at the town centre.', () => me().age >= 2],
     ['Send out a trader', 'Build a market and train a trader there. It finds its own way to a neighbour.', () => sim.peace.earned[ME] > 0 || sim.units.some(u => u.p === ME && u.t === 'trader')],
+    ['Answer a neighbour’s story', 'When a neighbour has a story, a scroll shows under their name at the top right. Press it and choose what to do.', () => Object.keys(my().told || {}).length > 0 || Object.values(my().tales || {}).some(t => t.job) || !sim.players.some(p => p.level && !p.out)],
     ['Build a library', 'Discover Writing first. Libraries bring new discoveries sooner.', () => own(['library'], 1) > 0],
     ['Send scholars to the library', 'Select a villager or two and % the library. They study there, or write a book you choose.', () => Object.keys(me().books || {}).length > 0 || sim.blds.some(b => b.p === ME && b.t === 'library' && (b.gar || []).length)],
   ];
@@ -599,10 +600,10 @@
     el.querySelectorAll('li.go').forEach(e => { e.addEventListener('click', () => go(e)); e.addEventListener('keydown', k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); go(e); } }); if (e.dataset.g === was) e.focus(); });
   }
   /* ---------- people talking ---------- */
-  let talk = [], talkEnd = 0;
+  let talk = [], talkEnd = 0, talkOf = null; // talkOf: the neighbour whose story the words on screen begin
   function nextLine() {
-    const el = $('#talk'), l = talk.shift(); if (!l) { el.hidden = true; talkEnd = 0; return; }
-    const w = CAMPAIGN.WHO[l.who]; paint(el.querySelector('canvas'), 'u', w.t, l.col || w.c, 3, w.lv ? { lv: w.lv } : null); el.querySelector('b').textContent = w.n; el.querySelector('i').textContent = l.text;
+    const el = $('#talk'), l = talk.shift(); talkOf = l && l.tale != null ? l.tale : null; if (!l) { el.hidden = true; talkEnd = 0; return; }
+    const w = CAMPAIGN.WHO[l.who]; paint(el.querySelector('canvas'), 'u', w.t, l.col || w.c, 3, w.lv ? { lv: w.lv } : null); el.querySelector('b').textContent = w.n; el.querySelector('i').textContent = l.text; el.classList.toggle('ask', talkOf != null); el.title = talkOf != null ? 'Answer' : '';
     el.hidden = true; void el.offsetWidth; el.hidden = false; talkEnd = 2600 + l.text.length * 62;
   }
   let talkAt = 0;
@@ -666,19 +667,36 @@
     press(rl.k, () => tree()); press(rl.n, () => realm()); tipOn(rl.k, () => PC() && (() => { const id = me().study.cur, T = id && D.DISC[id]; return `<h3>${T ? 'Studying: ' + T.n : 'Nothing is being studied'}<kbd>K</kbd></h3><p>${T ? T.d : 'Open the discoveries and choose what your people should learn.'}</p><p class="st">${near1(sim.peace.rate[ME])} knowledge a minute</p>`; })());
     tipOn(rl.n, () => PC() && `<h3>Your realm<kbd>N</kbd></h3><p>Renown, neighbours and the ways to win.</p>`);
   }
+  const TL = () => PC() && has('STORIES');
+  const pct = v => (v == null ? '' : ` <em>${Math.floor(v * 100)}%</em>`);
+  function taleHtml(q) { // the story a neighbour is telling: a question waiting for an answer, or a job under way
+    const t = TL() && STORIES.view(sim, ME, q); if (!t) return ''; return `<button type="button" class="plain tale${t.job ? '' : ' ask'}" data-tale>${ic(t.job ? 'hourglass' : 'scroll')}<span>${esc(t.job ? t.job.d : t.n)}</span>${t.job ? pct(t.job.part) : ''}</button>`;
+  }
   // One neighbour: friendship, what they ask for, and what you can do about it. Shared by the panel and the realm screen.
   function nbHtml(q) {
-    const P = PC(), E = sim.peace, L = sim.players[q], v = P.friend(sim, ME, q), r = P.rankOf(v), w = my().want[q], hu = L.human || !L.level, a = P.STEPS[r], b = P.STEPS[r + 1] || 100;
-    return `<div class="nb" data-q="${q}"><b><i class="dot" style="background:${L.color}"></i>${esc(L.name)}</b><small>${P.RANK[r]}</small><i class="pb"><u style="width:${r === 3 ? 100 : Math.round((v - a) / (b - a) * 100)}%"></u></i>${w ? `<p>Asks for ${w.n} ${D.RES_NAME[w.r].toLowerCase()}</p><button type="button" class="plain send" data-c="send">${ic(w.r)}Send it</button>` : ''}${hu ? '<button type="button" class="plain gift" data-share title="Give, ask or talk">Share</button></div>' : `<button type="button" class="plain gift" data-c="gift" title="Give 100 gold" ${v >= 100 ? 'hidden' : ''} ${(my().gift[q] || 0) > sim.tick || me().res.g < 100 ? 'disabled' : ''}>${ic('g')}Gift</button></div>`}`;
+    const P = PC(), E = sim.peace, L = sim.players[q], v = P.friend(sim, ME, q), r = P.rankOf(v), w = my().want[q], hu = L.human || !L.level, more = TL() && r < 3 && v >= P.STEPS[2] ? STORIES.short(sim, ME, q) : 0, a = P.STEPS[r], b = P.STEPS[r + 1] || 100;
+    return `<div class="nb" data-q="${q}"><b><i class="dot" style="background:${L.color}"></i>${esc(L.name)}</b><small>${P.RANK[r]}</small><i class="pb" ${more ? `title="Share ${more} more ${more === 1 ? 'story' : 'stories'} with them to become allies"` : ''}><u style="width:${r === 3 ? 100 : Math.round((v - a) / (b - a) * 100)}%"></u></i>${w ? `<p>Asks for ${w.n} ${D.RES_NAME[w.r].toLowerCase()}</p><button type="button" class="plain send" data-c="send">${ic(w.r)}Send it</button>` : ''}${hu ? '<button type="button" class="plain gift" data-share title="Give, ask or talk">Share</button>' : `<button type="button" class="plain gift" data-c="gift" title="Give 100 gold" ${v >= 100 ? 'hidden' : ''} ${(my().gift[q] || 0) > sim.tick || me().res.g < 100 ? 'disabled' : ''}>${ic('g')}Gift</button>`}${taleHtml(q)}</div>`;
   }
-  function wireNb(box, after) { box.querySelectorAll('[data-share]').forEach(b => press(b, () => realm())); box.querySelectorAll('[data-c]').forEach(b => press(b, () => { if (cmd({ c: b.dataset.c, q: +b.closest('.nb').dataset.q }) === true) snd('order'); after(); })); }
+  function wireNb(box, after) { box.querySelectorAll('[data-tale]').forEach(b => press(b, () => { snd('click'); story(+b.closest('.nb').dataset.q); })); box.querySelectorAll('[data-share]').forEach(b => press(b, () => realm())); box.querySelectorAll('[data-c]').forEach(b => press(b, () => { if (cmd({ c: b.dataset.c, q: +b.closest('.nb').dataset.q }) === true) snd('order'); after(); })); }
   function drawRealm() {
     if (!rl.el) return; const P = PC(); set(rl.el, 'hidden', !P); if (!P) return;
     const S = me().study, id = S.cur, T = id && D.DISC[id], all = Object.keys(D.DISC).every(k => me().disc[k]), E = sim.peace;
     set(rl.k, 'cls', 'rk' + (!T && !all ? ' idle' : '')); set(rl.k.querySelector('b'), 'text', T ? T.n : all ? 'All discoveries made' : touch() ? 'Discover' : 'Choose a discovery'); set(rl.k.querySelector('u'), 'w', T ? Math.min(100, Math.round((S.got[id] || 0) / T.cost * 100)) + '%' : all ? '100%' : '0%');
-    const asks = Object.keys(my().want).length; set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[ME])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[ME])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
+    const asks = Object.keys(my().want).length + (TL() ? STORIES.asks(sim, ME) : 0); set(rl.n.querySelector('span'), 'html', `Renown <b>${Math.floor(E.fame[ME])}</b>${asks ? `<em>${asks}</em>` : ''}`); set(rl.n, 'aria-label', `Your realm. Renown ${Math.floor(E.fame[ME])}${asks ? `, ${asks} request${asks > 1 ? 's' : ''}` : ''}`);
     const l = P.others(sim, ME).filter(q => my().met[q]), h = l.length ? l.map(nbHtml).join('') : '<p class="none">You have not met anybody yet. Send your Captain to explore.</p>';
-    if (rl.h !== h) { rl.h = h; const f = document.activeElement, was = f && rl.box.contains(f) && [f.closest('.nb').dataset.q, f.dataset.c]; rl.box.innerHTML = h; wireNb(rl.box, drawRealm); if (was) { const n = rl.box.querySelector(`[data-q="${was[0]}"] [data-c=${was[1]}]`); if (n) n.focus(); } }
+    if (rl.h !== h) { rl.h = h; const f = document.activeElement, was = f && rl.box.contains(f) && [f.closest('.nb').dataset.q, f.dataset.c || 'tale']; rl.box.innerHTML = h; wireNb(rl.box, drawRealm); if (was) { const n = rl.box.querySelector(`[data-q="${was[0]}"] ${was[1] === 'tale' ? '[data-tale]' : `[data-c=${was[1]}]`}`); if (n) n.focus(); } }
+  }
+  // The window of a story: what the neighbour says, and the ways to answer. Rules and words are in stories.js.
+  function story(q) {
+    const t = TL() && STORIES.view(sim, ME, q); if (!t) return; if (G().pause) G().pause(true); const L = sim.players[q], w = CAMPAIGN.WHO[PC().who(sim, q)], j = t.job, kbd = !touch();
+    const price = c => (c ? `<span class="cost">${D.RES.filter(r => c[r]).map(r => `<i class="${me().res[r] < c[r] ? 'no' : ''}">${ic(r)}${c[r].toLocaleString('en')}</i>`).join('')}</span>` : '');
+    const how = j && { find: 'Press Y to select your Captain, then % the place.', work: 'Select villagers, then % the place. More hands are quicker, and your neighbour’s people work beside them.', build: 'Select a villager, choose Town, and place it.', study: 'Send villagers into a finished library. The time counts while they study, not while they write.' }[j.k];
+    openDialog('tale', `<div class="tl"><canvas width="120" height="120"></canvas><div><h2>${esc(t.n)}</h2><p class="by"><i class="dot" style="background:${L.color}"></i>${esc(L.name)}</p></div></div><p class="lead">${esc(t.text)}</p>${j
+      ? `<p class="job"><b>${esc(j.d)}.</b> ${how ? how.replace('%', touch() ? 'tap' : 'right-click') : 'Nothing more to do. You will hear when it is over.'}${j.wolves ? ' Wolves have been seen there.' : ''}</p>${j.part != null ? `<i class="pb"><u style="width:${Math.round(j.part * 100)}%"></u></i>` : ''}<div class="col">${j.x != null ? '<button type="button" class="big" data-first data-show>Show me the place</button>' : ''}<div class="two"><button type="button" ${j.x != null ? '' : 'data-first'} data-a="resume">Back to your town</button><button type="button" data-i="-1">Give this up</button></div></div>`
+      : `<div class="ans">${t.choices.map((c, n) => `<button type="button" data-i="${c.i}" class="${c.off ? 'off' : ''}" ${c.lock ? 'disabled' : ''} ${n ? '' : 'data-first'}><b>${kbd ? `<kbd>${n + 1}</kbd>` : ''}${esc(c.t)}</b>${price(c.cost)}<small>${c.off ? 'They will find another time to ask' : [c.lock, c.first, c.gain].filter(Boolean).map(esc).join('. ')}</small></button>`).join('')}</div>`}`, 'tale');
+    const d = $('#dialog'); paint(d.querySelector('canvas'), 'u', w.t, L.color, 3, w.lv ? { lv: w.lv } : null);
+    d.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { if (cmd({ c: 'tale', q, i: +b.dataset.i, at: t.at }) === true) snd('order'); resume(); }));
+    const m = d.querySelector('[data-show]'); if (m) m.addEventListener('click', () => { snd('click'); resume(); V().centerOn(j.x, j.y); if (V().ping) V().ping(j.x, j.y, '#ffd76a'); });
   }
   // A neighbour who is a person: give or ask for 100 of anything, and talk.
   function friendBox() {
@@ -698,10 +716,11 @@
     openDialog('realm', `<h2>Your realm</h2><div class="rc"><section><h3>Ways to win</h3><p>Reach any of these. You can keep building afterwards and go for the rest.</p><ol class="ways">${P.GOALS.map(goalLi).join('')}</ol>
       <h3>Renown: ${Math.floor(E.fame[ME])}</h3><p>${rows.length ? 'Every minute brings ' + near1(P.fameRate(sim, ME)) + ': ' + rows.map(r => `${r[0].toLowerCase()} ${near1(r[1])}`).join(', ') + '.' : 'Discoveries, friendships, wonders and happy homes bring renown.'}</p></section>
       <section><h3>Neighbours</h3><div class="nbs">${l.filter(q => my().met[q]).map(nbHtml).join('')}</div>${friendBox()}${un ? `<p>${un === 1 ? 'One town has' : un + ' towns have'} yet to meet you. Send your Captain to explore.</p>` : ''}
-      <p>Trade visits, gifts and help all warm a friendship. Good neighbours show you their town, friends teach you a craft, and allies share their stores.</p>
+      <p>Trade visits, gifts, help and the stories you share all warm a friendship. Good neighbours show you their town, friends teach you a craft, and allies share their stores. To become allies, share ${TL() ? STORIES.BOND_NEED : 4} stories with a neighbour first.</p>${boonHtml()}
       <h3>Happy homes: ${E.charm[ME]}</h3><p>A house is happier with a garden, fresh water, a chapel, a market, a library or something beautiful close by, up to four kinds each. Happy homes bring gold, knowledge and renown.</p></section></div><button type="button" class="big" data-first data-a="resume">Back to your town</button>`, 'wide realm');
     wireNb($('#dialog'), () => realm()); wireFriend($('#dialog'));
   }
+  const boonHtml = () => { const l = Object.keys(me().boons || {}).filter(k => D.BOONS[k]); return l.length ? `<h3>Lasting thanks</h3><ul class="boons">${l.map(k => `<li>${ic(D.BOONS[k].ic)}<span><b>${D.BOONS[k].n}.</b> ${D.BOONS[k].d}</span></li>`).join('')}</ul>` : ''; };
   let treeAt = null;
   function tree(focus) {
     const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = D.AGES.length, H = 96, src = P.sources(sim, ME);
@@ -959,7 +978,7 @@
     },
     init() {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap'; document.head.append(l);
-      $('#talk').addEventListener('click', nextLine);
+      $('#talk').addEventListener('click', () => { const q = talkOf; nextLine(); if (q != null && TL() && STORIES.view(sim, ME, q)) { snd('click'); story(q); } });
       Object.assign(V().prefs || {}, store.get('cam', {})); press($('#z-in'), () => V().zoom(1.3)); press($('#z-out'), () => V().zoom(1 / 1.3));
       makeTop(); makeCaptain(); makeRealm(); makeGrid(); makeSel(); makeTitle(); soundButtons(); applySound();
       $('#hud').addEventListener('contextmenu', e => e.preventDefault());
@@ -972,7 +991,7 @@
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && sim && !dialogKind && !V().mode && page !== 'orders' && !document.body.classList.contains('title')) { page = 'orders'; refresh(); e.preventDefault(); e.stopPropagation(); } }, true);
     },
     setSim(s) {
-      talk = []; talkEnd = 0; $('#talk').hidden = true;
+      talk = []; talkEnd = 0; talkOf = null; $('#talk').hidden = true;
       sim = s; ME = (s && s.me) || 0; page = 'orders'; lastSel = '-'; lastAlert = null; ended = false; steps = []; advSig = ''; cyc = {}; said = {}; one.pk = ''; armed = 0; UI._advSmall = innerWidth < 820 || innerHeight < 520;
       $('#toasts').innerHTML = ''; $('#banner').hidden = true; if (has('VIEW')) VIEW.onSelect = refresh;
       cap.k = ''; cap.last = 1; rl.h = null; treeAt = null; if (sim && !G().demo) UI.update(sim);
@@ -985,7 +1004,7 @@
     },
     banner(head, sub, kind) { const b = $('#banner'); b.hidden = true; void b.offsetWidth; b.className = kind || ''; b.innerHTML = `<b>${esc(head)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; b.hidden = false; clearTimeout(bannerT); bannerT = setTimeout(() => (b.hidden = true), 4200); },
     event(ev) {
-      if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
+      if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'tale', 'ping', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
       switch (ev.e) {
         case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
         case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;
@@ -997,6 +1016,7 @@
         case 'found': if (mineEv) { const T = D.DISC[ev.id]; UI.banner(T.n, T.d, 'good'); if (!me().study.cur && Object.keys(me().disc).length < Object.keys(D.DISC).length) UI.toast('What should your people study next?' + (touch() ? '' : ' Press K to choose.'), 'gold'); } break;
         case 'book': if (mineEv) UI.banner(D.BOOKS[ev.id].n + (ev.id === 'copies' ? ' sent' : ' finished'), D.BOOKS[ev.id].warm ? 'Your neighbours will read them by the fire.' : D.BOOKS[ev.id].d, 'good'); break;
         case 'marvel': if (mineEv) UI.banner(D.BUILDINGS[ev.t].n, 'Your wonder stands, and people travel far to see it.', 'good'); else if (my().met[ev.p]) UI.toast(`${names(ev.p)} has finished a wonder: ${D.BUILDINGS[ev.t].n}`, 'gold'); break;
+        case 'tale': UI.toast(ev.k === 'ask' ? ev.text + '. Answer under their name' + (innerWidth < 821 || innerHeight < 521 ? ' in your realm.' : '.') : ev.text, ev.k === 'ask' ? 'gold' : 'good'); break;
         case 'met': if (ev.x != null) lastAlert = { x: ev.x, y: ev.y }; UI.toast(ev.text, 'gold'); break;
         case 'friends': UI.banner(ev.text, ev.gift, 'good'); break;
         case 'thanks': UI.toast(ev.text, 'good'); break;
@@ -1029,7 +1049,8 @@
     },
     key(e) {
       const t = e.target, tag = t && t.tagName, k = e.key;
-      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'guide') closeGuide(); else if (['pause', 'tree', 'realm', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
+      if (dialogKind === 'tale' && /^[1-9]$/.test(k)) { const b = $('#dialog').querySelectorAll('.ans button')[k - 1]; if (b && !b.disabled) b.click(); return true; }
+      if (dialogKind) { if (k === 'Escape') { if (dialogKind === 'guide') closeGuide(); else if (['pause', 'tree', 'realm', 'tale', 'peacewin'].includes(dialogKind)) resume(); else act(dialogKind === 'over' ? 'look' : dialogKind === 'campaign' ? 'closecamp' : dialogKind === 'invite' ? 'shut' : dialogKind === 'join' ? 'unjoin' : dialogKind === 'rest' || dialogKind === 'differ' ? 'stay' : dialogKind === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu'); return true; } if ((dialogKind === 'tree' && (k === 'k' || k === 'K')) || (dialogKind === 'realm' && (k === 'n' || k === 'N'))) { resume(); return true; } return false; }
       if (document.body.classList.contains('title') || !sim || G().demo) return false;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return false;
       if (tag === 'BUTTON' && (k === ' ' || k === 'Enter')) return false;

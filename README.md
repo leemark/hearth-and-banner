@@ -30,6 +30,7 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Town design:** homes are happier close to gardens, fountains, chapels, markets, libraries, statues, coffee houses and wonders. While you place one, the homes it would please light up.
 - **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
 - **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
+- **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks, and four stories shared with a neighbour are part of becoming allies.
 - **Five ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, or reach 800 renown. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
@@ -66,8 +67,8 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/peace.js` the rules of peaceful games, `js/stories.js` the neighbours’ stories, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves. `CONTRACT.md` describes how they fit together.
 
-Tests: `node test/sim.test.js` (rules), `node test/guide.js` (the guide: links, searches and numbers), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
+Tests: `node test/sim.test.js` (rules), `node test/stories.js` (every answer of every neighbour story), `node test/peace.js 5 medium 2` (a bot plays a peaceful game and prints when things happened), `node test/guide.js` (the guide: links, searches and numbers), `node test/campaign.js embers hard` (a bot plays a mission), `bash test/ai/batch.sh` (computer-versus-computer games), `node test/view/rt.js out` (frame rate in Chrome).
 
 Games save themselves every minute and when you leave the page; use Continue on the title screen.
