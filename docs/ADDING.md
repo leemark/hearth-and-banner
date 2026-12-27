@@ -83,6 +83,15 @@ The rules, orders and events are under "Neighbour stories" in [CONTRACT.md](../C
 - **A find:** `FINDS` in `data.js`, with the effects of upgrades in `fx`, and a drawing in `THINGS`. Animals need a pace in `SLOW` (`js/folk.js`). The guide lists it by itself.
 - `node test/voyages.js` plays every answer. Look at the pictures in `test/voyages/sheet.html`.
 
+## A moment in the story of the town
+
+1. `HEAR` in `js/saga.js` turns an event into a moment: return `[person, kind, ...facts]`, with whole numbers, ids or short names, or null. The event has to exist already (see "An event" below).
+2. `TELL` has the words for the kind: `{ h, x, pic }` for a page or `{ note }` for a line of small news. The comment above it lists the fields. Give two or three versions with `c.pick`, keep to one to three warm sentences, and write as the townspeople ("we").
+3. If it can happen again and again, add the kind to `SMALL`, so that a very long story stops collecting it.
+4. `node test/saga.js` fails when a kind is never tried or its words have a gap. Add the event to its list of samples.
+
+A new building or wonder needs nothing: it is written down by itself. For words of its own on the first one, add it to `FIRST`.
+
 ## A map, a people, a level of difficulty
 
 - **Map:** `MAPS` in `data.js`, `THEME` in `mapgen.js`, and the tables keyed by map in `art-terrain.js` and `mapArt` in `ui.js`. For its light, seasons and weather: `HOME`, `NIGHT`, `LOOK` and `ODDS` in `sky.js`. Add it to the list in `test/world/mapgen.test.js`, which checks fair starts.

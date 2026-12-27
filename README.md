@@ -45,6 +45,11 @@ The sun rises and sets over your town about every seven minutes. At dusk the win
 
 All of it is only to look at. Night, rain and winter never slow your people or cost you anything. Press the sun or moon at the top of the screen (or Menu, **Sky and seasons**) to keep it always day, or to turn off the seasons or the weather.
 
+## The story of your town
+Press `J` (or Menu, **The story of your town**) for a picture book that writes itself: the first cottage, every new age, finished wonders and landmarks, new friends, ships coming home and small news in between, each with a picture of the town as it was that day. **Watch your town grow** plays the whole of it as a film on the map, from the first fire until now, in about a minute or less.
+
+It works in every game except the campaign, and is there when a game is won or lost. Towns saved before the book existed get their first years pieced together from what still stands.
+
 ## Playing with a friend
 Choose **Play with a friend** on the title screen, make an invite link and send it. You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
 
@@ -77,10 +82,10 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
-Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
+Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
 
 Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them.

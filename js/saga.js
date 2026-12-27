@@ -91,7 +91,8 @@
       while (age < P.age) { age++; G.push([Math.round(T * (.5 + .4 * age / 5)), 'age', age, '~']); }
       const tiles = []; for (let i = 0; i < s.road.length; i++) if (s.road[i] === p + 1) tiles.push([tc ? Math.max(Math.abs(i % s.W - tc.x), Math.abs(Math.floor(i / s.W) - tc.y)) : 0, i]); tiles.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
       tiles.forEach(([, i], k) => { const t = Math.round(T * (.35 + .55 * Math.floor(k / 8) * 8 / tiles.length)); stamp(L, 'road', t); L.road.push(i); if (!k) G.push([t, 'road', i, '~']); });
-      const E = s.peace && getPeace() && getPeace().of(s, p); if (E) { for (const id in E.won || {}) if (E.won[id] > 1) G.push([Math.floor(E.won[id] / 20), 'won', id]); for (const id in E.told || {}) if (E.told[id] && E.told[id].at) G.push([Math.floor(E.told[id].at / 20), 'tale', id, E.told[id].q]); }
+      const E = s.peace && getPeace() && getPeace().of(s, p); if (E) { for (const id in E.won || {}) if (E.won[id] > 1) G.push([Math.floor(E.won[id] / 20), 'won', id]); for (const id in E.told || {}) if (E.told[id] && E.told[id].at) G.push([Math.floor(E.told[id].at / 20), 'tale', id, E.told[id].q]);
+        for (const l in (E.sea || {}).been || {}) { const at = ((D.LANDS[l] || {}).finds || []).map(f => (P.finds || {})[f]).filter(Boolean); if (D.LANDS[l]) G.push([at.length ? Math.floor(Math.min(...at) / 20) : Math.round(T * .9), 'voyage', l, 1]); } } // the first find came home with the first ship
       while (L.pop < FOLK.length && P.pop >= FOLK[L.pop]) L.pop++;
       L.m = G.map((m, i) => [m, i]).sort((x, y) => x[0][0] - y[0][0] || x[1] - y[1]).map(x => x[0]); L.m.push([T, 'pen']);
     }
@@ -189,7 +190,7 @@
       out.push({ t, date: (about ? 'About ' : '') + (about ? low(date(s, t)) : date(s, t)), h: r.h, x: r.x, pic: r.pic, chapter: age, start: m[1] === 'age' || m[1] === 'founded' ? 1 : 0, big: r.big ? 1 : 0, kind: m[1] });
     }
     flush();
-    if (!s.over) { const t = now(s), n = seen(tally(s, p, t)); out.push({ t, date: date(s, t), h: 'Today', x: `${cap(town)} has ${s.players[p].pop} people${n ? ', ' + n : ''}. The next page is still empty.`, pic: { folk: 'near' }, chapter: age, last: 1, kind: 'today' }); }
+    if (!s.over) { const t = now(s), n = seen(tally(s, p, t)); out.push({ t, date: date(s, t), h: 'Today', x: `${cap(town)} has ${s.players[p].pop} people${n ? (/,| and /.test(n) ? ', ' : ' and ') + n : ''}. The next page is still empty.`, pic: { folk: 'near' }, chapter: age, last: 1, kind: 'today' }); }
     return out;
   }
 

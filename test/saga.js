@@ -26,6 +26,8 @@ const s = world(); rich(s); run(s, 7); const half = JSON.stringify(s); run(s, 6)
   T('and keeps it', JSON.stringify(again.saga) === JSON.stringify(o.saga)); T('without a change to the rules', o.hash() === s.hash()); const g = SAGA.ghost(o, 0); g.seek(g.end); T('its film ends with the town of today', same(o, 0, g).ok, same(o, 0, g)); T('its moments are in order', o.saga[0].m.every((m, i, l) => !i || m[0] >= l[i - 1][0]));
   run(o, 1); T('and it goes on from there', o.saga[0].m.length >= again.saga[0].m.length); }
 
+{ const w = run(world(), .5), l = Object.keys(D.LANDS)[0]; w.peace.sea = { been: { [l]: 1 }, met: {}, ships: [], logs: [], n: 1 }; w.players[0].finds = { [D.LANDS[l].finds[0]]: 200 }; const j = JSON.parse(JSON.stringify(w)); delete j.saga; T('ships that came home before the story was written are in it', SIM.load(j).saga[0].m.some(m => m[0] === 10 && m[1] === 'voyage' && m[2] === l)); }
+
 // words for everything that can happen
 { const w = world(), L = w.saga[0], id = w.blds.find(b => b.p === 0).id, all = [];
   for (const t of Object.keys(D.BUILDINGS)) all.push(['first', t, id]); for (const a of [2, 3, 4, 5]) all.push(['age', a]); for (const t of Object.keys(D.BUILDINGS).filter(t => D.BUILDINGS[t].marvel)) all.push(['marvel', t, id], ['marvel', t, id, '~']);
