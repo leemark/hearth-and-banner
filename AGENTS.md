@@ -30,7 +30,7 @@ node -e "const S=require('./js/sim.js');const s=new S.Sim({map:'green',size:'sma
 2. **Clear the cache of worked-out stats.** `sim.us`, `sim.bs`, `sim.eco` and others remember their answers in `sim.uc`. After changing techs, discoveries, books, perks or the Captain's level by hand, set `sim.uc = {}`. `sim.learn()` does it for you.
 3. **Old saves must still load.** Games live in players' browsers. A new field may be missing in a save, so read it with a fallback or fill it in inside `Sim.load`. Anything kept on the sim itself must be listed in both `toJSON` and `load`. Keep saved state plain JSON.
 4. **`sim.peace` is the test for a peaceful game**, and `sim.foe(p, q)` is the only test for who may fight whom.
-5. **Player 0 is not always the person at the screen.** In `ui`, `view` and `main` use `sim.me` (`ME`). A friend who joins is player 1.
+5. **Player 0 is not always the person at the screen.** In `ui`, `view` and `main` use `sim.me` (`ME`), and in `audio` the `me` that `main` passes along. A friend who joins is player 1.
 6. **The last player is "The wilds"** (`P.wild`), who owns wolves and bandits. In Last stand and some missions there is also a player with `raid: true`. Leave both out of scores and lists of opponents.
 7. **The guide changes with the game.** Any new rule, message or button needs its words in `js/guide.js` in the same pull request.
 8. **Both players of a shared world need the same rules.** `mark()` in `net.js` compares the sim, the data, `PEACE`, `HOMES`, the stories and `AI.think`. It does not see the helper functions around `AI.think` or inside `homes.js` and `stories.js`, or methods added to `Sim.prototype` after the class. If you change only those, raise `V` in `net.js`.

@@ -51,7 +51,6 @@ What was chosen, so that nobody undoes it by accident. "Owner" marks a request o
 
 Found while writing these documents and not fixed yet:
 
-- **The second player hears the wrong sounds.** `handle` in `audio.js` decides what is yours with `ev.p === 0`, and `main.js` passes most events on unchanged. In a shared world one of the two people is player 1. They miss the sounds for their own finished buildings, new units and upgrades, and hear the other person's instead.
 - **Three checks in `test/view/play-peace.js` are out of date** since the fifth age. See [TESTING.md](TESTING.md).
 - **Browser test scripts look for Chrome only at its Windows path.** TESTING.md has a way round it.
 

@@ -66,7 +66,7 @@ Saved towns need a look too when `main.js` changes: start a second game, quit, a
 | `node --experimental-websocket test/view/play.js MODE out` | `desk`, `touch`, `hero`, `campaign`, `peace` or `peacetouch`, with real mouse and touch input. Pictures go to `out-*.png` |
 | `node --experimental-websocket test/view/friend.js out [phone\|again]` | Two browsers meet through a real invite link. Needs the internet: the PeerJS library and its public service |
 | `node test/view/rt.js out` | Frame rate. Only means something on a computer with a graphics chip |
-| `node test/audio/run.js` | Loudness and length of every sound |
+| `node test/audio/run.js` | Loudness and length of every sound, and that each of two people hears only their own news |
 | `node test/ui/shoot.js folder town@1366x768 real:town@390x844` | Pictures of the interface, with pretend (`town`) or real game data. It rewrites `test/ui/mock.html` and `real.html` from `index.html` |
 
 In `play.js`, look at the last line: `errors [] failed 0`. The script ends normally even when checks fail.
