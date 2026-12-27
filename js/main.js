@@ -57,10 +57,8 @@
       R.xp[i + 1] = Math.max(R.xp[i + 1] || 0, sim.players[0].heroXp || 0, DATA.HERO_XP[Math.min(5, i + 2)]); GAME.keepProgress();
     },
     pickPerk(i, k) { const R = GAME.progress(); R.perks[i] = k; GAME.keepProgress(); },
-    startDemo() {
-      const maps = Object.keys(DATA.MAPS), map = maps[Math.random() * maps.length | 0], seed = (Math.random() * 1e9 | 0) + 1;
-      use(new SIM.Sim({ map, size: 'small', seed, rich: true, revealed: true, players: [{ people: 'sunmere', level: 'hard', name: 'A' }, { people: 'karhold', level: 'hard', name: 'B' }] }), true);
-      const s = GAME.sim.starts[0]; GAME.home = { x: s.x + 2, y: s.y + 2 }; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = 1.1; demoCam(performance.now()); prime();
+    startDemo(map) { // the town behind the opening screen, on the land last chosen there
+      const f = FRONT.stage(map || (has('UI', 'land') && UI.land())); GAME.home = f.home; use(f.sim, true); VIEW.cam.z = innerWidth < 700 ? .72 : Math.max(.95, Math.min(1.35, innerWidth / 1500)); demoCam(performance.now()); prime();
     },
     setSpeed(v) { if (net()) NET.rate(v, GAME.paused); else GAME.speed = v; },
     pause(b, both) { if (net()) { if (both) NET.rate(GAME.speed, !!b); return; } GAME.paused = !!b; }, // in a shared world, opening a window does not stop your friend
@@ -140,7 +138,10 @@
     if (!box.set(TOWN + slot.id, t)) { mem[slot.id] = t; if (quiet && !noSpace) { noSpace = true; setTimeout(() => UI.toast(GAME.towns().length > 1 ? 'No room to save this game. Remove an old one under Your towns.' : 'This browser does not let the game be saved', 'bad'), 1500); } return 'full'; }
     delete mem[slot.id]; noSpace = false; box.set(LIST, JSON.stringify(index().filter(q => q.id !== slot.id).concat(about(j, j.saved)))); return true;
   }
-  function demoCam(now) { const h = GAME.home, a = now / 26000; const d = innerWidth > 900 ? innerWidth * .27 / VIEW.cam.z / 64 : 0; VIEW.cam.x = h.x - d + Math.sin(a) * 2; VIEW.cam.y = h.y + d + Math.cos(a * 1.3) * 2; } // keep the town beside the menu
+  function demoCam(now) { // keep the town clear of the menu: to its right, or above it on a tall screen
+    const h = GAME.home, a = now / 26000, z = VIEW.cam.z, r = innerWidth > 700 ? innerWidth * .19 / z / 64 : 0, u = innerWidth > 700 ? 0 : innerHeight * .2 / z / 32;
+    VIEW.cam.x = h.x - r + u + Math.sin(a) * 1.5; VIEW.cam.y = h.y + r + u + Math.cos(a * 1.3) * 1.5;
+  }
   function prime() { // paint the ground in view before the first frame shows
     const t = performance.now(); for (let i = 0; i < 16 && performance.now() - t < 900; i++) VIEW.draw(1, performance.now(), GAME.sim);
   }
@@ -178,9 +179,9 @@
       let part = 1;
       if (net()) part = NET.advance(dt, now);
       else if (!GAME.paused) {
-        const warm = GAME.demo && sim.tick < 4200; acc += dt * (warm ? 30 : GAME.demo ? 1 : GAME.speed);
+        acc += dt * (GAME.demo ? 1 : GAME.speed);
         const t0 = performance.now(); let n = 0;
-        while (acc >= STEP) { sim.step(); acc -= STEP; if (++n > 2 && performance.now() - t0 > (warm ? 9 : 24)) { acc = Math.min(acc, STEP); break; } }
+        while (acc >= STEP) { sim.step(); acc -= STEP; if (++n > 2 && performance.now() - t0 > 24) { acc = Math.min(acc, STEP); break; } }
         if (sim.over && GAME.demo) { GAME.startDemo(); return; }
       }
       events(sim);

@@ -142,6 +142,12 @@ const T = {
     const i = [...s.road].findIndex(v => v === 1), x = i % s.W, y = (i - x) / s.W; s.addBld('house', 0, x, y, false); assert.strictEqual(s.road[i], 0, 'a building replaces the road under it');
     const o = JSON.parse(JSON.stringify(s)); delete o.roads; for (const b of o.blds) { delete b.lv; } const w = SIM.load(o); run(w, 6); assert(!w.road.some(Boolean), 'saves from before roads open'); const c = mk(2); assert.strictEqual(c.cmd(0, { c: 'road', x: 1, y: 1, x2: 3, y2: 1 }), 'Only in peaceful games');
   },
+  front() { // the town behind the opening screen stands on every land, and goes on by itself
+    const F = require('../js/front.js'); for (const map in D.MAPS) {
+      const { sim: s, home } = F.stage(map), has = t => s.blds.some(b => b.t === t); assert.strictEqual(s.map, map); assert(s.blds.length > 50, map + ' has a whole town'); assert(has('tc') && has('market') && has('cathedral'), map + ' has its middle');
+      assert(home.x > 30 && home.y > 30 && home.x < s.W - 30 && home.y < s.W - 30, 'far from the edge of the map'); run(s, 60); assert(!s.over); assert(s.units.some(u => u.st === 'work'), map + ' has people at work');
+    }
+  },
   projects() { // four stages, each paid for and built by villagers; a harbour wants a shore; feast days eat food
     const J = require('../js/projects.js'), P = require('../js/peace.js'), s = new SIM.Sim({ map: 'green', size: 'small', seed: 5, level: 'normal', mode: 'peace', tame: true, revealed: true, players: [{ people: 'thornwick', level: null }, { people: 'eshar', level: 'normal' }] }), me = s.players[0], tc = s.blds.find(b => b.p === 0);
     me.res = { f: 90000, w: 20000, g: 20000, s: 20000 }; const v = vils(s).map(u => u.id), spots = t => { const L = []; for (let y = 1; y < s.W; y++) for (let x = 1; x < s.W; x++) if (s.canPlace(0, t, x, y)) L.push([Math.hypot(x - tc.x, y - tc.y), x, y]); return L.sort((a, b) => a[0] - b[0]); };

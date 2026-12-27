@@ -16,7 +16,7 @@ Start from the newest `main`: several agents have worked here at the same time, 
 ## The code in one minute
 
 - **No build step and no dependencies.** Plain `<script>` files, loaded in order by `index.html`. The game must keep working when someone double-clicks `index.html`, so no ES modules and no `fetch` of local files. Fonts and, for two-player games, PeerJS come from the web when needed.
-- **Rules are separate from the screen.** `data`, `mapgen`, `sim`, `ai`, `peace`, `homes`, `projects`, `stories`, `campaign` and `guide` never touch the DOM and also run in Node. `view`, `folk`, `ui`, `audio`, `net`, `main` and the `art-*` files are for the browser (`net.js` also loads in Node for its test).
+- **Rules are separate from the screen.** `data`, `mapgen`, `sim`, `ai`, `peace`, `homes`, `projects`, `stories`, `campaign`, `guide` and `front` never touch the DOM and also run in Node. `view`, `folk`, `ui`, `audio`, `net`, `main` and the `art-*` files are for the browser (`net.js` also loads in Node for its test).
 - **One direction of flow.** The screen gives orders through `GAME.cmd(o)`, which reaches `sim.cmd(player, o)`. The sim answers with `true` or a sentence for the player. The sim reports what happened by pushing events to `sim.ev`; `main.js` hands them to the view, the interface and the sound.
 - **20 steps a second.** `sim.step()` advances the world by 0.05 seconds. Times in `data.js` are seconds; times stored in the sim are usually ticks.
 
