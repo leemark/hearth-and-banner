@@ -299,7 +299,8 @@
     for (const [cx, cy, c] of have) { // the season creeps over the ground: a new picture fades in over the old one
       if (c.old) { const q = (now - c.at) / 2200; if (q >= 1) c.old = null; else { blit(cx, cy, c.old); ctx.globalAlpha = Math.max(0, q); } } blit(cx, cy, c.c); ctx.globalAlpha = 1;
     }
-    if (stale && !miss.length && now - redrawn > 140) { redrawn = now; const c = stale[3], n = attempt(() => A.chunk(sim, stale[1], stale[2], sky.look)); if (n) { c.old = c.c; c.at = now; c.c = asBitmap(n); } c.look = lookKey; }
+    if (stale && !miss.length && now - redrawn > (sim.film ? 55 : 140)) { // in the film a season is over in a few seconds
+      redrawn = now; const c = stale[3], n = attempt(() => A.chunk(sim, stale[1], stale[2], sky.look)); if (n) { c.old = c.c; c.at = now; c.c = asBitmap(n); } c.look = lookKey; }
     if (!miss.length && frame % 8 === 0 && chunks.size < 70) { // quiet time: build outwards from the view
       const lim = vw < 700 ? 1 : 5; let bd = 1e9, pickC = null;
       for (let cy = y0 - lim; cy <= y1 + lim; cy++) for (let cx = x0 - lim; cx <= x1 + lim; cx++) { const d = Math.max(x0 - cx, cx - x1, 0) + Math.max(y0 - cy, cy - y1, 0); if (d && d < bd && inMap(cx, cy) && lit(cx, cy) && !chunks.has(cx + ',' + cy)) { bd = d; pickC = [0, cx, cy, cx + ',' + cy, 1]; } }
