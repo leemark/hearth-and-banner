@@ -34,9 +34,9 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Great projects:** from the Kingdom Age you can begin Cathedral Square, a Grand Harbour or the Water Gardens. Each is built in four stages, for a lot of food and some goods, by villagers you send. Every stage changes the town: a nave, towers and bells, warehouses, a lighthouse and tall ships, a long pool, an orangery and a cascade. Once one is finished you can hold feast days.
 - **Fine places:** what the gold of a rich town is for. Choose **Fine places** on the Town page for golden lanterns, town squares, a bandstand, a swan lake, a monument to your Captain, a clock tower, an arch of friendship, a steam carousel and a Palace of the People. They cost gold and nothing else, please the homes around them and bring renown. From the palace you can let off fireworks.
 - **Great voyages** (`L`): send ships from your Grand Harbour to nine unknown lands. Choose the crew and what they carry, decide what to do about storms, strangers and a very large turtle, and bring home animals, plants and treasures that change your town, and a chart of the wider world. Every ship comes home.
-- **Trade:** build a market and train traders. Longer routes pay more, and every visit warms the friendship.
-- **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies.
-- **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks, and four stories shared with a neighbour are part of becoming allies.
+- **Trade:** build a market and train traders. Longer routes pay more, and each visit builds friendship. Two players can become allies by trade alone.
+- **Neighbours** (`N`): help them when they ask, send gifts, and they show you their town, teach you a craft and at last become allies. Computer towns wait at least six minutes between requests for supplies. They wait for you to answer their story and stop asking for supplies once you are allies.
+- **Stories:** neighbours tell you what is going on in their lives and ask what you would do. Find a lost caravan, raise a bridge together, hold a harvest fair or answer a riddle. Answers bring friendship, renown and lasting thanks. A computer town needs four completed stories for an alliance.
 - **Nine ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, chart all nine lands across the sea, build every kind of fine place, or hold a World's Fair. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
@@ -75,8 +75,17 @@ Saves live in this browser. Clearing site data removes them. Each campaign missi
 If the same invite link is already saved here, **Restore with a new link** keeps both versions. Give your friend the new link to play the restored one together. Even with storage blocked, you can open a file and download a new one before you close the page.
 
 ## Playing with a friend
-Choose **Play with a friend** on the title screen, name your town, make an invite link and send it. Your friend can name their town when they join. You each see both names in the menu and under Renown (`N`). You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
+Choose **Play with a friend** on the title screen, name your town, make an invite link and send it. Your friend can name their town when they join. You each see both names in the menu and under **Gifts & trade** (`N`). You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. As soon as either of you finds the other town, you can both trade and share goods. Press `Enter` to talk. Pause and speed are shared.
 
+### Becoming allies
+Open **Gifts & trade** from the menu or press `N`. On a phone, tap **Gifts** under the crown.
+
+- **Give** or **Ask for** 100 of any resource. You can give as often as you like. The first gift each minute earns 4 friendship. Send the goods your friend asks for to earn 8.
+- **Train a trader** here to send one straight from your market to your friend. Each visit in either direction adds 2 friendship. Your friend can send a trader too.
+- **Lay a road** all the way from a town centre or market to one in the other town. You can each build part of it. A continuous road adds 1 friendship every 30 seconds.
+- At **85 friendship**, the two of you are allies. A computer town needs 85 friendship and **four shared stories**. Your realm shows the progress for each neighbour.
+
+### Reopening your world
 - Each invite link has its own save in both browsers. Either player can reopen it from **Your towns** or the same link. The world waits for the other player. A new town name reaches your friend when you next connect.
 - To play a separate solo game, choose **Save and go to the title**, then **New game**. **Carry on alone for now** advances the shared world. If you both play on separately, you may have to choose together which copy to keep.
 - Time only passes while at least one of you has the world open.
@@ -111,4 +120,4 @@ Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/si
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
-Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
+Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather), `node test/net.js` (two players) and `node test/friendship.js` (alliances). The rest are in [docs/TESTING.md](docs/TESTING.md).

@@ -42,10 +42,16 @@
   const around = (s, b, f) => { for (let y = b.y - 1; y <= b.y + b.sz; y++) for (let x = b.x - 1; x <= b.x + b.sz; x++) if (x >= 0 && y >= 0 && x < s.W && y < s.W && (x < b.x || y < b.y || x === b.x + b.sz || y === b.y + b.sz)) f(x, y, y * s.W + x); };
   const heart = (s, p) => s.blds.filter(b => b.p === p && b.done && !b.dead && (b.t === 'tc' || b.t === 'market'));
   // Every road tile from which one can follow the road to the town centre or a market.
-  function linked(s, p) {
-    const W = s.W, on = new Set(), Q = [], v = p + 1; for (const b of heart(s, p)) around(s, b, (x, y, i) => { if (s.road[i] === v && !on.has(i)) { on.add(i); Q.push(i); } });
-    for (let h = 0; h < Q.length; h++) { const i = Q[h], x = i % W, y = (i - x) / W; for (const [a, b] of N8) { const X = x + a, Y = y + b, j = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < W && s.road[j] === v && !on.has(j)) { on.add(j); Q.push(j); } } }
+  function linked(s, p, q) {
+    const W = s.W, on = new Set(), Q = [], road = i => s.road[i] === p + 1 || (q != null && s.road[i] === q + 1);
+    for (const b of heart(s, p)) around(s, b, (x, y, i) => { if (road(i) && !on.has(i)) { on.add(i); Q.push(i); } });
+    for (let h = 0; h < Q.length; h++) { const i = Q[h], x = i % W, y = (i - x) / W; for (const [a, b] of N8) { const X = x + a, Y = y + b, j = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < W && road(j) && !on.has(j)) { on.add(j); Q.push(j); } } }
     return on;
+  }
+  // Both players can lay parts of a road between their towns. Homes still need a road of their own.
+  function connected(s, p, q) {
+    if (!s.roadV) return false;
+    const on = linked(s, p, q); return heart(s, q).some(b => beside(s, b, on) === 2);
   }
   const beside = (s, b, on) => { let r = 0; around(s, b, (x, y, i) => { if (on.has(i)) r = 2; else if (!r && s.road[i] === b.p + 1) r = 1; }); return r; }; // 0 no road, 1 one that leads nowhere, 2 a good one
   // The shortest road from a house to the rest of the town: the tiles still missing, or null when there is no way.
@@ -103,6 +109,6 @@
     }
     return n ? true : why;
   }
-  const API = { level, homes, counts, sum, room, canRoad, line, sketch, linked, beside, lane, needs, run, cmd };
+  const API = { level, homes, counts, sum, room, canRoad, line, sketch, linked, connected, beside, lane, needs, run, cmd };
   if (inNode) module.exports = API; else root.HOMES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -39,7 +39,8 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | The Age of Steam | Asked what to build next, the owner chose a sixth age with railways laid across the map, steamships, factories and a World's Fair as its finale, and asked that it work in conquest too. The rest were judgement calls, below. Offered too, and not chosen for now: a realm of several towns, great people, and pieces for designing a capital |
 | 27th | Playtest and polish | The owner asked for a playtest, a UX audit and a polished, production-ready game. What to change was a judgement call, below under The screen |
 | 27th | Fine places | The owner asked for something to do with the gold that piled up late in peaceful games. That it should be pieces for designing a town, rather than less income, was a judgement call, below |
-| 29th | Named towns and shared backups | The owner wanted to keep several games, switch between solo and shared worlds, see each other’s town names and bring both towns back from one file |
+| 29th | Named towns and shared backups (#22) | The owner wanted to keep several games, switch between solo and shared worlds, see each other’s town names and bring both towns back from one file |
+| 29th | Gifts, trade and quieter neighbours | After playing with a friend and a computer town, the owner found the computer asked too often and it was hard to tell how to help the other player |
 
 ## Choices behind the rules
 
@@ -48,7 +49,11 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **University ideas are bought with goods and do not count toward a golden age.** They are extra help for a late town, not more steps to that win. Several cost food, because food is what piles up. Rivals and neighbours do not buy the seven newer ones, so their strength is unchanged.
 - **Clean water raises the population limit** from 120 to 130, because a town that late is often full.
 - **On Easy, rivals never train soldiers with guns or build bastions.** Campaign rivals stop at the Crown Age, so that the missions stay as they were tuned.
-- **Allies need four shared stories** (`BOND_NEED` in `stories.js`), because in bot games trade and gifts alone made every neighbour an ally by about 20 minutes. Bots now get there between 17 and 33 minutes, depending on the seed and the number of neighbours. Only neighbours run by the computer count, and allies in older saves stay allies. The owner accepted this for now, to be looked at again after playing.
+- **Computer towns still need four completed stories** (`BOND_NEED` in `stories.js`) and 85 friendship. The owner chose to keep this after playing. Allies in older saves stay allies.
+- **Two people can become allies just by trading.** A trader visiting the other player adds 2 friendship. A continuous road between town centres or markets adds 1 every 30 seconds, whoever laid each stretch. Homes still need their own town’s roads. Five small maps with a trader each way and no gifts reached 85 in about 19 to 22 minutes. Before, the same routes reached only 29 to 34 in 25 minutes.
+- **Give the player time to build.** The computer leaves at least two game minutes between new requests and stories and at least a minute after an answer. It waits while its story is open and stops asking for supplies after an alliance. In those five games with one computer town, each player saw 9 or 10 new requests and stories in 25 minutes. Before, it was 16 to 19, sometimes only seconds apart.
+- **Put Gifts & trade first on a phone.** Both people can share as soon as one meets the other. Show the stores, what friendship brings next and how to send traders to this particular town. Giving what somebody asked for counts as an answer.
+- **A crowded town can look near its other town centre.** In a small peaceful game on Greenmarch (seed 42), both bots spent the last half of the game unable to fit a university or foundry near the first centre. Trying the same search around their second centre let both reach the Age of Steam. The usual space and cost checks still apply.
 - **Stories never punish.** They wait for ever, Not now is free, and a quarrel cannot cost a whole step of friendship. Only bandit country and wolves can hurt anybody.
 - **Stories ask for food where they can**, because peaceful towns pile it up. They only dent it; great projects and feast days are what uses it up.
 - **Homes never shrink,** even when a comfort or road goes. Losing something you built is what the owner dislikes about defending.
@@ -117,7 +122,7 @@ From the playtest of the 27th. Each of these answers something that went wrong f
 
 - **A box round the first camp picks the villagers.** It used to pick the Captain and the scout, as in most games of this kind, and the first order of every new game then did nothing. In a peaceful game villagers always come first. In a war soldiers do, but the Captain and a scout alone are not an army.
 - **Nothing is refused without a reason.** "Cannot build there" says what is in the way, and soldiers sent to a berry bush say that only villagers gather.
-- **Show me does half of a step, never the whole.** It selects, opens the page and points. The order is the player's, because giving it is what they are learning.
+- **Show me does half of a step, never the whole.** It selects, opens the page and points. The order is the player's, because giving it is what they are learning. Point at berries first when asking for berries. On a phone the map must put the target between the adviser and the orders.
 - **The adviser folds itself away** when it has nothing left to teach.
 - **The windows look like the opening screen:** plain dark panels and the reading face. Blackletter is left for the name of the game, victories and other great moments, the book, the film and the chart. The wood grain, rivets and gold frames are gone, because text on them was hard to read.
 - **Every window has a cross that stays in sight,** and Escape does the same (`leave` in `ui.js`). Windows that need an answer have none.
