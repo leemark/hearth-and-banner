@@ -88,18 +88,26 @@
   let peer = null, conn = null, retry = 0, beat = 0, life = 0, worker = null, mode = 'claim'; // claim: answer to the world's code. call: ring whoever does
 
   const NET = root.NET = {
-    role: null, state: 'off', why: '', room: null, friend: '', core: null, differ: null, solo: false, on: () => { }, // state: off, opening, waiting, joining, differ, playing, lost. solo: go on when alone
+    role: null, state: 'off', why: '', room: null, friend: '', town: '', friendTown: '', core: null, differ: null, solo: false, on: () => { }, // state: off, opening, waiting, joining, differ, playing, lost. solo: go on when alone
     get active() { return !!NET.role && !!NET.core && !!NET.core.sim; },
     get resting() { return NET.active && NET.state !== 'playing' && (NET.role === 'guest' || NET.core.hold); }, // nobody's time passes until the friend is back
     link() { const l = root.location, here = l.protocol === 'https:' && /github\.io$/.test(l.hostname) || /^(localhost|127\.0\.0\.1)$/.test(l.hostname); return (here ? l.href.split('#')[0] : SITE) + '#join=' + NET.room.code; },
     newRoom: () => ({ code: code(12), token: code(16), fid: null }),
+    // Backups keep the link and both seats, but never reuse a browser's connection token or friend id.
+    fromFile(n, separate) {
+      const c = n.room.code, past = okPast(n.past);
+      const stretch = a => typeof a[0] === 'string' && /^[a-z0-9]{1,12}$/.test(a[0]) && [0, 1, 2].includes(a[1]) && Number.isSafeInteger(a[2]) && a[2] >= 0 && Number.isSafeInteger(a[3]);
+      if (typeof c !== 'string' || !/^[a-z0-9]{6,40}$/.test(c) || ![0, 1].includes(n.me) || typeof n.name !== 'string' || typeof n.friend !== 'string' || !Array.isArray(n.past) || past.length !== n.past.length || !n.past.every(stretch)) throw new Error('Invalid shared world');
+      const room = NET.newRoom(); if (!separate) room.code = c;
+      return { room, name: clean(n.name, 20) || 'Your friend', friend: clean(n.friend, 20) || 'Your friend', town: clean(n.town, 28), friendTown: clean(n.friendTown, 28), me: n.me, past, saved: Date.now() };
+    },
     // Opens the door. begin(hello) must return the world, and is called when a friend first arrives if there is none yet.
-    host(room, name, begin) { NET.leave(); NET.role = 'host'; NET.room = room; NET.name = name; NET.begin = begin; open('claim'); },
+    host(room, name, begin, town) { NET.leave(); NET.role = 'host'; NET.room = room; NET.name = name; NET.town = clean(town, 28); NET.begin = begin; open('claim'); },
     world(sim) { NET.solo = true; hosting(sim, []); },
     // Opens a saved world again, from either side: be the host if nobody is there yet, and otherwise join.
-    resume(o) { NET.leave(); NET.room = o.room; NET.name = o.name; NET.friend = o.friend; hosting(o.sim, okPast(o.past), true); NET.core.speed = o.speed || 1; open('claim'); },
+    resume(o) { NET.leave(); NET.room = o.room; NET.name = o.name; NET.friend = o.friend; NET.town = clean(o.town, 28); NET.friendTown = clean(o.friendTown, 28); hosting(o.sim, okPast(o.past), true); NET.core.speed = o.speed || 1; open('claim'); },
     alone() { if (NET.role === 'guest') hosting(NET.core.sim, NET.core.past); NET.solo = true; NET.core.hold = false; NET.on('state', NET.state); },
-    join(c, name, people) { NET.leave(); NET.room = { code: c, token: code(16), fid: null }; NET.name = name; NET.people = people; visiting(null, []); open('call'); },
+    join(c, name, people, town) { NET.leave(); NET.room = { code: c, token: code(16), fid: null }; NET.name = name; NET.town = clean(town, 28); NET.people = people; visiting(null, []); open('call'); },
     pick(w) { if (NET.differ) { NET.differ.mine = w; post({ k: 'pick', w }); agree(); NET.on('differ'); } },
     cmd(p, o) { return NET.resting || NET.state === 'differ' ? 'The world is resting until you are both here' : NET.core.cmd(...(NET.role === 'host' ? [p, o] : [o])); },
     rate(speed, paused) { if (NET.role === 'host') { NET.core.rate(speed, paused, NET.core.me); NET.on('rate', NET.core.me); } else NET.core.rate(speed, paused); },
@@ -107,7 +115,7 @@
     advance(ms, now, budget) { return NET.role === 'host' ? NET.core.advance(ms, now, budget) : NET.core.advance(ms, budget); },
     leave() {
       if (conn && conn.open) try { conn.send('.' + JSON.stringify({ k: 'bye' })); } catch (e) { /* already gone */ }
-      life++; clearTimeout(retry); clearInterval(beat); const p = peer, c = conn; peer = conn = null; setTimeout(() => { if (c) c.close(); if (p) p.destroy(); }, 150); NET.role = NET.core = NET.differ = NET.people = NET.begin = null; NET.state = 'off'; NET.why = NET.friend = ''; NET.solo = false;
+      life++; clearTimeout(retry); clearInterval(beat); const p = peer, c = conn; peer = conn = null; setTimeout(() => { if (c) c.close(); if (p) p.destroy(); }, 150); NET.role = NET.core = NET.differ = NET.people = NET.begin = null; NET.state = 'off'; NET.why = NET.friend = NET.town = NET.friendTown = ''; NET.solo = false;
     },
   };
   function hosting(sim, past, hold = !NET.solo) { const o = NET.core; NET.role = 'host'; const c = NET.core = new HOST(sim, post, { quiet: () => gone(), rate: by => NET.on('rate', by) }, sim.me || 0, past); c.hold = hold; if (o) { c.speed = o.speed; c.paused = o.paused; } }
@@ -148,13 +156,18 @@
     const l = life, slow = setTimeout(() => { if (l === life && c === conn && !c.open) { set(NET.state, 'route'); again(1500); } }, 20000);
     c.on('open', () => {
       clearTimeout(slow); if (c !== conn) return; NET.heard = performance.now(); if (NET.role === 'host') visiting(NET.core.sim, NET.core.past);
-      const s = NET.core.sim; post({ k: 'hello', v: mark(), name: NET.name, people: NET.people, fid: person(), past: s ? NET.core.past : null, pops: s ? pops(s) : null });
+      // Each player brings their own town name, even if the other copy of the world is newer.
+      const s = NET.core.sim; post({ k: 'hello', v: mark(), name: NET.name, town: NET.town, people: NET.people, fid: person(), past: s ? NET.core.past : null, pops: s ? pops(s) : null });
     });
     c.on('data', joiner(m => {
       if (c !== conn) return; NET.heard = performance.now();
       if (m.k === 'full' || m.k === 'ver') { const k = m.k; NET.on('save'); NET.leave(); set('off', k); return; }
       if (m.k === 'bye') { gone(); return; } if (m.k === 'say') { NET.on('say', { t: clean(m.t, 200) }); return; }
-      if (m.k === 'name') { NET.friend = clean(m.n, 20); NET.room.fid = clean(m.fid, 40); return; }
+      if (m.k === 'name') {
+        NET.friend = clean(m.n, 20); NET.friendTown = clean(m.town, 28); NET.room.fid = clean(m.fid, 40);
+        if (!NET.core.sim && m.home) { NET.town = clean(m.home, 28) || NET.town; NET.name = clean(m.player, 20) || NET.name; }
+        return;
+      }
       if (m.k === 'send') { post({ k: 'take', sim: NET.core.sim.toJSON(), past: NET.core.past }); return; }
       if (m.k === 'differ') { NET.differ = { h: m.h, g: m.g }; set('differ'); return; }
       if (m.k === 'pick') { if (NET.differ) { NET.differ.theirs = m.w; NET.on('differ'); } return; }
@@ -174,9 +187,13 @@
         if (m.v !== mark()) return drop('ver'); const R = NET.room, fid = clean(m.fid, 40);
         if (conn && conn !== c && conn.open && (NET.state === 'playing' || NET.state === 'differ') && fid !== R.fid) return drop('full');
         const old = conn; conn = c; in_ = true; NET.heard = now; if (old && old !== c) try { old.close(); } catch (e) { /* fine */ }
-        if (NET.core && NET.core.live) NET.core.lost(); R.fid = fid; NET.friend = clean(m.name, 20) || 'Your friend';
+        if (NET.core && NET.core.live) NET.core.lost(); R.fid = fid;
+        // A player who lost their copy can come back through the link. The host still has both towns.
+        const back = NET.core && !m.past && (NET.friendTown || NET.core.past.some(a => a[1] === 2));
+        NET.friend = back ? NET.core.sim.players[NET.core.them].name : clean(m.name, 20) || 'Your friend';
+        if (!back || !NET.friendTown) NET.friendTown = clean(m.town, 28);
         if (!NET.core) NET.world(NET.begin({ name: NET.friend, people: DATA.PEOPLES[m.people] ? m.people : null }));
-        post({ k: 'name', n: NET.name, fid: person() }); const C = NET.core, past = okPast(m.past), d = past.length ? compare(C.past, past) : { keep: 'a' };
+        post({ k: 'name', n: NET.name, town: NET.town, fid: person(), home: back ? NET.friendTown : undefined, player: back ? NET.friend : undefined }); const C = NET.core, past = okPast(m.past), d = past.length ? compare(C.past, past) : { keep: 'a' };
         if (d.keep === 'a') return admit(); C.hold = true;
         if (d.keep === 'b') return post({ k: 'send' });
         NET.differ = { h: about(C.past, d.a, pops(C.sim)), g: about(past, d.b, m.pops) }; post({ k: 'differ', h: NET.differ.h, g: NET.differ.g }); set('differ'); return;

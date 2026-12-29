@@ -60,12 +60,27 @@ Press `J` (or Menu, **The story of your town**) for a picture book that writes i
 
 It works in every game except the campaign, and is there when a game is won or lost. Towns saved before the book existed get their first years pieced together from what still stands.
 
-## Playing with a friend
-Choose **Play with a friend** on the title screen, make an invite link and send it. You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
+## Naming and saving towns
+Choose **New game** and type a **Town name**, roll the die for a suggestion or leave it blank for a surprise. The name appears under the age, on your town centre and in your story. You can give two towns the same name and keep both.
 
-- The world is saved in both browsers, apart from your own towns. Either of you can open it again from the title screen or the link, and it waits until the other is back. You can also carry on alone, and your friend gets the newer version when they return. If you both carried on alone, you choose together which version to keep.
+The game saves every minute and when you leave the page. On the title screen, **Continue** opens your latest solo game and **Reopen** returns to your latest shared world. **Your towns** lists both kinds, with the land, age and time played. Use **Rename** to change your town’s name.
+
+Saves live in this browser. Clearing site data removes them. Each campaign mission has one save. If you see **On this page only**, make a backup before closing the page.
+
+### Keeping a backup
+1. Press **Copy to a file** in the game menu or beside a game in **Your towns**. Keep the downloaded `.json` file somewhere safe. It is a plain text snapshot of the game at that moment.
+2. To restore, choose **Your towns** on the title screen, then **Add a town from a file**. With no games saved, choose **Open a town from a file** first. You can do this on another computer.
+3. Open the restored game. One shared backup holds **both towns**. Keep it private. The person who made the file restores it, then sends the invite link to the other player. They press **Join** to recover their town even if their browser has lost everything.
+
+If the same invite link is already saved here, **Restore with a new link** keeps both versions. Give your friend the new link to play the restored one together. Even with storage blocked, you can open a file and download a new one before you close the page.
+
+## Playing with a friend
+Choose **Play with a friend** on the title screen, name your town, make an invite link and send it. Your friend can name their town when they join. You each see both names in the menu and under Renown (`N`). You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. Once you have found each other you can trade, give or ask for 100 of anything, talk (Enter) and become allies. Pause and speed are shared.
+
+- Each invite link has its own save in both browsers. Either player can reopen it from **Your towns** or the same link. The world waits for the other player. A new town name reaches your friend when you next connect.
+- To play a separate solo game, choose **Save and go to the title**, then **New game**. **Carry on alone for now** advances the shared world. If you both play on separately, you may have to choose together which copy to keep.
 - Time only passes while at least one of you has the world open.
-- The two browsers connect directly with [PeerJS](https://peerjs.com), loaded only when you invite or join. Its free public service introduces them, so nobody needs an account. The two players can see each other's internet address, and the service sees both. Some office or mobile networks block such connections.
+- GitHub Pages serves the game files. [PeerJS Cloud](https://peerjs.com/server/cloud) provides free signalling when you play together. The browsers exchange the game over WebRTC, usually directly. [A TURN relay](https://peerjs.com/client/faq) can carry encrypted traffic if a direct path fails. Both players and the service can see internet addresses. Some networks still block connections. Neither service backs up your game.
 
 ## Upgrades
 The smithy forges weapons and armour in steps: blades, arrows, mail, shields, archers' coats and horse armour. The university teaches ten ideas for the whole town, from village schools and optics to clean water (two of them, public lectures and modern languages, only in peaceful games). The foundry makes better tools, and every building that trains soldiers has upgrades of its own, from long pikes to iron-shod siege engines. Each soldier's page in the guide lists what helps them.
@@ -97,5 +112,3 @@ Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/si
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
 Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather) and `node test/net.js` (two players). The rest are in [docs/TESTING.md](docs/TESTING.md).
-
-Games save themselves every minute and when you leave the page. Each town is kept on its own, so a new game never replaces an old one. **Continue** on the title screen opens the latest, and **Your towns** lists them all, to open, rename or remove. They live in your browser, so clearing its site data removes them. **Copy to a file** keeps a copy of a town outside the browser, and **Add a town from a file** opens it again, also on another computer.

@@ -39,6 +39,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | The Age of Steam | Asked what to build next, the owner chose a sixth age with railways laid across the map, steamships, factories and a World's Fair as its finale, and asked that it work in conquest too. The rest were judgement calls, below. Offered too, and not chosen for now: a realm of several towns, great people, and pieces for designing a capital |
 | 27th | Playtest and polish | The owner asked for a playtest, a UX audit and a polished, production-ready game. What to change was a judgement call, below under The screen |
 | 27th | Fine places | The owner asked for something to do with the gold that piled up late in peaceful games. That it should be pieces for designing a town, rather than less income, was a judgement call, below |
+| 29th | Named towns and shared backups | The owner wanted to keep several games, switch between solo and shared worlds, see each other’s town names and bring both towns back from one file |
 
 ## Choices behind the rules
 
@@ -102,6 +103,8 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **The steamship at a dock is only drawn,** like the ships of the Grand Harbour.
 - **The sixth age keeps the brick and slate of the fifth.** What changes the town is the railway, the chimneys and the glass hall, not another coat of paint on every house.
 - **Every solo game has its own save.** Nothing is ever dropped to make room: when the browser is full the player is told and chooses. A large late town takes about 250 KB of the usual 5 MB.
+- **Town names belong to the players.** Each player can choose one at the start and see the other’s in the game. The name is a label. A solo save still has its own id and a shared world its invite link, even when two names are the same. Each browser supplies its own town name on reconnect so it survives a change of host or a choice between two copies.
+- **Your towns lists both kinds of game on the title screen.** Continue and Reopen are shortcuts to the latest of each. It matters that New game makes a separate town, since carrying on alone advances the shared world.
 - **Libraries are not shelters.** The town bell leaves scholars at their desks.
 - **A peaceful game goes on after a win.** Reaching a goal never sets `sim.over`.
 - **The host's browser owns the clock** in a shared world, and both browsers run the whole simulation. This needs no game server, and it is why the sim must repeat exactly.
@@ -121,6 +124,8 @@ From the playtest of the 27th. Each of these answers something that went wrong f
 - **Discoveries show minutes, not a price in knowledge,** because nobody can judge a price they never pay. Only for ideas within reach: further ones would look much slower than they turn out to be.
 - **On a phone every button has its name under it,** because nobody finds out that a long press explains it.
 - **Towns can be copied to a file.** Some browsers clear the storage of pages by themselves after a while, and until then a town had no other home. A file is checked before it is stored, since it may come from anybody.
+- **One private backup can restore both towns.** A shared file belongs to the player who downloaded it. Their friend needs only the invite link, even on a new computer. The file keeps the link but leaves out the connection token and browser identifiers. A duplicate link calls for a choice before restoring a separate world.
+- **Save and go to the title keeps the town even before the first order.** A full browser keeps the latest copy on the page and offers a download. There is no server copy to fall back on.
 - **A game that keeps failing stops saving** and says so, so that the last good save survives.
 
 ## Known problems
