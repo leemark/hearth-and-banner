@@ -6,7 +6,7 @@
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
-  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, FINE_MENU, SHOW, VOYAGE, CRATES, CREW, LANDS, FINDS, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU } = D; // BOOKS: what scholars write in libraries, in versions that have them
+  const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, FRIENDSHIP: BOND, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, FINE_MENU, SHOW, VOYAGE, CRATES, CREW, LANDS, FINDS, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
   const SKY = root.SKY || require('./sky.js');
   const ST = root.STORIES || (inNode ? require('./stories.js') : null);
@@ -45,7 +45,7 @@ You begin with a town centre, four villagers, a scout and your Captain.
 6. Put a [[b-mill|mill]] beside the food and a [[b-lumber|lumber camp]] beside the trees, so nobody walks far.
 7. Save ${cost(TECHS.age2.cost)} and [[ages|move to the Village Age]].
 In a peaceful game, also press \`K\` early and [[discoveries|choose a discovery]]. Your people think about it while they work.
-The adviser at the top left follows the same steps and ticks them off. **Show me** selects who you need and points at the place.` },
+The adviser at the top left follows the same steps and ticks them off. **Show me** selects who you need and points at the place. For food it points at berries first, or an animal if no berries are in sight.` },
     { id: 'ages', g: 'start', n: 'Moving to the next age', ask: 'How do I reach the next age?', k: 'advance age up upgrade town centre crown village kingdom enlightenment era level up town 2 different buildings steam industrial', t: `
 A new age opens new buildings, people, upgrades and discoveries. There are six: ${AGES.slice(1).join(', ')}.
 1. Finish **two different** buildings of the age you are in now. Two of the same kind count once.
@@ -507,27 +507,37 @@ While you draw, homes with a good road have a green edge, and homes without one 
 - Everybody walks a quarter faster on a road, your villagers and traders too. ${X('roads')} is a discovery and adds to this wherever they walk.
 Roads look like earth tracks at first, cobbles from the ${AGES[3]} and pale flagstones in the ${AGES[5]}.` },
     { id: 'meet', g: 'peace', n: 'Finding and meeting neighbours', k: 'find neighbour neighbor town other civilization civilisations explore met not met anybody yet where are they contact', t: `
-You have to meet a neighbour before you can trade or make friends. It happens by itself as soon as one of your people sees their town or one of their people, or when a trader of theirs reaches you.
+You have to meet a neighbour before you can trade or make friends. When either player finds the other in a shared world, both can send gifts straight away. It happens by itself as soon as one of your people sees their town or one of their people, or when a trader of theirs reaches you.
 1. Select your scout, or press \`Y\` for your Captain.
 2. {rc} far away on the dark part of the map. Hold \`Shift\` to line up several places.
 3. Towns are far apart, so try the opposite side of the map first.
 When you meet, the neighbour greets you and appears at the top right. ${X('astronomy')} shows the whole map and introduces you to everyone, but that is late in the game.
 Next: [[friends|making friends]] and [[trade|trade routes]].` },
-    { id: 'friends', g: 'peace', n: 'Friendship, gifts and allies', ask: 'How do I become allies with a neighbour?', live: 'friends', k: 'ally allies alliance diplomacy friend friends gift send it neighbour neighbor relations lady ysolde baron hask queen maerwen asks for request', t: `
-Every neighbour you have met has a friendship bar at the top right, from 0 to 100. Press \`N\` to see them all.
+    { id: 'friends', g: 'peace', n: 'Friendship, gifts and allies', ask: 'How do I become allies with a neighbour?', live: 'friends', k: 'ally allies alliance diplomacy friend friends gift gifts and trade how to give supplies ask for send it neighbour neighbor relations lady ysolde baron hask queen maerwen asks for request computer town quiet multiplayer connect towns', t: `
+Open your realm (the crown, or \`N\`) to see each friendship. **Gifts & trade** is also in the menu when you play together.
+## With another player
+- When either of you [[meet|finds the other]], you can both **Give** or **Ask for** 100 of any resource. The top row shows your stores.
+- Press **Send** under their request or give the goods they asked for. A request waits three minutes. You can give as often as you like. The first gift each minute earns friendship.
+- [[trade|Trade]] alone can make you allies. Every trader visit counts in either direction. On **Gifts & trade**, train a trader for your friend or send one who is idle.
+- **Show on map** takes you to your friend’s town centre. Press **Lay a road** and join your town centres or markets with one continuous [[roads|road]]. You can build it together. The link adds a point every ${BOND.roadEvery} seconds while it lasts.
+## With a computer town
+- **Gift** sends 100 gold. A request for supplies waits four minutes. Choose **Send it** if you want to help.
+- You need **${ST.BOND_NEED}** [[stories|stories]] as well as 85 friendship to become allies. The numbers under each neighbour show your progress. Players never need stories with one another.
+- Computer towns leave at least two minutes between new stories and requests. They wait while you have a story from them and stop asking for supplies once you are allies.
+## Earning friendship
 | What you do | Friendship |
-| Send what they ask for (**Send it**) | 8 |
-| **Gift** of 100 gold, once a minute each | 4 |
-| Each visit by a trader, yours or theirs | 0.6 |
-| A [[stories|story]] you share | 3 to 18 |
-${X('envoys')} makes all of this grow half again as fast.
+| Answer a request | ${BOND.help} |
+| Send a gift, once a minute each | ${BOND.gift} |
+| Each trader visit between players | ${BOND.sharedVisit} |
+| Each trader visit with a computer town | ${BOND.visit} |
+| A story you share | 3 to 18 |
+${X('envoys')} makes friendship grow half again as fast.
 | Step | At | What they do for you |
 | Good neighbours | 20 | Show you their town on the map |
 | Friends | 50 | Teach you an upgrade, or send 200 gold |
-| Allies | 85, and ${ST.BOND_NEED} [[stories|stories]] shared | Send 250 of everything |
+| Allies | 85 | Send 250 of everything |
 Every step also makes trade with them pay 15% more, and brings 1.5 knowledge and 1 renown a minute.
-A request stays open for four minutes, so help when you see one. Being allies with **every** neighbour wins the game, and you never slip back a step. Taking sides in a quarrel can cost a little friendship, but no more than that.
-If the bar is nearly full and nothing happens, you still need to share more [[stories|stories]] with them. Hold the pointer over the bar to see how many.` },
+Being allies with **every** neighbour wins the game. Taking sides in a quarrel can cost a little friendship, but you never slip back a step.` },
     { id: 'stories', g: 'peace', n: 'Neighbours’ stories', ask: 'What are the stories neighbours tell?', k: 'story stories tale tales quest quests event events choice choices festival fair harvest caravan lost wagon bridge build together riddle wedding flock sheep beacon mine mason border stone quarrel winter scroll answer lasting thanks boon give up not now', t: `
 Neighbours you have met tell you what is going on in their lives, and ask what you would do. There are ${Object.keys(ST.ALL).length} stories, and some come back later in the game.
 1. A scroll with the story’s name appears under the neighbour at the top right. Press it, or click the neighbour’s words at the bottom of the screen. On a phone, open your realm.
@@ -546,7 +556,7 @@ Friendship, [[renown|renown]], resources, knowledge, or new villagers. A bridge 
 ${Object.values(BOONS).map(b => row(b.n, b.d)).join('\n')}
 What you chose can come back to you later in another story.
 ## Stories and allies
-A neighbour becomes your ally only once you have shared **${ST.BOND_NEED} stories** with them, however good the friendship is. Any answer except Not now and giving up counts. A friend playing with you tells no stories and needs none.` },
+A computer neighbour becomes your ally only once you have shared **${ST.BOND_NEED} stories** with them, however good the friendship is. Any answer except Not now and giving up counts. A friend playing with you tells no stories and needs none.` },
     { id: 'trade', g: 'peace', n: 'Trade routes', ask: 'How do I set up a trade route?', live: 'trade', k: 'trade route routes trader traders caravan cart merchant market neighbour establish start set up gold income trader not moving idle merchant town 3000', t: `
 A trader walks to a neighbour’s town and brings back gold, again and again, without more orders.
 1. Reach the ${AGES[2]} and build a [[b-market|market]] (${bc('market')}).
@@ -554,6 +564,7 @@ A trader walks to a neighbour’s town and brings back gold, again and again, wi
 3. Select the market and press **Train trader** (\`R\`, ${uc('trader')}).
 4. That is all. The trader sets out alone and keeps going back and forth. Dashed lines on the small map show your routes.
 ## Choosing where they go
+In a shared world, open **Gifts & trade** (\`N\`). Once you have met, **Train a trader** sends a new trader from your market to your friend. **Send an idle trader** starts an existing one on that route. The numbers show how many traders each of you has sent.
 Select a trader and press **Trade with** and the neighbour’s name. The number on the button is what one round trip brings. You can also {rc} the neighbour’s town.
 ## Earning more
 - **Distance pays.** A town twice as far brings twice as much a trip. Put the market on the side of your town that faces away from the neighbour, if there is room.
@@ -718,8 +729,8 @@ Start walls and a barracks early, and see [[defend|defending your town]].` },
 Two people, each with a town of their own, in one peaceful world.
 1. Choose **Play with a friend** on the title screen. Pick a name for yourself, a name for your town and your people. Make an invite link.
 2. Send the link to your friend and keep the page open.
-3. Your friend names their own town and presses **Join**. You both see each other’s names and town names in the menu and under Renown (\`N\`).
-Find each other’s town first. Then you can trade, become allies, and give or ask for 100 of anything (\`N\`). Press \`Enter\` to talk. Pause and speed are shared.
+3. Your friend names their own town and presses **Join**. You both see each other’s names and town names in the menu and under **Gifts & trade** (\`N\`).
+Once either of you finds the other town, open **Gifts & trade** (\`N\`) to give, ask for supplies, send traders or lay a road. [[friends|An alliance]] takes 85 friendship. Trade alone can get you there. Press \`Enter\` to talk. Pause and speed are shared.
 ## Coming back later
 - Each link has its own save in both browsers. Either player can reopen it from [[saving|Your towns]] on the title screen or the same link. Time waits for the other player.
 - **Carry on alone for now** advances this shared world. If you both play on separately, you may have to choose together which copy to keep.

@@ -303,7 +303,11 @@
     if (S.sim.lock(S.p, 'b', t)) return false;
     const c = S.sim.costOf('b', t);
     if (!can(S, c)) { if (must) hold(S, c); return false; }
-    const at = spot(S, t, X, Y, r0, r1, bias);
+    let at = spot(S, t, X, Y, r0, r1, bias);
+    // A crowded capital can run out of room for a hall needed for the next age.
+    if (!at && S.sim.peace && (t === 'university' || t === 'foundry')) {
+      for (const b of S.tcs.slice(1)) { at = spot(S, t, cx(b), cy(b), r0, r1, bias); if (at) break; }
+    }
     if (!at) { S.A.nf[t] = S.sim.tick + 200; return false; }
     return place(S, t, at[0], at[1]);
   }

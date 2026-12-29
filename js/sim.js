@@ -577,8 +577,12 @@
           const b = this.ents.get(o.b), T = UNITS[o.id]; if (!b || b.p !== p || !b.done || !T || !((BUILDINGS[b.t].trains || []).includes(o.id) || (this.peace && b.t === 'market' && o.id === 'trader'))) return 'Cannot train that here';
           const lk = this.lock(p, 'u', o.id); if (lk) return lk; if (b.queue.length >= 12) return 'The queue is full';
           if (o.id === 'train') { const R = getRails(); if (!R.linked(this, b).length) return 'Link this station to another one first'; if (R.trains(this, p).length + this.blds.reduce((n, c) => n + (c.p === p ? c.queue.filter(q => q.id === 'train').length : 0), 0) >= D.RAIL.most) return `${D.RAIL.most} trains are as many as one town can run`; }
+          const to = o.id === 'trader' && o.q != null; // a market can train a trader for a particular neighbour
+          if (to && (!getPeace().others(this, p).includes(o.q) || !getPeace().of(this, p)?.met[o.q])) return 'You have not met them yet';
           const m = this.missing(p, T.cost); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
-          this.pay(p, T.cost); const t = this.us(p, o.id).time; b.queue.push({ k: 'u', id: o.id, left: t, total: t }); return true;
+          this.pay(p, T.cost); const t = this.us(p, o.id).time, item = { k: 'u', id: o.id, left: t, total: t };
+          if (to) item.to = o.q;
+          b.queue.push(item); return true;
         }
         case 'research': {
           const b = this.ents.get(o.b), T = TECHS[o.id]; if (!b || b.p !== p || !b.done || !T || T.at !== b.t) return 'Cannot research that here';
@@ -845,6 +849,10 @@
       for (let j = -1; j <= b.sz; j++) for (let i = -1; i <= b.sz; i++) if (i < 0 || j < 0 || i === b.sz || j === b.sz) { const x = b.x + i + .5, y = b.y + j + .5; if (x < 0 || y < 0 || !this.free(x, y, b.p)) continue; const d = hyp(x - tx, y - ty) + this.rand() * .8; if (d < bd) { bd = d; best = [x, y]; } }
       if (!best) best = this.nearFree(b.x + c, b.y + c, b.p, 20) || [b.x + c, b.y + c];
       const u = this.addUnit(q.id, b.p, best[0], best[1]); P.pop++; P.stats.trained++; this.emit('trained', { t: q.id, x: u.x, y: u.y, p: b.p, id: u.id });
+      if (q.id === 'trader' && q.to != null) {
+        const target = getPeace().town(this, q.to);
+        if (target) return this.cmd(b.p, { c: 'route', ids: [u.id], id: target.id });
+      }
       if (ry) {
         const e = ry.id && this.ents.get(ry.id);
         if (e && u.t === 'villager' && (e.k === 'r' || (e.k === 'b' && e.t === 'farm' && e.p === b.p))) this.cmd(b.p, { c: 'gather', ids: [u.id], id: e.id });

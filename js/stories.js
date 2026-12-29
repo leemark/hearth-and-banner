@@ -14,7 +14,7 @@
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
   const PC = () => root.PEACE || require('./peace.js');
-  const { BUILDINGS, BOONS, RES, RES_NAME, STORY_XP } = D, { hyp } = D.EXACT;
+  const { BUILDINGS, BOONS, RES, RES_NAME, STORY_XP, FRIENDSHIP: B } = D, { hyp } = D.EXACT;
   const SEC = 20, MIN = 60 * SEC, BOND_NEED = 4;
   const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 
@@ -197,11 +197,11 @@
   /* ---------- telling ---------- */
   const words = (v, s, q, t) => { let x = v; if (x && typeof x === 'object') x = x[PC().who(s, q)] || x.ysolde; return (x || '').replace(/\{other\}/g, t.o != null && s.players[t.o] ? s.players[t.o].name : 'my other neighbour'); };
   const nodeOf = (E, t) => { const T = ALL[t.id], N = T.nodes[t.node]; return typeof N === 'function' ? N(t, E.told && E.told[t.id] ? E.told[t.id].n : 0) : N; };
-  const tellers = (s, p, E) => PC().others(s, p).filter(q => s.players[q].level && E.met[q]);
+  const tellers = (s, p, E) => PC().others(s, p).filter(q => PC().computer(s, q) && E.met[q]);
   const speak = (s, p, q, t, line) => PC().say(s, p, q, words(line, s, q, t), { tale: ALL[t.id] && !t.over ? q : null });
 
   function begin(s, p, E) { // the neighbour who has told least begins the next story that fits
-    const met = tellers(s, p, E), free = met.filter(q => !E.tales[q]).sort((a, b) => (E.bond[a] || 0) - (E.bond[b] || 0) || a - b), P = s.players[p]; E.taleAt = s.tick + 30 * SEC;
+    const met = tellers(s, p, E), free = met.filter(q => !E.tales[q] && !E.want[q]).sort((a, b) => (E.bond[a] || 0) - (E.bond[b] || 0) || a - b), P = s.players[p]; E.taleAt = s.tick + 30 * SEC;
     for (const q of free) {
       const who = PC().who(s, q), fits = id => {
         const T = ALL[id], was = E.told[id]; if (T.age > P.age || (T.who && !T.who.includes(who)) || (E.later[id] || 0) > s.tick || Object.values(E.tales).some(t => t.id === id)) return false;
@@ -215,7 +215,11 @@
         if (T.at && !(t.place = T.at(s, p, q))) { can.splice(can.indexOf(id), 1); E.later[id] = s.tick + 15 * MIN; continue; }
         if (T.vars) t.v = (E.told[id] ? E.told[id].v + 1 : s.rand() * T.vars | 0) % T.vars;
         if (T.two) { const o = met.filter(k => k !== q); t.o = o[s.rand() * o.length | 0]; }
-        E.tales[q] = t; E.taleAt = s.tick + Math.round(130 + s.rand() * 70) * SEC; ask(s, p, q, t); return true;
+        // Leave space for the player to build. Once everyone has shared four stories, tell them half as often.
+        const pace = met.some(k => (E.bond[k] || 0) < BOND_NEED) ? 1 : 2;
+        E.tales[q] = t; E.taleAt = s.tick + Math.round(B.storyWait + s.rand() * B.storyExtra) * pace * SEC;
+        E.next = Math.max(E.next || 0, s.tick + B.gap * SEC);
+        ask(s, p, q, t); return true;
       }
     }
     return false;
@@ -256,7 +260,7 @@
   /* ---------- rewards ---------- */
   function end(s, p, q, t, i, C) {
     const E = PC().of(s, p), P = s.players[p], g = C.gain || {}, was = E.told[t.id]; t.over = 1;
-    delete E.tales[q]; E.told[t.id] = { n: (was ? was.n : 0) + 1, at: s.tick, q, pick: i, v: t.v }; E.bond[q] = (E.bond[q] || 0) + 1; E.taleAt = Math.max(E.taleAt, s.tick + 45 * SEC);
+    delete E.tales[q]; E.told[t.id] = { n: (was ? was.n : 0) + 1, at: s.tick, q, pick: i, v: t.v }; E.bond[q] = (E.bond[q] || 0) + 1; PC().quiet(s, E);
     if (C.say) speak(s, p, q, t, C.say); s.emit('tale', { p, q, k: 'end', text: gainText(g, s, t), id: t.id });
     for (const r in g.res || {}) P.res[r] += g.res[r]; if (g.fame) PC().fame(s, p, g.fame);
     if (g.know) { const S = P.study; if (S.cur) S.got[S.cur] = (S.got[S.cur] || 0) + g.know; else S.spare = (S.spare || 0) + g.know; }
@@ -289,7 +293,7 @@
     if (J.k === 'fair') (s.peace.fest = s.peace.fest || {})[J.there ? q : p] = s.tick + J.sec * SEC;
     return true;
   }
-  function off(s, E, q, t) { delete E.tales[q]; E.later[t.id] = s.tick + 8 * MIN; E.taleAt = Math.max(E.taleAt, s.tick + 60 * SEC); }
+  function off(s, E, q, t) { delete E.tales[q]; E.later[t.id] = s.tick + 8 * MIN; PC().quiet(s, E); }
   function lock(s, p, C) { const w = C.need && C.need(s, p); if (w) return w; const m = C.cost && s.missing(p, C.cost); return m ? 'Not enough ' + RES_NAME[m].toLowerCase() : null; }
 
   /* ---------- for the interface ---------- */
@@ -299,7 +303,7 @@
     v.job = { d: j.d, x: c ? c.x : null, y: c ? c.y : null, k: j.k, wolves: !!(c && c.guard.some(g => s.ents.has(g))), part: j.k === 'work' && c ? c.prog : j.k === 'study' ? Math.min(1, j.got / j.need) : j.all ? 1 - j.left / j.all : null }; return v;
   }
   const asks = (s, p) => { const E = PC().of(s, p); return E && E.tales ? Object.values(E.tales).filter(t => !t.job).length : 0; };
-  const short = (s, p, q) => { const E = PC().of(s, p); return !E || !s.players[q].level ? 0 : Math.max(0, BOND_NEED - ((E.bond || {})[q] || 0)); }; // stories still needed before q can become an ally
+  const short = (s, p, q) => { const E = PC().of(s, p); return !E || !PC().computer(s, q) ? 0 : Math.max(0, BOND_NEED - ((E.bond || {})[q] || 0)); }; // stories still needed before q can become an ally
 
   const STORIES = { ALL, BOND_NEED, RIDDLES, run, cmd, view, asks, short, gainText, crossing };
   if (inNode) module.exports = STORIES; else root.STORIES = STORIES;

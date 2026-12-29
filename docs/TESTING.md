@@ -7,6 +7,7 @@ All tests are plain Node scripts. There is nothing to install, and no test runne
 | Command | Checks | Takes |
 |---|---|---|
 | `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
+| `node test/friendship.js` | Two people and a computer neighbour, gifts, trader orders through a save, shared roads, the pace of requests and becoming allies | 3 s |
 | `node test/stories.js` | Every answer of every neighbour story, and building a bridge | 3 s |
 | `node test/voyages.js` | Every answer of every great voyage, what the harbour allows, saves, effects of the finds | 2 s |
 | `node test/rails.js` | The Age of Steam: laying and mending track, trains, passengers, crates, steamships, the Fair, old saves | 5 s |
@@ -72,6 +73,7 @@ To look at an hour or a season, set `GAME.sim.skyFrom = seconds - GAME.sim.tick 
 | `node --experimental-websocket test/view/play.js MODE out` | `desk`, `touch`, `hero`, `campaign`, `peace` or `peacetouch`, with real mouse and touch input. Pictures go to `out-*.png` |
 | `node --experimental-websocket test/view/friend.js out [phone\|again]` | Two browsers meet through a real invite link. Needs the internet: the PeerJS library and its public service |
 | `node test/view/first.js desk\|phone [out]` | The first minutes and the windows: the box round the camp, Show me, reasons for refusals, the cross on every window, panels that must not overlap, towns as files, and a game that breaks. Uses Playwright and fails by itself |
+| `node test/view/friendship.js [out]` | A desktop and touch browser connected through PeerJS with one computer town. Uses Playwright to check gifts, requests, an unfinished message, finding the other town, training traders for one another, the road tool and the narrowest screen. Pass a path prefix for screenshots |
 | `node test/view/towns.js desk\|phone [out]` | Uses Playwright to create and rename two solo towns and two shared worlds, then check that reopening one leaves the others alone. The offline run also restores a backup and checks full storage. Set `LIVE=1` for real PeerJS invites, switching hosts and getting both towns back in fresh browsers from a single file. Run `desk` for the first player’s backup and `phone` for the second player’s |
 | `node test/view/rt.js out` | Frame rate. Only means something on a computer with a graphics chip |
 | `node test/view/play-steam.js conquest\|peace desk\|touch out` | The Age of Steam with real clicks: track drawn by hand, trains, a factory, a dock and the Fair. Uses Playwright, not Chrome's Windows path. `DPR=2` for sharp pictures |

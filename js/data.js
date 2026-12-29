@@ -194,6 +194,8 @@
     { n: 'Manor', age: 3, comforts: 4, goods: { bread: 'mill', cloth: 'market', books: 'library' }, cost: { f: 350, g: 250 }, time: 35, pop: 5, know: .3, fame: .3 }];
   const HOME_KEEP = { f: 300, g: 200 }; // homes growing by themselves leave this much in the stores
   const ROAD = { n: 'Road', cost: { w: 2 }, speed: 1.25, max: 60 }; // cost of one tile, how much faster people walk on it, longest stretch drawn at once
+  // Friendship points and time in game seconds. The two people can earn an alliance without waiting for stories.
+  const FRIENDSHIP = { visit: .6, sharedVisit: 2, roadEvery: 30, gift: 4, help: 8, giftWait: 60, askWait: 360, askExtra: 120, storyWait: 180, storyExtra: 60, gap: 120, quiet: 60 };
   const CITY_MENU = ['garden', 'fountain', 'statue', 'library', 'archive', 'orchard', 'exchange', 'observatory', 'wonder', 'coffee', 'glasshouse', 'opera'];
 
   // Discoveries of a peaceful game. tier = age that allows it (one more than the last age: only what it needs), row = place in the tree, cost = knowledge.
@@ -406,6 +408,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, FRIENDSHIP, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

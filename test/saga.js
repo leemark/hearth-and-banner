@@ -11,7 +11,23 @@ function same(s, p, g) {
   return { ok: !miss.length && g.blds.length === own.length && !roads.length && g.players[p].age === s.players[p].age, miss: miss.map(b => b.t), n: [g.blds.length, own.length], roads: roads.length };
 }
 
-const s = world(); rich(s); run(s, 7); const half = JSON.stringify(s); run(s, 6);
+const s = world(); rich(s); run(s, 7);
+T('only the computer neighbour tells stories, even with bots playing both seats', !s.peace.tales[1] && !PEACE.of(s, 1).tales[0] && !STORIES.short(s, 0, 1) && !STORIES.short(s, 1, 0));
+// Give each town a home on a lane. Changes to story timing can change where the bots put their gardens.
+const HOMES = require('../js/homes.js');
+for (const p of [0, 1]) {
+  const h = HOMES.homes(s, p).find(b => (HOMES.lane(s, p, b) || []).length >= 5);
+  if (!h) continue; // the houses may already be on roads
+  for (const t of ['garden', 'fountain']) {
+    if (PEACE.charmOf(s, h).length >= 2) break;
+    if (PEACE.charmOf(s, h).includes(D.BUILDINGS[t].charm)) continue;
+    place: for (let y = h.y - 4; y <= h.y + 4; y++) for (let x = h.x - 4; x <= h.x + 4; x++) {
+      if (s.canPlace(p, t, x, y)) { s.addBld(t, p, x, y, true); break place; }
+    }
+  }
+  T(`player ${p}: lay the lane for the film`, s.cmd(p, { c: 'lane', ids: [h.id] }) === true);
+}
+const half = JSON.stringify(s); run(s, 6);
 { const two = SIM.load(half), three = SIM.load(half), free = SIM.load(half), was = JSON.parse(half).saga[0]; free.saga = null; for (const w of [two, three, free]) run(w, 3); // a saved copy forgets paths, so only copies can be compared
   T('a saved town goes on with its story', JSON.stringify(two.saga) === JSON.stringify(three.saga) && two.saga[0].b.length > was.b.length && JSON.stringify(two.saga[0].m.slice(0, was.m.length)) === JSON.stringify(was.m)); T('the rules are the same without it', free.hash() === two.hash()); }
 { const a = JSON.stringify(s); for (const p of [0, 1]) { const g = SAGA.ghost(s, p), f = SAGA.film(s, p); SAGA.pages(s, p, 'Oakhaven'); for (let k = 0; k <= 1.001; k += .01) g.seek(f.at(k));

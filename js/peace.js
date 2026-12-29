@@ -10,7 +10,7 @@
   const D = root.DATA || require('./data.js');
   const getHomes = () => root.HOMES || require('./homes.js');
   const getProjects = () => root.PROJECTS || require('./projects.js');
-  const { UNITS, BUILDINGS, DISC, BOOKS, FINE_MENU: FINE, SHOW } = D, { hyp, atan2 } = D.EXACT;
+  const { UNITS, BUILDINGS, DISC, BOOKS, FINE_MENU: FINE, SHOW, FRIENDSHIP: B } = D, { hyp, atan2 } = D.EXACT;
   const TALES = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const SEC = 20, REACH = .8, CHARM_R = 7.5;
@@ -46,8 +46,9 @@
   const fineFame = (s, p) => s.blds.reduce((n, b) => n + (b.p === p && b.done && !b.dead && BUILDINGS[b.t].fine || 0), 0); // renown a minute from fine places
   const mul = (s, p, k) => { let n = 1; for (const m of s.fx(p)) if (m[k]) n *= m[k]; return n; };
   const of = (s, p) => (p === 0 ? s.peace : (s.peace.of || {})[p]); // what one person has met, been asked for and won; nothing for computer players
+  const computer = (s, q) => !of(s, q) && !!s.players[q].level; // a bot can also play a human seat in a test
   const who = (s, q) => WHO[s.players[q].name] || 'ysolde';
-  const say = (s, p, q, text, more) => { const P = s.players[q]; if (P.level) s.emit('say', Object.assign({ p, who: who(s, q), text, col: P.color, name: P.name }, more)); };
+  const say = (s, p, q, text, more) => { const P = s.players[q]; if (computer(s, q)) s.emit('say', Object.assign({ p, who: who(s, q), text, col: P.color, name: P.name }, more)); };
   const town = (s, q) => s.blds.find(b => b.p === q && b.t === 'tc' && b.done && !b.dead);
   const knows = (s, p, q) => !of(s, p) || !!of(s, p).met[q];
 
@@ -59,8 +60,13 @@
   function fame(s, p, n) { if (s.peace.fame[p] != null) s.peace.fame[p] += n; }
 
   /* ---------- friendship ---------- */
+  const gain = (s, a, b, n) => n * Math.max(mul(s, a, 'warm'), mul(s, b, 'warm'));
+  function quiet(s, E) { // A minute to build after a greeting, a decision or a request that just ran out.
+    const t = s.tick + B.quiet * SEC;
+    E.taleAt = Math.max(E.taleAt || 0, t); E.next = Math.max(E.next || 0, t);
+  }
   function warm(s, a, b, n) {
-    const k = key(a, b), was = rankOf(s.peace.f[k] || 0); if (n > 0) n *= Math.max(mul(s, a, 'warm'), mul(s, b, 'warm'));
+    const k = key(a, b), was = rankOf(s.peace.f[k] || 0); if (n > 0) n = gain(s, a, b, n);
     const old = s.peace.f[k] || 0, shy = old < STEPS[3] && [[a, b], [b, a]].some(([p, q]) => of(s, p) && TALES().short(s, p, q)); // allies have shared a few stories first
     const v = s.peace.f[k] = Math.max(0, Math.min(shy ? STEPS[3] - .1 : 100, old + n)), now = rankOf(v); if (now <= was) return;
     for (const p of [a, b]) fame(s, p, 15 * now);
@@ -80,7 +86,9 @@
   /* ---------- trade routes ---------- */
   const dropAt = (s, p, x, y) => { let b = null, bd = 1e9; for (const c of s.blds) if (c.p === p && (c.t === 'market' || c.t === 'exchange' || c.t === 'tc') && c.done && !c.dead) { const d = s.dist(c, x, y) + (c.t === 'tc' ? 6 : 0); if (d < bd) { bd = d; b = c; } } return b; };
   const worth = (s, p, a, b) => { const A = s.mid(a), B = s.mid(b), d = hyp(A[0] - B[0], A[1] - B[1]); return Math.max(5, Math.round(d * .6 * (1 + .15 * rank(s, a.p, b.p)) * mul(s, p, 'trade'))); };
-  function send(s, u, b, q) { const o = { t: 'route', id: b.id, q: b.p, back: false }; if (q) s.give(u, o, true); else s.give(u, o); u.went = true; }
+  function send(s, u, b, q) { // A new order cannot count the same visit again. Bring the gold home first.
+    const o = { t: 'route', id: b.id, q: b.p, back: !!u.carry && !(q && u.ord) }; s.give(u, o, q); u.went = true;
+  }
   function auto(s, u) { // a new trader sets out for the best town it knows
     let b = null, best = -1; for (const q of others(s, u.p)) { if (!knows(s, u.p, q)) continue; const t = town(s, q); if (!t) continue; const v = 100 - s.units.filter(o => o.p === u.p && o.ord && o.ord.t === 'route' && o.ord.q === q).length * 40 + rank(s, u.p, q) * 5 + (of(s, q) ? 12 : 0); if (v > best) { best = v; b = t; } }
     if (b) send(s, u, b); return !!b;
@@ -94,7 +102,7 @@
     if (!o.back) {
       const h = dropAt(s, u.p, u.x, u.y); if (!h) return; const n = worth(s, u.p, h, goal); u.carry = { r: 'g', n }; o.back = true; o.h = h.id;
       const Q = s.players[goal.p]; if (Q) { const g = Math.round(n * .35); Q.res.g += g; if (s.peace.earned[goal.p] != null) s.peace.earned[goal.p] += g; if (of(s, goal.p)) s.emit('traded', { p: goal.p, x: u.x, y: u.y, n: g }); }
-      meet(s, u.p, goal.p); meet(s, goal.p, u.p); warm(s, u.p, goal.p, .6); fame(s, u.p, 1); s.learnXp(u.p, 1);
+      meet(s, u.p, goal.p); meet(s, goal.p, u.p); warm(s, u.p, goal.p, of(s, u.p) && of(s, goal.p) ? B.sharedVisit : B.visit); fame(s, u.p, 1); s.learnXp(u.p, 1);
     } else {
       if (u.carry) { const n = u.carry.n; s.deposit(u); s.peace.earned[u.p] += n; if (of(s, u.p)) s.emit('traded', { p: u.p, x: u.x, y: u.y, n }); }
       o.back = false; o.h = 0; if (u.q.length) s.next(u);
@@ -103,7 +111,9 @@
   function meet(s, p, q) {
     const E = of(s, p); if (!E || E.met[q]) return; E.met[q] = s.tick || 1; fame(s, p, 15); const t = town(s, q), P = s.players[q];
     say(s, p, q, (TALK[WHO[P.name]] || TALK.ysolde).meet); if (t) s.reveal(t.x + 2, t.y + 2, 4, p);
-    s.emit('met', { q, p, x: t ? t.x + 2 : null, y: t ? t.y + 2 : null, text: `You have met ${P.name} of ${D.PEOPLES[P.people].n}` }); E.next = Math.max(E.next, s.tick + 45 * SEC);
+    s.emit('met', { q, p, x: t ? t.x + 2 : null, y: t ? t.y + 2 : null, text: `You have met ${P.name} of ${D.PEOPLES[P.people].n}` });
+    if (of(s, q)) meet(s, q, p); // Both people can share as soon as one finds the other.
+    else { quiet(s, E); E.next = Math.max(E.next, s.tick + B.storyWait * SEC); }
   }
 
   /* ---------- discoveries ---------- */
@@ -174,15 +184,29 @@
   }
   function person(s, p, E) {
     const F = s.fogs[p], bit = 1 << p; for (const q of others(s, p)) if (!E.met[q]) {
-      if (s.blds.some(b => b.p === q && b.seen & bit) || s.units.some(u => u.p === q && F[(u.y | 0) * s.W + (u.x | 0)] === 2)) meet(s, p, q);
+      if ((of(s, q) && of(s, q).met[p]) || s.blds.some(b => b.p === q && b.seen & bit) || s.units.some(u => u.p === q && F[(u.y | 0) * s.W + (u.x | 0)] === 2)) meet(s, p, q);
     }
-    // now and then a neighbour asks for something
-    for (const q in E.want) if (E.want[q].until < s.tick || s.players[q].out) delete E.want[q];
-    if (s.tick >= E.next) {
-      const l = others(s, p).filter(q => s.players[q].level && E.met[q] && !E.want[q] && friend(s, p, q) < 100), age = s.players[p].age; E.next = s.tick + (100 + s.rand() * 60) * SEC;
-      if (l.length) { const q = l[s.rand() * l.length | 0], r = D.RES[s.rand() * (age > 1 ? 4 : 2) | 0], n = 50 + 25 * age; E.want[q] = { r, n, until: s.tick + 240 * SEC }; say(s, p, q, `${ASK[r]} Could you spare ${n} ${D.RES_NAME[r].toLowerCase()}?`); s.emit('want', { q, p }); }
+    // A road is shared. Count it once for the pair, even if both people laid tiles.
+    if (s.tick % (B.roadEvery * SEC) === 0) for (const q of others(s, p)) {
+      if (q > p && of(s, q) && E.met[q] && friend(s, p, q) < 100 && getHomes().connected(s, p, q)) warm(s, p, q, 1);
     }
-    TALES().run(s, p, E); getVoyages().run(s, p);
+    // A story gets the first turn. Nobody asks for goods while their story is waiting or after becoming an ally.
+    for (const q in E.want) if (E.want[q].until < s.tick || s.players[q].out) {
+      if (computer(s, +q)) quiet(s, E);
+      delete E.want[q];
+    }
+    TALES().run(s, p, E);
+    if (s.tick >= (E.next || B.storyWait * SEC)) {
+      const l = others(s, p).filter(q => computer(s, q) && E.met[q] && !E.want[q] && !E.tales[q] && rank(s, p, q) < 3);
+      E.next = s.tick + 30 * SEC;
+      if (l.length) {
+        const q = l[s.rand() * l.length | 0], age = s.players[p].age, r = D.RES[s.rand() * (age > 1 ? 4 : 2) | 0], n = 50 + 25 * age;
+        E.next = s.tick + Math.round(B.askWait + s.rand() * B.askExtra) * SEC;
+        E.taleAt = Math.max(E.taleAt, s.tick + B.gap * SEC);
+        E.want[q] = { r, n, until: s.tick + 240 * SEC }; say(s, p, q, `${ASK[r]} Could you spare ${n} ${D.RES_NAME[r].toLowerCase()}?`); s.emit('want', { q, p });
+      }
+    }
+    getVoyages().run(s, p);
     for (const g of GOALS) if (!E.won[g.id] && met(g, s, p)) { E.won[g.id] = s.tick; s.emit('peacewin', { id: g.id, p, n: Object.keys(E.won).length }); }
   }
   function neighbour(s, P) { // rivals keep a couple of traders on the road
@@ -216,13 +240,20 @@
       s.pay(p, T.cost); b.queue.push({ k: 'w', id: o.id, left: T.work, total: T.work }); return true;
     }
     if (!E || !others(s, p).includes(q) || !E.met[q]) return 'You have not met them yet';
-    if (o.c === 'send') { const w = E.want[q]; if (!w) return 'They need nothing just now'; if (P.res[w.r] < w.n) return 'Not enough ' + D.RES_NAME[w.r].toLowerCase(); P.res[w.r] -= w.n; s.players[q].res[w.r] += w.n; delete E.want[q]; fame(s, p, 10); if (of(s, q)) s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${w.n} ${D.RES_NAME[w.r].toLowerCase()}` }); s.emit('thanks', { q, p, text: s.players[q].name + ' thanks you for your help' }); warm(s, p, q, 8); return true; }
-    if (Q.human || !Q.level) { // the neighbour is a person: share anything, and ask for anything
+    const w = E.want[q];
+    // Giving the requested goods by hand should answer the request too.
+    if (o.c === 'send' || (o.c === 'gift' && of(s, q) && w && w.r === o.r && w.n === 100)) {
+      if (!w) return 'They need nothing just now'; if (P.res[w.r] < w.n) return 'Not enough ' + D.RES_NAME[w.r].toLowerCase();
+      P.res[w.r] -= w.n; Q.res[w.r] += w.n; delete E.want[q]; fame(s, p, 10);
+      if (of(s, q)) s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${w.n} ${D.RES_NAME[w.r].toLowerCase()}` }); else quiet(s, E);
+      s.emit('thanks', { q, p, text: Q.name + ' thanks you for your help' }); warm(s, p, q, B.help); return true;
+    }
+    if (of(s, q)) { // the neighbour is a person: share anything, and ask for anything
       const r = D.RES.includes(o.r) ? o.r : 'g', what = '100 ' + D.RES_NAME[r].toLowerCase(), F = of(s, q);
-      if (o.c === 'gift') { if (P.res[r] < 100) return 'Not enough ' + D.RES_NAME[r].toLowerCase(); P.res[r] -= 100; Q.res[r] += 100; s.emit('thanks', { q, p, text: `You sent ${Q.name} ${what}` }); s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${what}` }); if (!((E.gift[q] || 0) > s.tick)) { E.gift[q] = s.tick + 60 * SEC; warm(s, p, q, 4); } return true; }
+      if (o.c === 'gift') { if (P.res[r] < 100) return 'Not enough ' + D.RES_NAME[r].toLowerCase(); P.res[r] -= 100; Q.res[r] += 100; s.emit('thanks', { q, p, text: `You sent ${Q.name} ${what}` }); s.emit('gifted', { q: p, p: q, text: `${P.name} sends you ${what}` }); if (!((E.gift[q] || 0) > s.tick)) { E.gift[q] = s.tick + B.giftWait * SEC; warm(s, p, q, B.gift); } return true; }
       if (o.c === 'ask') { if (F.want[p]) return `${Q.name} has not answered your last request yet`; if (!F.met[p]) return `${Q.name} has not met you yet`; F.want[p] = { r, n: 100, until: s.tick + 180 * SEC }; s.emit('gifted', { q: p, p: q, ask: 1, text: `${P.name} asks for ${what}` }); s.emit('thanks', { q, p, text: `You asked ${Q.name} for ${what}` }); return true; }
     }
-    if (o.c === 'gift') { if ((E.gift[q] || 0) > s.tick) return 'They are still enjoying your last gift'; if (P.res.g < 100) return 'Not enough gold'; if (friend(s, p, q) >= 100) return 'You could not be closer'; P.res.g -= 100; s.players[q].res.g += 100; E.gift[q] = s.tick + 60 * SEC; s.emit('thanks', { q, p, text: s.players[q].name + ' is pleased with your gift' }); warm(s, p, q, 4); return true; }
+    if (o.c === 'gift') { if ((E.gift[q] || 0) > s.tick) return 'They are still enjoying your last gift'; if (P.res.g < 100) return 'Not enough gold'; if (friend(s, p, q) >= 100) return 'You could not be closer'; P.res.g -= 100; s.players[q].res.g += 100; E.gift[q] = s.tick + B.giftWait * SEC; s.emit('thanks', { q, p, text: s.players[q].name + ' is pleased with your gift' }); warm(s, p, q, B.gift); return true; }
     return 'Unknown order';
   }
   // Choosing a far discovery studies everything on the way to it first.
@@ -231,6 +262,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { fineFame, showCost, showLock, say, who, scholars, writing, bookLock, wrote, of, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, warm, meet, fame };
+  const PEACE = { fineFame, showCost, showLock, say, who, scholars, writing, bookLock, wrote, of, computer, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, gain, quiet, warm, meet, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);
