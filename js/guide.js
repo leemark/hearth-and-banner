@@ -714,14 +714,18 @@ Start walls and a barracks early, and see [[defend|defending your town]].` },
 - Your Captain keeps levels from one mission to the next, and gets at least one level from every mission won.
 - After most missions you choose one of two [[ref-perks|keepsakes]].
 - You can replay any mission you have won.` },
-    { id: 'friend', g: 'more', n: 'Playing with a friend', ask: 'How do I play with a friend?', k: 'multiplayer two players online invite link join co-op coop together connect connection internet talk chat share', t: `
+    { id: 'friend', g: 'more', n: 'Playing with a friend', ask: 'How do I play with a friend?', k: 'multiplayer two players online invite link join co-op coop together connect connection internet talk chat share shared world reopen rejoin return resume carry on alone recover friend lost seat sync multiplayer backup', t: `
 Two people, each with a town of their own, in one peaceful world.
-1. Choose **Play with a friend** on the title screen and make an invite link.
+1. Choose **Play with a friend** on the title screen. Pick a name for yourself, a name for your town and your people. Make an invite link.
 2. Send the link to your friend and keep the page open.
-3. When they open it and press Join, you both start.
+3. Your friend names their own town and presses **Join**. You both see each other’s names and town names in the menu and under Renown (\`N\`).
 Find each other’s town first. Then you can trade, become allies, and give or ask for 100 of anything (\`N\`). Press \`Enter\` to talk. Pause and speed are shared.
 ## Coming back later
-The world is saved in both browsers. Either of you can reopen it from the title screen or the link, and it waits for the other. You can also carry on alone for a while.
+- Each link has its own save in both browsers. Either player can reopen it from [[saving|Your towns]] on the title screen or the same link. Time waits for the other player.
+- **Carry on alone for now** advances this shared world. If you both play on separately, you may have to choose together which copy to keep.
+- For a separate solo town, press **Save and go to the title**, then **New game**.
+## If one of you loses the game
+One player with a save or a [[saving|backup file]] can bring both towns back. Open the world and send your friend the invite link. They press **Join** to get their own town back. Keep your file private. It opens your seat in the game.
 ## If it does not connect
 Both of you should refresh the page, so you have the same version. Some office and mobile networks block direct connections; try another network. Joining lets each of you see the other’s internet address.` },
     { id: 'sky', g: 'play', n: 'Day and night, seasons and weather', ask: 'Does winter hurt my farms?', k: 'sky sun moon night dark darkness too dark day evening sunset sunrise dawn time hour season seasons spring summer autumn fall winter snow snowing rain raining mist fog foggy weather storm sand cloud clouds lantern lanterns lamp lamps windows stars fireflies northern lights turn off always day brighter crops cold freeze', t: `
@@ -750,20 +754,25 @@ The red button plays your whole town from the first fire until now, in about a m
 - With a [[friend|friend]], each of you has a book of your own town. The [[campaign|campaign]] has none, because it tells its own story.
 - This is not the **Town chronicle**, which scholars write in a [[library|library]] for renown.` },
 
-    { id: 'saving', g: 'more', n: 'Saving, your towns, pausing and speed', ask: 'Can I have more than one saved town?', k: 'saves saved town towns more than one several rename name remove delete old earlier game back save load continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
-- The game saves itself every minute and when you leave the page. **Continue** on the title screen opens the one you played last.
+    { id: 'saving', g: 'more', n: 'Saving, your towns, pausing and speed', ask: 'Can I have more than one saved town?', k: 'saves saved town towns more than one multiple several rename name naming change random suggest die dice separate solo remove delete old earlier game back save load backup back up restore export import download copy file json text computer storage continue quit exit pause speed faster slow lost game autosave menu sound music volume mute', t: `
+- The game saves itself every minute and when you leave the page. **Continue** opens your latest solo game. **Reopen** returns to your latest [[friend|shared world]].
 - To save now, open the menu (\`Esc\`) and press **Save**.
 - [[saga|The story of your town]] is saved with it.
 ## Your towns
-Every game you start is a save of its own and stays until you remove it. Open **Your towns** on the title screen or in the menu to see them all.
+In **New game**, type a **Town name** of up to 28 characters, roll the die for a suggestion or leave it blank for a surprise. You can give two towns the same name and keep both.
+Open **Your towns** on the title screen for **Worlds you share** and **Solo games**. The menu in a solo game lists your solo saves.
 - **Open** goes to another town. The one you are in is saved first.
-- **Rename** gives a town the name you like.
+- **Rename** lets you change your town’s name. Press **Keep** or **Cancel**. Your friend sees a new name when you next connect.
 - **Remove** deletes it for good and asks once more before it does.
-- **Copy to a file** puts a copy of the town in your downloads. **Add a town from a file** brings it back, in this browser or on another computer.
 - **Go back to this save**, beside the town you are in, returns to how it was when it was last saved.
-- A game that is lost is removed by itself, and so is a new one you leave without giving a single order.
+- A town stays on the list even if you leave before giving an order. Finished battles and missions are removed.
 - Each [[campaign|campaign]] mission has one save, which is replaced when you start that mission again. Worlds shared with a [[friend|friend]] are listed under **Play with a friend**.
-Towns are kept in this browser on this computer, and clearing its site data deletes them. Some browsers also clear pages by themselves that have not been visited for a while, so keep a copy in a file of any town you would miss. There is room for about twenty large towns, and more small ones. If it runs out, the game tells you; remove an old town to make room.
+## Back up a game
+Saves live in your browser. Clearing its site data removes them. If you see **On this page only**, make a copy before you close the page.
+1. Choose **Copy to a file** in the menu or beside a game in **Your towns**. This downloads a plain text file ending in .json. It holds your progress up to that moment.
+2. To restore, choose **Your towns** on the title screen, then **Add a town from a file**. If the list is empty, choose **Open a town from a file** first. You can do this on another computer.
+3. Open your town. For a [[friend|shared world]], one backup brings both towns back. Keep the file private. Send your friend just the invite link.
+If the link is already saved here, **Restore with a new link** keeps both copies. Share the new link to play the restored game.
 ## Pausing and speed
 - Pause with \`P\`. This guide, the discoveries and your realm pause the game too, except in a game with a friend.
 - Change the speed with the **1×** button at the top, up to three times as fast.
@@ -776,7 +785,7 @@ Towns are kept in this browser on this computer, and clearing its site data dele
 | To become a townhouse it still needs … | What is missing before a [[homes|home can grow]] |
 | A road that reaches your town centre or a market | There is a [[roads|road]], but it does not lead there yet |
 | A road cannot go here | Trees, water, buildings or unexplored land are in the way |
-| No room to save this game | Remove an old one under [[saving|Your towns]] |
+| No room to save this game or shared world | Keep the page open. Make room under [[saving|Your towns]], then open and save again |
 | Pleases 2 more homes | Two houses would gain a new [[comforts|comfort]] from this building |
 | Needs the discovery … | Press \`K\` and study it. See [[discoveries|discoveries]] |
 | Needs Village Age (or another) | [[ages|Move to that age]] first |

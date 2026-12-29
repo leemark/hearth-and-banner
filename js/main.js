@@ -2,7 +2,7 @@
 /* Glue: the frame loop, starting, pausing, saving and leaving games. */
 (function () {
   const OLD = 'hearth-and-banner-save', TOWN = 'hearth-and-banner-town-', LIST = 'hearth-and-banner-towns', SHARED = 'hearth-and-banner-shared-', STEP = SIM.DT * 1000;
-  let acc = 0, last = 0, uiAt = 0, autoAt = 0, noSpace = false; const mem = {}; // the last copy of a game this browser would not store
+  let acc = 0, last = 0, uiAt = 0, autoAt = 0, noSpace = false; const mem = {}, pending = new Map(); // solo and shared copies this browser could not store
   const has = (m, f) => window[m] && typeof window[m][f] === 'function';
   const ROAD = 'hearth-and-banner-campaign'; let road = null; // campaign progress: { done, met, hero, perks, level }
   const SOFT = { found: 'tech', book: 'tech', marvel: 'wonder', stage: 'wonder', feast: 'level', fireworks: 'level', friends: 'level', met: 'capture', thanks: 'loot', tale: 'level', voyage: 'level', peacewin: 'wonder' }; // peaceful news borrows sounds the game already has
@@ -22,7 +22,12 @@
   }
   const keep = () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* only a request */ } }; // ask the browser not to clear old towns by itself
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  function newName() { const used = GAME.towns().map(t => t.name), l = NAMES.filter(n => !used.includes(n)); return l.length ? l[Math.random() * l.length | 0] : 'Town ' + (used.length + 1); }
+  const cleanName = name => String(name || '').replace(/\s+/g, ' ').trim().slice(0, 28).trimEnd();
+  function newName(skip) {
+    const used = new Set([...GAME.towns().map(t => t.name), ...GAME.shared().map(t => t.town), skip]);
+    const l = NAMES.filter(n => !used.has(n)); if (l.length) return l[Math.random() * l.length | 0];
+    let i = NAMES.length + 1; while (used.has('Town ' + i)) i++; return 'Town ' + i;
+  }
   function moveIn() { // until December 2026 there was one save, which the next game replaced: it becomes the first town
     const t = box.get(OLD); if (!t) return; let j; try { j = JSON.parse(t); if (!j.sim) return; } catch (e) { return; }
     j.id = j.sim.mission ? 'mission-' + j.sim.mission.id : newId(); j.name = j.sim.mission ? '' : newName(); j.saved = Date.now(); const s = JSON.stringify(j);
@@ -30,14 +35,36 @@
     if (ok) { box.del(OLD); box.set(LIST, JSON.stringify(index().filter(q => q.id !== j.id).concat(about(j, j.saved)))); }
   }
 
+  const sharedFile = code => pending.get(code) || box.get(SHARED + code);
+  function readFile(text, separate) {
+    const j = JSON.parse(text), s = j.sim;
+    if (j.v !== 1 || !s || s.over || !Number.isSafeInteger(s.tick) || s.tick < 0 || !Array.isArray(s.players) || !s.players[0]) throw 0;
+    const grid = x => typeof x === 'string' && x.length === s.W * s.W;
+    if (!Number.isInteger(s.W) || s.W !== DATA.SIZES[s.size].w || !grid(s.terr) || !grid(s.fog)) throw 0;
+    const shared = j.opts && j.opts.shared;
+    if (shared || j.net || s.players[1].human) {
+      if (shared !== true || !j.net || !s.peace || s.mission || s.wave || s.players[1].human !== true || s.players[0].level || s.players[1].level || !grid(s.fogs[1])) throw 0;
+      j.net = NET.fromFile(j.net, separate);
+      if (j.net.past.some(a => a[2] > s.tick)) throw 0;
+      // Both names are plain text from the players, just as when joining through the link.
+      s.players[0].name = s.players[1].name = '';
+    }
+    if (/<|\\"/.test(JSON.stringify(s)) || s.players.some(p => p.color && !/^#[0-9a-f]{3,8}$/i.test(p.color))) throw 0;
+    if (shared) { const n = j.net; s.players[n.me].name = n.name; s.players[1 - n.me].name = n.friend; }
+    SIM.load(s);
+    const c = j.cam; j.cam = c && [c.x, c.y, c.z].every(Number.isFinite) && c.z > 0 ? { x: c.x, y: c.y, z: c.z } : undefined;
+    j.speed = [1, 1.5, 2, 3].includes(j.speed) ? j.speed : 1; return j;
+  }
   const GAME = window.GAME = {
     sim: null, speed: 1, paused: false, demo: false, show: null, showFilm: show, endFilm: () => endShow(),
-    start(o) {
+    suggestTown: newName,
+    start({ town, ...o }) {
       const seed = o.seed || (Math.random() * 1e9 | 0) + 1, folk = Object.keys(DATA.PEOPLES).filter(k => k !== o.people);
       const players = [{ people: o.people, level: null, name: 'You' }];
       for (let i = 0; i < (o.opponents || 1); i++) players.push({ people: folk[(seed + i) % folk.length], level: o.level || 'normal', name: RIVALS[i] });
+      slot = { id: newId(), name: cleanName(town) || newName() };
       GAME.opts = o; keep(); use(new SIM.Sim({ map: o.map, size: o.size, seed, players, rich: o.rich, mode: o.mode, level: o.level }), false);
-      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); slot = { id: newId(), name: newName(), fresh: true };
+      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2);
       VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); save(true);
     },
     /* The campaign. hero[i] is the Captain who begins mission i, so replaying a mission is always fair. */
@@ -49,8 +76,8 @@
     startMission(i, level) {
       const M = CAMPAIGN.MISSIONS[i], R = GAME.progress(); if (!M || i > R.done) return false; if (level) { R.level = level; GAME.keepProgress(); }
       const xp = R.xp[i] || 0; let lv = 1; while (lv < 5 && xp >= DATA.HERO_XP[lv + 1]) lv++;
-      GAME.opts = { mission: i }; use(CAMPAIGN.create({ id: M.id, level: R.level, lv, xp, perks: R.perks.slice(0, i).filter(Boolean) }), false);
-      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; slot = { id: 'mission-' + M.id, name: '' }; prime(); save(true); return true; // one save for each mission
+      slot = { id: 'mission-' + M.id, name: '' }; GAME.opts = { mission: i }; use(CAMPAIGN.create({ id: M.id, level: R.level, lv, xp, perks: R.perks.slice(0, i).filter(Boolean) }), false);
+      const s = GAME.sim.starts[0]; VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); save(true); return true; // one save for each mission
     },
     missionWon(sim) { // the Captain takes at least one level from every mission
       const R = GAME.progress(), i = CAMPAIGN.indexOf(sim.mission.id), M = CAMPAIGN.MISSIONS[i]; if (i < 0) return;
@@ -59,26 +86,42 @@
     },
     pickPerk(i, k) { const R = GAME.progress(); R.perks[i] = k; GAME.keepProgress(); },
     startDemo(map) { // the town behind the opening screen, on the land last chosen there
+      slot = null;
       const f = FRONT.stage(map || (has('UI', 'land') && UI.land())); GAME.home = f.home; f.sim.skyFrom = 150; /* late afternoon, so that the lamps are lit before long */ use(f.sim, true); VIEW.cam.z = innerWidth < 700 ? .72 : Math.max(.95, Math.min(1.35, innerWidth / 1500)); demoCam(performance.now()); prime();
     },
     setSpeed(v) { if (net()) NET.rate(v, GAME.paused); else GAME.speed = v; },
     pause(b, both) { if (net()) { if (both) NET.rate(GAME.speed, !!b); return; } GAME.paused = !!b; }, // in a shared world, opening a window does not stop your friend
     /* Playing with a friend: both browsers save the world, one save for each invite link, apart from the ordinary game. */
-    hostNew(o) { hosting = o; NET.host(NET.newRoom(), o.name, hello => { hosting.friend = hello; return makeShared(); }); },
+    hostNew(o) { keep(); hosting = o; NET.host(NET.newRoom(), o.name, hello => { hosting.friend = hello; return makeShared(); }, cleanName(o.town) || newName()); },
+    joinShared(code, name, people, town) { keep(); NET.join(code, name, people, cleanName(town) || newName()); },
     hostNow() { NET.world(makeShared()); },
     shared() { // newest first
-      const l = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(SHARED)) try { const n = JSON.parse(localStorage.getItem(k)).net; l.push({ code: n.room.code, friend: n.friend, saved: n.saved }); } catch (e) { /* not readable */ } } } catch (e) { /* storage blocked */ } return l.sort((a, b) => b.saved - a.saved);
+      const l = [], codes = new Set(pending.keys());
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(SHARED)) codes.add(k.slice(SHARED.length)); } } catch (e) { /* storage blocked */ }
+      for (const code of codes) try {
+        const { net: n, sim: s } = JSON.parse(sharedFile(code)); if (n.room.code !== code) continue;
+        l.push({ code, friend: n.friend, town: cleanName(n.town), friendTown: cleanName(n.friendTown), saved: n.saved, map: s.map, age: s.players[n.me === 1 ? 1 : 0].age, secs: Math.round(s.tick * SIM.DT), loose: pending.has(code) });
+      } catch (e) { /* not readable */ }
+      return l.sort((a, b) => b.saved - a.saved);
     },
     loadShared(code) {
       try {
-        const j = JSON.parse(localStorage.getItem(SHARED + code)), n = j && j.net; if (!n) return false; const s = SIM.load(j.sim); s.me = n.me === 1 ? 1 : 0;
-        NET.leave(); j.live = s; restore(j); slot = null; NET.resume({ room: n.room, name: n.name, friend: n.friend, past: n.past, sim: s, speed: GAME.speed }); UI.net('state', 'title'); return true;
+        const j = JSON.parse(sharedFile(code)), n = j && j.net; if (!n || n.room.code !== code) return false; const s = SIM.load(j.sim); s.me = n.me === 1 ? 1 : 0;
+        NET.leave(); j.live = s; restore(j); NET.resume({ room: n.room, name: n.name, friend: n.friend, town: cleanName(n.town) || newName(), friendTown: n.friendTown, past: n.past, sim: s, speed: GAME.speed }); UI.net('state', 'title'); return true;
       } catch (e) { console.error(e); NET.leave(); return false; }
     },
-    dropShared(code) { try { localStorage.removeItem(SHARED + code); } catch (e) { /* storage blocked */ } },
+    dropShared(code) { pending.delete(code); box.del(SHARED + code); },
+    renameShared(code, name) { // Only our town, even when the other player hosts next time.
+      const town = cleanName(name); if (!town || (net() && NET.room.code === code)) return false;
+      try {
+        const j = JSON.parse(sharedFile(code)); j.net.town = town;
+        if (pending.has(code)) { pending.set(code, JSON.stringify(j)); return true; }
+        return box.set(SHARED + code, JSON.stringify(j));
+      } catch (e) { return false; }
+    },
     cmd(o) {
       if (!GAME.sim || GAME.demo) return 'No game';
-      const r = net() ? NET.cmd(GAME.sim.me, o) : GAME.sim.cmd(0, o); if (slot && r === true) slot.fresh = false;
+      const r = net() ? NET.cmd(GAME.sim.me, o) : GAME.sim.cmd(0, o);
       if (typeof r === 'string') { if (has('UI', 'toast')) UI.toast(r, 'error'); if (has('AUDIO', 'ui')) AUDIO.ui('error'); }
       return r;
     },
@@ -93,31 +136,55 @@
       const t = id || (GAME.towns()[0] || {}).id, s = t && (mem[t] || box.get(TOWN + t)); if (!s) return false;
       try { const j = JSON.parse(s); if (!j.id) j.id = t; return restore(j); } catch (e) { console.error(e); return false; }
     },
-    dropTown(id) { if (slot && !GAME.demo && slot.id === id) return false; delete mem[id]; box.del(TOWN + id); box.set(LIST, JSON.stringify(index())); noSpace = false; return true; },
+    dropTown(id) { if (slot && !GAME.demo && !GAME.sim.over && slot.id === id) return false; delete mem[id]; box.del(TOWN + id); box.set(LIST, JSON.stringify(index())); noSpace = false; return true; },
     renameTown(id, name) {
-      name = String(name).replace(/\s+/g, ' ').trim().slice(0, 28); if (!name) return false; if (slot && slot.id === id) slot.name = name;
-      if (mem[id]) mem[id] = JSON.stringify(Object.assign(JSON.parse(mem[id]), { name })); const t = box.get(TOWN + id); if (t) try { box.set(TOWN + id, JSON.stringify(Object.assign(JSON.parse(t), { name }))); } catch (e) { return false; }
-      box.set(LIST, JSON.stringify(index().map(q => (q.id === id ? Object.assign(q, { name }) : q)))); return true;
+      name = cleanName(name); if (!name) return false;
+      const t = box.get(TOWN + id); if (!t && !mem[id]) return false;
+      if (t) try { if (!box.set(TOWN + id, JSON.stringify(Object.assign(JSON.parse(t), { name })))) return false; } catch (e) { return false; }
+      if (mem[id]) mem[id] = JSON.stringify(Object.assign(JSON.parse(mem[id]), { name }));
+      if (slot && slot.id === id) slot.name = name;
+      if (!box.set(LIST, JSON.stringify(index().map(q => (q.id === id ? Object.assign(q, { name }) : q))))) box.del(LIST); // rebuild from the towns on the next visit
+      return true;
     },
     /* A copy of a town as a file, because clearing a browser, or some browsers by themselves after a while, removes what a page has stored. */
-    townFile(id) { if (slot && !GAME.demo && slot.id === id) save(true); return mem[id] || box.get(TOWN + id); },
-    addTown(text) { // true, or a sentence
-      let j; try { j = JSON.parse(text); if (!j || j.v !== 1 || !j.sim || j.sim.over) throw 0; const s = JSON.stringify(j.sim); if (/<|\\"/.test(s) || j.sim.players.some(p => p.color && !/^#[0-9a-f]{3,8}$/i.test(p.color))) throw 0; /* no save of ours holds markup */ SIM.load(JSON.parse(s)); } catch (e) { return 'That file is not a town from this game, or it comes from a newer version.'; }
-      const m = j.sim.mission; j = { v: 1, id: m && CAMPAIGN.byId(m.id) ? 'mission-' + m.id : newId(), name: m ? '' : String(j.name || newName()).slice(0, 28), saved: Date.now(), sim: j.sim, opts: j.opts || null, cam: j.cam, speed: [1, 1.5, 2, 3].includes(j.speed) ? j.speed : 1 };
-      if (m && (slot && !GAME.demo && slot.id === j.id || box.get(TOWN + j.id))) return 'You already have a save of that mission. Remove it first.';
-      if (!box.set(TOWN + j.id, JSON.stringify(j))) return 'There is no room to save it. Remove an old town first.'; box.set(LIST, JSON.stringify(index().filter(q => q.id !== j.id).concat(about(j, j.saved)))); return true;
+    townFile(id = slot && slot.id) { if (slot && !GAME.demo && slot.id === id) save(true); return mem[id] || box.get(TOWN + id); },
+    worldFile(code = NET.room && NET.room.code) {
+      if (net() && NET.room.code === code) save(true);
+      try {
+        const j = JSON.parse(sharedFile(code)); j.net.room = { code }; // omit the connection token and browser id
+        return JSON.stringify(j);
+      } catch (e) { return null; }
     },
-    townName() { return slot && !GAME.demo ? slot.name : ''; },
+    addTown(text, separate = false) { // true or 'full' as for save, false for a duplicate link, a sentence for a bad file
+      let j; try { j = readFile(text, separate); } catch (e) { return 'That file is not a town from this game, or it comes from a newer version.'; }
+      if (j.net) {
+        const n = j.net, code = n.room.code; if (sharedFile(code) || (net() && NET.room.code === code)) return false;
+        const t = JSON.stringify({ v: 1, saved: n.saved, sim: j.sim, opts: { shared: true }, cam: j.cam, speed: j.speed, net: n });
+        if (box.set(SHARED + code, t)) return true;
+        pending.set(code, t); return 'full';
+      }
+      const m = j.sim.mission; j = { v: 1, id: m && CAMPAIGN.byId(m.id) ? 'mission-' + m.id : newId(), name: m ? '' : cleanName(j.name) || newName(), saved: Date.now(), sim: j.sim, opts: j.opts || null, cam: j.cam, speed: j.speed };
+      if (m && (slot && !GAME.demo && slot.id === j.id || mem[j.id] || box.get(TOWN + j.id))) return 'You already have a save of that mission. Remove it first.';
+      const t = JSON.stringify(j); if (!box.set(TOWN + j.id, t)) { mem[j.id] = t; return 'full'; }
+      box.set(LIST, JSON.stringify(index().filter(q => q.id !== j.id).concat(about(j, j.saved)))); return true;
+    },
+    townName(p = GAME.sim && GAME.sim.me) {
+      if (GAME.demo || !GAME.sim) return '';
+      if (net()) return p === GAME.sim.me ? NET.town : p === 1 - GAME.sim.me ? NET.friendTown : '';
+      return slot && p === GAME.sim.me ? slot.name : '';
+    },
     resign() { // give up: everything falls, and the end screen follows
       const m = GAME.sim; if (!m || GAME.demo || m.over) return;
       for (const b of m.blds.slice()) if (b.p === 0) m.killB(b, -1);
       for (const u of m.units.slice()) if (u.p === 0) m.killU(u, -1);
       m.flush(); m.judge(); GAME.paused = false;
     },
-    quit() { if (GAME.sim && !GAME.demo && !GAME.sim.over) { if (slot && slot.fresh && GAME.sim.tick < 1200) { const id = slot.id; slot = null; GAME.dropTown(id); } else save(true); } // left at once, without a single order: not worth a line in the list
-      if (window.NET) NET.leave(); if (/join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu(); },
+    quit() {
+      save(true); // Even a town left before the first order belongs in the list.
+      if (window.NET) NET.leave(); if (/join=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); GAME.startDemo(); if (has('UI', 'showMenu')) UI.showMenu();
+    },
   };
-  let hosting = null, noRoom = false; const net = () => !!window.NET && NET.active && !GAME.demo;
+  let hosting = null; const net = () => !!window.NET && NET.active && !GAME.demo;
   function makeShared() {
     const o = hosting, f = o.friend || {}, seed = (Math.random() * 1e9 | 0) + 1, all = Object.keys(DATA.PEOPLES), rest = all.filter(k => k !== o.people && k !== f.people), fp = f.people || rest[seed % rest.length], left = all.filter(k => k !== o.people && k !== fp);
     const players = [{ people: o.people, level: null, name: o.name }, { people: fp, level: null, name: f.name || 'Your friend', human: true }];
@@ -133,7 +200,8 @@
     if (kind === 'state' && !NET.role && !GAME.demo && GAME.opts && GAME.opts.shared) GAME.quit(); // turned away
   }
   function restore(j) {
-    use(j.live || SIM.load(j.sim), false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; slot = { id: j.id || newId(), name: j.name || (j.sim && j.sim.mission ? '' : newName()) }; prime(); return true;
+    const s = j.live || SIM.load(j.sim); slot = j.net ? null : { id: j.id || newId(), name: j.name || (s.mission ? '' : newName()) };
+    use(s, false); GAME.opts = j.opts || null; if (j.cam) Object.assign(VIEW.cam, j.cam); GAME.speed = j.speed || 1; prime(); return true;
   }
   function pack() { return { v: 1, id: slot ? slot.id : undefined, name: slot ? slot.name : undefined, saved: Date.now(), sim: GAME.sim.toJSON(), opts: GAME.opts, cam: { x: VIEW.cam.x, y: VIEW.cam.y, z: VIEW.cam.z }, speed: GAME.speed }; }
   // true: stored. 'full': only kept until this page is closed, because the browser has no room or does not allow it.
@@ -141,7 +209,12 @@
     if (broken || !GAME.sim || GAME.demo || GAME.sim.over) return false;
     if (GAME.opts && GAME.opts.shared) { // both people keep a copy
       if (!net()) return false; const me = GAME.sim.me, F = GAME.sim.players[1 - me];
-      try { localStorage.setItem(SHARED + NET.room.code, JSON.stringify(Object.assign(pack(), { net: { room: NET.room, name: NET.name, friend: F.name, me, past: NET.core.past, saved: Date.now() } }))); return true; } catch (e) { if (!noRoom) { noRoom = true; UI.toast('This browser has no room to save the world you share', 'bad'); } return false; }
+      const code = NET.room.code, j = pack();
+      j.net = { room: NET.room, name: NET.name, friend: F.name, town: NET.town, friendTown: NET.friendTown, me, past: NET.core.past, saved: j.saved };
+      const t = JSON.stringify(j);
+      if (box.set(SHARED + code, t)) { pending.delete(code); return true; }
+      if (!pending.has(code)) UI.toast('No room to save this shared world. It will last only until you close this page.', 'bad');
+      pending.set(code, t); return 'full';
     }
     if (!slot) slot = { id: newId(), name: newName() }; const j = pack(), t = JSON.stringify(j);
     if (!box.set(TOWN + slot.id, t)) { mem[slot.id] = t; if (quiet && !noSpace) { noSpace = true; setTimeout(() => UI.toast(GAME.towns().length > 1 ? 'No room to save this game. Remove an old one under Your towns.' : 'This browser does not let the game be saved', 'bad'), 1500); } return 'full'; }
@@ -184,7 +257,10 @@
       if (SOFT[e.e]) { if (e.e === 'voyage' && e.k === 'said') continue; if ((e.p === sim.me || e.e === 'marvel') && AUDIO.event) AUDIO.event({ e: SOFT[e.e], p: sim.me }, e.e === 'thanks' ? .5 : .8, 0, sim.me); continue; }
       if (vol > .02) AUDIO.event(e.e === 'raid' || e.e === 'goal' ? Object.assign({}, e, { e: e.e === 'raid' ? 'wave' : 'tech', p: e.e === 'goal' ? sim.me : e.p }) : e, Math.min(1, vol), pan, sim.me);
     }
-    if (sim.over && !GAME.demo && !sim.told) { sim.told = true; const sh = GAME.opts && GAME.opts.shared; if (!sh && slot) { const id = slot.id; slot = null; GAME.dropTown(id); } if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim); }
+    if (sim.over && !GAME.demo && !sim.told) {
+      sim.told = true; if (slot) GAME.dropTown(slot.id); // Keep the name for the story at the end.
+      if (sim.mission && sim.over.winner === 0) GAME.missionWon(sim); UI.over(sim);
+    }
   }
   let bad = 0;
   function frame(now) {
