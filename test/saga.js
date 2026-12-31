@@ -55,6 +55,26 @@ const half = JSON.stringify(s); run(s, 6);
   for (const m of all) for (const seed of [1, 2, 3]) for (const name of ['Oakhaven', '']) { w.seed = seed; L.m = [[0, 'founded'], [40, ...m]]; const l = SAGA.pages(w, 0, name), q = l.filter(p => p.t === 40), text = l.map(p => p.h + p.x + p.date + (p.notes || []).map(n => n[1]).join()).join(); if ((!q.length && m[1] !== 'golden') || /undefined|NaN|\[object|[{}]|\bnull\b| {2}|\.\.| {1}\./.test(text) || /[.!?] [a-z]/.test(text.replace(/” [a-z]/g, ''))) odd.push([m, text.slice(-160)]); }
   T(`${all.length} moments have words`, !odd.length, odd.slice(0, 4)); }
 
+// Looking back and forth must also turn buildings back and forth, without inventing new stages.
+{
+  const w = world(), tc = PEACE.town(w, 1);
+  const flip = b => w.cmd(b.p, { c: 'turn', id: b.id });
+  const L = w.saga[1]; T('old records need no directions', !L.turns);
+  const h = w.addBld('house', 1, tc.x + 5, tc.y, false);
+  flip(h); w.tick = 20; SAGA.run(w);
+  flip(h); flip(h); flip(tc);
+  w.tick = 40; h.done = true; SAGA.run(w); flip(tc); flip(h);
+  w.tick = 60; h.lv = 2; SAGA.run(w); flip(h);
+  T('initial direction and later turns are recorded once each', JSON.stringify(L.turns[h.id]) === '[1,2,3]' && JSON.stringify(L.turns[tc.id]) === '[1,2]');
+  const g = SAGA.ghost(SIM.load(JSON.stringify(w)), 1), is = (t, a, b) => {
+    g.seek(t); return !!g.ents.get(tc.id).flip === a && !!g.ents.get(h.id)?.flip === b;
+  };
+  T('the film remembers turns, rewinds and keeps growth separate', is(3, false, true) && g.ents.get(h.id).lv === 2 && is(2, false, false) && is(0, false, false) && is(1, true, true) && is(3, false, true));
+  const site = w.addBld('mill', 1, tc.x + 5, tc.y + 3, false);
+  SAGA.run(w); flip(site); w.killB(site, -1); w.flush(); SAGA.run(w);
+  T('a cancelled site leaves no turns in the film', !L.turns[site.id]);
+}
+
 // other kinds of game
 { const c = CAMPAIGN.create({ id: 'embers', level: 'normal' }); run(c, .2); T('a mission has no story of its own', c.saga === null && SIM.load(JSON.stringify(c)).saga === null);
   const w = new SIM.Sim({ map: 'green', size: 'small', seed: 3, players: [{}, { level: 'easy' }] }); run(w, .5); for (const b of w.blds) if (b.p === 0) w.killB(b, -1); for (const u of w.units) if (u.p === 0) w.killU(u, -1); w.flush(); w.judge(); run(w, .2); const l = SAGA.pages(w, 0, 'Oakhaven'), f = SAGA.film(w, 0), g = SAGA.ghost(w, 0); g.seek(f.end); T('a town that falls has a last page, and is last seen standing', l[l.length - 1].kind === 'over' && g.blds.length > 0, [l.map(p => p.kind), g.blds.length]); }

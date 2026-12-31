@@ -86,8 +86,14 @@
     const g = gg, L = []; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.setTransform(E.S / 2, 0, 0, E.S / 2, E.OX / 2, E.OY / 2);
     for (const it of order) {
       const s = it.s, k = it.k === 'f' ? it.e.k : 1, x0 = it.x - s.ax * k, y0 = it.y - s.ay * k, x1 = x0 + s.w * k, y1 = y0 + s.h * k;
+      const flip = it.k === 'b' && it.e.flip;
+      if (flip) { g.save(); g.translate(2 * it.x, 0); g.scale(-1, 1); }
       if (L.some(r => x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1])) { g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; g.drawImage(s.c, x0, y0, s.w * k, s.h * k); }
-      if (it.ga > 0) { const q = it.gl, X = it.x + q.x, Y = it.y + q.y; g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, it.ga); g.drawImage(q.c, X, Y, q.w, q.h); L.push([X, Y, X + q.w, Y + q.h]); }
+      if (it.ga > 0) {
+        const q = it.gl, X = it.x + q.x, Y = it.y + q.y, left = flip ? it.x - q.x - q.w : X;
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, it.ga); g.drawImage(q.c, X, Y, q.w, q.h); L.push([left, Y, left + q.w, Y + q.h]);
+      }
+      if (flip) g.restore();
     }
     bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, bc.width, bc.height); bg.imageSmoothingQuality = 'high'; bg.drawImage(gc, 0, 0, bc.width, bc.height);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .9; ctx.drawImage(gc, 0, 0, w * 2, h * 2); ctx.globalAlpha = .55; ctx.drawImage(bc, 0, 0, w * 2, h * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // once sharp, once as a soft halo

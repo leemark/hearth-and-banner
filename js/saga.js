@@ -7,12 +7,13 @@
    sim.saga = { [person]: L } (null in a mission), and all times in it are whole seconds of play:
      old    when the writing began, in a town saved before December 27th 2026; what came before is worked out (see `recall`)
      b      buildings [id, type, x, y, placed, finished (-1 not yet), gone (0 still standing), ...times it grew or got a stage]
+     turns  optional lists of seconds by building id. Each entry reverses the picture, including a turn at placement
      m      moments [second, kind, ...facts], in order; TELL below has the words for each kind
      cut    trees and mines that are used up, road  road tiles that were laid or taken up (each entry changes it over).
             Both are flat lists of places, and a negative number -(t + 1) says that what follows happened at second t
      rail   the same for railway track (missing in towns saved before the Age of Steam)
      pop    how many of FOLK have been reached
-   Writing: begin, run (once a second), hear (events), cut. Reading: pages (the book), ghost (the town at any second), film. */
+   Writing: begin, run (once a second), hear (events), cut, turn. Reading: pages (the book), ghost (the town at any second), film. */
 (function (root) {
   const inNode = typeof module !== 'undefined';
   const D = root.DATA || require('./data.js');
@@ -33,6 +34,18 @@
   const grown = b => (b.stage ? b.stage - 1 : (b.lv || 1) - 1);
   const blank = () => ({ b: [], m: [], cut: [], road: [], pop: 0 });
 
+  function noteTurn(L, id, t) { // two turns in the same second cancel out, even with the clock stopped
+    if (!L.turns) L.turns = {};
+    const a = L.turns[id] || (L.turns[id] = []);
+    if (a[a.length - 1] === t) a.pop(); else a.push(t);
+    if (!a.length) delete L.turns[id];
+  }
+  function turn(s, b) {
+    const L = s.saga[b.p];
+    if (L && mind(s, L).by.has(b.id)) noteTurn(L, b.id, now(s)); // look records the initial direction when the site first appears
+  }
+  function forget(L, r) { L.b.splice(L.b.indexOf(r), 1); if (L.turns) delete L.turns[r[0]]; }
+
   function begin(s) { // a new world
     s.saga = {}; for (const P of s.seers()) { const L = s.saga[P.p] = blank(); L.m.push([0, 'founded']); look(s, P.p, L, 0); }
   }
@@ -40,12 +53,12 @@
     const M = mind(s, L); let n = 0;
     for (const b of s.blds) {
       if (b.p !== p || b.dead) continue; n++; let r = M.by.get(b.id);
-      if (!r) { r = [b.id, b.t, b.x, b.y, t, -1, 0]; L.b.push(r); M.by.set(b.id, r); }
+      if (!r) { r = [b.id, b.t, b.x, b.y, t, -1, 0]; L.b.push(r); M.by.set(b.id, r); if (b.flip) noteTurn(L, b.id, t); }
       if (b.done && r[5] < 0) { r[5] = t; const B = BUILDINGS[b.t]; if (t && !B.marvel && !B.project && !B.wall && b.t !== 'gate' && !L.m.some(m => m[1] === 'first' && m[2] === b.t)) L.m.push([t, 'first', b.t, b.id]); }
       if (b.done) for (let g = grown(b); r.length - 7 < g;) r.push(t);
     }
-    if (n < M.by.size) for (const [id, r] of M.by) { const b = s.ents.get(id); if (b && !b.dead) continue; M.by.delete(id); if (r[5] < 0) L.b.splice(L.b.indexOf(r), 1); else r[6] = Math.max(1, t); }
-    if (L.b.length > MANY) { const i = L.b.findIndex(r => r[6]); if (i >= 0) L.b.splice(i, 1); } // a long war: forget the oldest ruins
+    if (n < M.by.size) for (const [id, r] of M.by) { const b = s.ents.get(id); if (b && !b.dead) continue; M.by.delete(id); if (r[5] < 0) forget(L, r); else r[6] = Math.max(1, t); }
+    if (L.b.length > MANY) { const r = L.b.find(r => r[6]); if (r) forget(L, r); } // a long war: forget the oldest ruins
     if (M.V !== s.roadV) { M.V = s.roadV; let any = 0; for (let i = 0; i < s.road.length; i++) { const on = s.road[i] === p + 1 ? 1 : 0; if (on === M.road[i]) continue; if (!any++) stamp(L, 'road', t); L.road.push(i); M.road[i] = on; if (on && !L.m.some(m => m[1] === 'road')) L.m.push([t, 'road', i]); } }
     if (M.R !== s.railV) { M.R = s.railV; let any = 0; for (let i = 0; i < s.rail.length; i++) { const on = s.rail[i] === p + 1 ? 1 : 0; if (on === M.rail[i]) continue; if (!L.rail) L.rail = []; if (!any++) stamp(L, 'rail', t); L.rail.push(i); M.rail[i] = on; if (on && !L.m.some(m => m[1] === 'rail')) L.m.push([t, 'rail', i]); } }
     if (L.pop < FOLK.length && s.players[p].pop >= FOLK[L.pop]) L.m.push([t, 'folk', FOLK[L.pop++]]);
@@ -88,6 +101,7 @@
       const p = P.p, L = s.saga[p] = blank(), own = s.blds.filter(b => b.p === p && !b.dead).sort((a, b) => a.id - b.id), a = own.length ? own[0].id : 1, when = id => { const k = Math.max(0, Math.min(1, (id - a) / Math.max(1, s.nid - a))); return Math.round(T * k * k * Math.sqrt(k)); }; // early days make many new things, late ones few
       L.old = T; const G = [[0, 'founded']]; let age = 1, tc = own.find(b => b.t === 'tc') || own[0];
       for (const b of own) {
+        if (b.flip) noteTurn(L, b.id, when(b.id));
         const t = when(b.id), d = b.done ? (t ? Math.min(T, t + 20) : 0) : -1, r = [b.id, b.t, b.x, b.y, t, d, 0], n = b.done ? grown(b) : 0, B = BUILDINGS[b.t]; for (let i = 1; i <= n; i++) r.push(Math.round(d + (T - d) * i / (n + 1))); L.b.push(r); if (d < 0) continue;
         while (b.t !== 'tc' && age < Math.min(P.age, B.age || 1)) G.push([Math.max(0, t - 5), 'age', ++age, '~']);
         if (B.marvel) G.push([d, 'marvel', b.t, b.id, '~']); else if (B.project) { for (let i = 0; i <= n; i++) G.push([i ? r[6 + i] : d, 'stage', b.t, i + 1, b.id, '~']); } else if (d && !B.wall && b.t !== 'gate' && !G.some(m => m[1] === 'first' && m[2] === b.t)) G.push([d, 'first', b.t, b.id, '~']);
@@ -246,6 +260,8 @@
         if (r[4] > to || (r[6] && r[6] <= to)) { if (fwd && r[6] && was.has(r[0])) news.push(['gone', objs.get(r[0])]); continue; }
         let b = objs.get(r[0]); if (!b) { const real = s.ents.get(r[0]); objs.set(r[0], b = { id: r[0], k: 'b', t: r[1], p, x: r[2], y: r[3], sz: BUILDINGS[r[1]].sz, hp: 1e9, queue: [], rally: null, seen: 255, nb: 0, done: false, prog: 0, last: real && !real.done ? real.prog : 0 }); }
         const done = r[5] >= 0 && r[5] <= to; let n = 0; for (let i = 7; i < r.length; i++) if (r[i] <= to) n++;
+        const turns = L.turns?.[b.id];
+        if (turns) { let i = 0; while (i < turns.length && turns[i] <= to) i++; b.flip = i % 2 === 1; }
         if (fwd && done && !b.done) news.push(['built', b]); else if (fwd && done && b.n < n) news.push(['grown', b]);
         b.done = done; b.n = n; b.prog = done ? 1 : r[5] >= 0 ? Math.max(.05, (to - r[4]) / Math.max(1, r[5] - r[4])) : b.last; if (BUILDINGS[b.t].project) b.stage = done ? n + 1 : 0; else if (b.t === 'house') b.lv = n + 1; blds.push(b); on.set(b.id, b);
       }
@@ -271,6 +287,6 @@
     return { end, secs: Math.round(Math.max(16, Math.min(75, 12 + n * .42))), at, back, marks: P.map(q => ({ k: back(q.t), t: q.t, h: q.h, date: q.date })) };
   }
 
-  const API = { begin, run, hear, cut, recall, pages, ghost, film, date, clock, tally, sky, TELL, FIRST, HEAR };
+  const API = { begin, run, hear, cut, turn, recall, pages, ghost, film, date, clock, tally, sky, TELL, FIRST, HEAR };
   root.SAGA = API; if (inNode) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

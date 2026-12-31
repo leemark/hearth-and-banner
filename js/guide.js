@@ -227,6 +227,8 @@ Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fin
 | \`L\` | The chart: ships, unknown lands and what they brought home, in a peaceful game |
 | \`.\` and \`,\` | Next idle villager, next idle soldier. With \`Shift\`, all of them |
 | \`H\` | Town centre |
+| \`R\` while placing | [[building|Turn the building preview]] |
+| \`X\` with one building selected | [[building|Turn it in place]] |
 | \`G\` | Town bell, unless a button on show uses G |
 | \`Space\` | Jumps to the last alert |
 | \`P\` | Pause |
@@ -282,12 +284,14 @@ Everyone except your Captain takes one place. The number beside the house icon s
 **No room for more people** means training waits until you build a house.
 - In a peaceful game, homes in a good spot [[homes|grow into townhouses and manors]], which have room for ${HOMES[2].pop} and ${HOMES[3].pop} more.
 In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
-    { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several', t: `
+    { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several rotate a building rotation turn building flip face facing direction mirror', t: `
 1. Select one or more villagers.
 2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders, and **Great projects** (\`X\`) has the landmarks built in stages. **Fine places**, on the Town page, has what [[fine|gold alone]] can buy. From the ${AGES[5]} on, **Age of Steam** has engines, railways and factories.
-3. Pick a building, then click the map. Green ground is fine, red is not.
+3. Pick a building. Press **Turn** (\`R\`) to see it face the other way. Click or tap green ground to place it. On a phone you can slide to aim.
+- To change it later, select one of your buildings and press **Turn building** (\`X\`, the two curved arrows). You can even turn a foundation. It costs nothing and work carries on.
+- The two directions use the same ground. Both players see the turn and it stays in your save. Walls and gates line up by themselves.
 - **Faster:** send more villagers. Five build about three and a half times as fast as one.
-- **Several of the same:** hold \`Shift\` while you place them.
+- **Several of the same:** hold \`Shift\` while you place them. Each keeps the direction you chose until you turn the preview again.
 - **Walls:** drag to draw a line.
 - **Repair:** select villagers and {rc} the damaged building, or press **Help build or repair** (\`E\`). Repairs cost a little of what it was built from.
 - **Remove:** select it and press **Delete** twice. You only get something back if it was not finished.

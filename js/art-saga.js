@@ -61,7 +61,7 @@
     // everything that stands there is listed first, because another picture may move the ghost while this one is being painted
     const snow = !!look && look.roof > .5, sprite = b => tryIt(() => root.ART_BUILDINGS.get(artOf(b), col, age, { prog: b.done ? 1 : Math.min(.99, b.prog), seed: b.id, food: 1, nb: wall(b), snow })), near = (X, Y) => X > x0 - 200 && X < x1 + 200 && Y > y0 - 200 && Y < y1 + 260;
     const own = new Set(g.blds.filter(b => D.BUILDINGS[b.t].wall || b.t === 'gate').flatMap(b => { const l = []; for (let j = 0; j < b.sz; j++) for (let i = 0; i < b.sz; i++) l.push((b.y + j) * g.W + b.x + i); return l; })), wall = b => (D.BUILDINGS[b.t].wall || b.t === 'gate' ? [[-1, 0], [1, 0], [0, -1], [0, 1]].reduce((m, d, i) => m | (own.has((b.y + d[1]) * g.W + b.x + d[0]) ? 1 << i : 0), 0) : 0);
-    const flat = [], up = []; for (const b of g.blds) { const X = isoX(b.x, b.y), Y = isoY(b.x, b.y); if (!near(X, Y)) continue; const s = sprite(b); if (s) (D.BUILDINGS[b.t].walk ? flat : up).push({ s, X, Y, d: b.x + b.y + b.sz, b }); }
+    const flat = [], up = []; for (const b of g.blds) { const X = isoX(b.x, b.y), Y = isoY(b.x, b.y); if (!near(X, Y)) continue; const s = sprite(b); if (s) (D.BUILDINGS[b.t].walk ? flat : up).push({ s, X, Y, d: b.x + b.y + b.sz, b, flip: b.flip }); }
     const F = g.fogs[me]; for (const n of g.nodes) { const x = n.x + .5, y = n.y + .5, X = isoX(x, y), Y = isoY(x, y); if (!near(X, Y) || (!g.revealed && F && !F[n.y * g.W + n.x])) continue; const s = tryIt(() => root.ART_TERRAIN.node(g, n, look)); if (s) up.push({ s, X, Y, d: x + y, tree: n.t === 'tree' }); }
     for (const e of g.sites) { const X = isoX(e.x, e.y), Y = isoY(e.x, e.y); if (!near(X, Y) || !(e.seen & 1 << me)) continue; if (e.box) { const s = tryIt(() => root.ART_BUILDINGS.bridge(e.ax, e.box[2] - e.box[0], e.box[3] - e.box[1], 1)); if (s) flat.push({ s, X: isoX(e.box[0], e.box[1]), Y: isoY(e.box[0], e.box[1]) }); } else { const s = tryIt(() => root.ART_BUILDINGS.site(e.t, e.owner >= 0 && g.players[e.owner] ? g.players[e.owner].color : null, e.done)); if (s) up.push({ s, X, Y, d: e.x + e.y }); } }
     if (pic.fair) for (const [i, j] of [[-1.5, 1.6], [1.6, -1.5]]) { const x = V.on.x + V.on.sz + i, y = V.on.y + V.on.sz + j, s = tryIt(() => root.ART_BUILDINGS.site('tables', null, false)); if (s) up.push({ s, X: isoX(x, y), Y: isoY(x, y), d: x + y - 1 }); }
@@ -72,11 +72,17 @@
     q.fillStyle = '#e9d8b4'; q.fillRect(0, 0, w, h); q.imageSmoothingQuality = 'high';
     for (let cy = Math.floor(y0 / CH); cy <= Math.floor(y1 / CH); cy++) for (let cx = Math.floor(x0 / CH); cx <= Math.floor(x1 / CH); cx++) { let p = piece(g, look, cx, cy); if (p === undefined) { p = piece(g, look, cx, cy, true); yield; } if (p) { base(); q.drawImage(p, cx * CH, cy * CH, CH + 1, CH + 1); } }
     base(); const draw = (s, X, Y, k = 1) => q.drawImage(s.c, X - s.ax * k, Y - s.ay * k, s.w * k, s.h * k);
-    for (const [s, X, Y] of R) if (s) draw(s, X, Y); for (const o of flat) draw(o.s, o.X, o.Y); yield;
+    const drawItem = (o, light) => {
+      if (o.flip) { q.save(); q.translate(2 * o.X, 0); q.scale(-1, 1); }
+      if (light) q.drawImage(light.c, o.X + light.x, o.Y + light.y, light.w, light.h);
+      else draw(o.s, o.X, o.Y, o.k);
+      if (o.flip) q.restore();
+    };
+    for (const [s, X, Y] of R) if (s) draw(s, X, Y); for (const o of flat) drawItem(o); yield;
     q.fillStyle = 'rgba(34,14,30,.24)'; q.beginPath(); for (const o of up) { if (o.b) { const b = o.b, H = Math.min(3, (tryIt(() => root.ART_BUILDINGS.shadow(artOf(b))) || 1)) * 15, p = [[b.x, b.y], [b.x + b.sz, b.y], [b.x + b.sz, b.y + b.sz], [b.x, b.y + b.sz]].map(a => [isoX(a[0], a[1]), isoY(a[0], a[1])]); q.moveTo(p[0][0], p[0][1]); q.lineTo(p[1][0] + H, p[1][1] + H * .1); q.lineTo(p[2][0] + H, p[2][1] + H * .1); q.lineTo(p[2][0], p[2][1]); q.lineTo(p[3][0], p[3][1]); q.closePath(); } else { const a = o.man ? 10 : o.tree ? 20 : 17, k = o.k || 1; q.moveTo(o.X + 5 + a * k, o.Y); q.ellipse(o.X + 5, o.Y + 1, a * k, a * k * .38, 0, 0, 7); } } q.fill();
-    for (const o of up) draw(o.s, o.X, o.Y, o.k); yield;
+    for (const o of up) drawItem(o); yield;
     q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = `rgb(${K.amb.map(v => v * 255 | 0).join()})`; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'source-over';
-    if (K.dark > .1 && root.ART_BUILDINGS.glow) { base(); q.globalCompositeOperation = 'lighter'; q.globalAlpha = Math.min(1, K.dark * 1.2); for (const o of up) if (o.b && o.b.done && !D.BUILDINGS[o.b.t].wall) { const l = tryIt(() => root.ART_BUILDINGS.glow(artOf(o.b), col, age, { seed: o.b.id })); if (l) q.drawImage(l.c, o.X + l.x, o.Y + l.y, l.w, l.h); } q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; }
+    if (K.dark > .1 && root.ART_BUILDINGS.glow) { base(); q.globalCompositeOperation = 'lighter'; q.globalAlpha = Math.min(1, K.dark * 1.2); for (const o of up) if (o.b && o.b.done && !D.BUILDINGS[o.b.t].wall) { const l = tryIt(() => root.ART_BUILDINGS.glow(artOf(o.b), col, age, { seed: o.b.id })); if (l) drawItem(o, l); } q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; }
     if (K.snow > .1) { q.setTransform(1, 0, 0, 1, 0, 0); const r = rnd(seed); q.fillStyle = 'rgba(255,255,255,.85)'; q.beginPath(); for (let i = 0; i < 130; i++) { const x = r() * w, y = r() * h, a = (1 + r() * 2.2) * h / 500; q.moveTo(x + a, y); q.arc(x, y, a, 0, 7); } q.fill(); }
     finish();
     function finish() { // toned a little toward the paper, then cut out with the brush

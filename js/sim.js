@@ -326,6 +326,7 @@
       }
       return null;
     }
+    canTurn(t) { return !!BUILDINGS[t] && !BUILDINGS[t].wall && t !== 'gate'; } // walls and gates join their neighbours
     whyNot(p, t, x, y) { // canPlace said no: a sentence for the player
       const B = BUILDINGS[t], sz = B.sz, W = this.W, F = this.fogs[p] || this.fogs[0], no = 'Cannot build there. '; x |= 0; y |= 0;
       if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return no + 'It is the edge of the land';
@@ -525,10 +526,19 @@
           const c = this.costOf('b', o.t, p), m = this.missing(p, c); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase();
           if (o.t === 'gate') { const w = this.ents.get(this.bldAt[o.y * this.W + o.x]); if (w) { this.stampB(w, false); this.drop(w); } }
           this.pay(p, c); const b = this.addBld(o.t, p, o.x, o.y, false); if (c !== BUILDINGS[o.t].cost) b.paid = c.g;
+          if (o.flip === true && this.canTurn(b.t)) b.flip = true;
           if (!BUILDINGS[o.t].walk) for (const u of this.units) if (u.x >= b.x && u.x < b.x + b.sz && u.y >= b.y && u.y < b.y + b.sz) { const f = this.nearFree(u.x, u.y, u.p); if (f) { u.x = f[0]; u.y = f[1]; u.path = null; } }
           if (b.sz === 1) for (const n of this.animals) if (!n.dead && n.x >= b.x && n.x < b.x + 1 && n.y >= b.y && n.y < b.y + 1) { const f = this.nearFree(n.x, n.y, -1); if (f) { n.x = n.tx = f[0]; n.y = n.ty = f[1]; } } // sheep step aside for walls
           this.emit('placed', { t: b.t, x: b.x, y: b.y, sz: b.sz, p, id: b.id });
           for (const u of vil) this.give(u, { t: 'build', id: b.id, prev: this.prevJob(u) }, o.q);
+          return true;
+        }
+        case 'turn': {
+          const b = this.ents.get(o.id);
+          if (!b || b.dead || b.k !== 'b' || b.p !== p) return 'Choose one of your own buildings';
+          if (!this.canTurn(b.t)) return 'Walls and gates line up by themselves';
+          if (b.flip) delete b.flip; else b.flip = true;
+          if (this.saga) getSaga().turn(this, b);
           return true;
         }
         case 'help': {
@@ -1016,7 +1026,7 @@
       const str = JSON.stringify([this.peace.council, this.units.filter(u => u.ord?.t === 'civic').map(u => [u.id, u.ord.job, u.ord.id])]);
       for (let i = 0; i < str.length; i++) add(str.charCodeAt(i));
     }
-    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.lv) add(b.lv); if (b.stage) { add(b.stage); add(b.step); } if (b.crates) add(b.crates); if (b.sea) add(b.sea); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
+    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.flip) add(-b.id); if (b.lv) add(b.lv); if (b.stage) { add(b.stage); add(b.step); } if (b.crates) add(b.crates); if (b.sea) add(b.sea); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
   };
   const SIM = { Sim, DT, load: Sim.load };
   if (inNode) module.exports = SIM; else root.SIM = SIM;

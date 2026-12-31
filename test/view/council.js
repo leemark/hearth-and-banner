@@ -86,6 +86,12 @@ let browser;
       assert.deepEqual(x, y); assert.equal(await a.evaluate(() => NET.core.fixes), 0);
     }
   };
+  const turned = () => both.map((_, i) => j.blds.find(b => b.p === i && b.t === 'tc').id);
+  await each(p => p.keyboard.press('h'));
+  const turn = '#grid [aria-label="Turn building"]';
+  await a.click(turn); if (b) await b.tap(turn);
+  await each(p => p.waitForFunction(ids => ids.every(i => GAME.sim.ents.get(i).flip), turned()));
+  await allTheSame(); console.log('ok   Turned the existing town centres on pause');
   await a.click('#realm .wc-enter');
   if (b) { await b.tap('#b-menu'); await b.tap('[data-a=council]'); }
   await each(async (p, i) => {
@@ -135,7 +141,8 @@ let browser;
     await a.waitForFunction(() => window.GAME && (NET.active || GAME.demo));
     if (await a.evaluate(() => GAME.demo)) await a.click('#t-shared');
     await Promise.all([play(a), b.waitForFunction(() => NET.state === 'playing' && NET.core.live)]);
-    await allTheSame(); console.log('ok   Reconnected with active work and the same ledger');
+    await allTheSame(); assert(await a.evaluate(ids => ids.every(i => GAME.sim.ents.get(i).flip), turned()));
+    console.log('ok   Reconnected with active work, building directions and the same ledger');
   }
   await owner.evaluate(() => { GAME.setSpeed(3); GAME.pause(false, true); });
   await each(p => p.waitForFunction(() => GAME.sim.peace.council.towns.every(t => t.visitors > 0) && GAME.sim.peace.council.towns[0].stock.w > 0, null, { timeout: 120000 }));
@@ -146,11 +153,13 @@ let browser;
     await host.setInputFiles('#dialog input[type=file]', { name: 'Town.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await host.click('.shared [data-open]'); await host.waitForFunction(() => NET.resting);
     const f = JSON.parse(text);
+    assert.deepEqual(await host.evaluate(ids => ids.map(id => !!GAME.sim.ents.get(id).flip), turned()), turned().map(() => !!i));
     assert.deepEqual(await host.evaluate(() => [GAME.sim.tick, GAME.sim.me, NET.room.code, GAME.sim.peace.council || null]), [f.sim.tick, f.net.me, code, f.sim.peace.council || null]);
     if (live && i) {
       await host.waitForFunction(() => NET.state === 'waiting');
       const freshSeat = await open(await host.inputValue('.lnk input'), phone); await freshSeat.tap('[data-go]');
       await Promise.all([play(host), play(freshSeat)]);
+      assert(await freshSeat.evaluate(ids => ids.every(i => GAME.sim.ents.get(i).flip), turned()));
       assert.deepEqual(await freshSeat.evaluate(() => [GAME.sim.me, GAME.townName(), GAME.townName(1), GAME.sim.peace.council.won, NET.core.fixes]), [0, 'Linden & Lake', 'Juniper Vale', 1, 0]);
       await freshSeat.context().close();
     }
