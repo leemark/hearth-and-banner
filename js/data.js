@@ -196,6 +196,32 @@
   const ROAD = { n: 'Road', cost: { w: 2 }, speed: 1.25, max: 60 }; // cost of one tile, how much faster people walk on it, longest stretch drawn at once
   // Friendship points and time in game seconds. The two people can earn an alliance without waiting for stories.
   const FRIENDSHIP = { visit: .6, sharedVisit: 2, roadEvery: 30, gift: 4, help: 8, giftWait: 60, askWait: 360, askExtra: 120, storyWait: 180, storyExtra: 60, gap: 120, quiet: 60 };
+  // The World Council. Times in game seconds. Each town builds its own half at its town centre.
+  const COUNCIL = {
+    age: 2, prize: 60, history: 6, crew: 3, hands: 6, batch: 20, keep: 200, interval: 60, loads: [50, 100, 200],
+    fields: {
+      w: { n: 'Coppice', at: 'lumber', amt: 10, d: 'Cut the tall stems and let fresh shoots grow from the roots.' },
+      f: { n: 'Orchard', at: 'mill', amt: 12, d: 'Tend fruit trees beside the mill. There is a new crop every harvest.' },
+      s: { n: 'Stone yard', at: 'mine', amt: 7, d: 'Crush offcuts and cast new blocks at the mining camp.' },
+      g: { n: 'Deep mine', at: 'mine', amt: 6, d: 'Follow the seam underground, even after the surface vein has gone.' },
+    },
+    works: {
+      gate: { n: 'Merchants’ Gate', parts: ['Paved approach', 'Stone arch', 'Golden scales'], d: 'Raise a trading arch at each town centre.', gain: 'more gold on trader routes', bonus: 10 },
+      glass: { n: 'Glass Arboretum', parts: ['Terraces', 'Iron ribs', 'Glass canopy'], d: 'Grow a nursery under glass in each town.', gain: 'extra goods per worker each harvest', bonus: 2 },
+      spire: { n: 'Lantern Spires', parts: ['Tower footings', 'Belfries', 'Signal lights'], d: 'Guide travellers home with a chain of lights.', gain: 'extra visitors in each party', bonus: 2 },
+    },
+    stages: [
+      { age: 3, cost: { f: 600, g: 200 }, work: 120 },
+      { age: 4, cost: { f: 1800, g: 550, w: 120 }, work: 300 },
+      { age: 5, cost: { f: 4000, g: 1100, s: 150 }, work: 540 },
+    ],
+    holidays: {
+      lanterns: { n: 'Festival of a Thousand Lanterns', ic: 'light', cost: { f: 500, g: 150 }, extra: 5, d: 'A procession of lights draws the biggest crowds.' },
+      harvest: { n: 'Harvest Home', ic: 'grain', cost: { f: 1200 }, extra: 2, d: 'Share the harvest. Your renewable fields yield twice as much.' },
+      arts: { n: 'Travelling Exhibition', ic: 'book', cost: { f: 300, g: 300 }, extra: 2, d: 'The guilds exhibit their finest work. Guests spend twice as much.' },
+    },
+    party: 4, fare: 4, every: 20, time: 120, together: 4, attraction: 8,
+  };
   const CITY_MENU = ['garden', 'fountain', 'statue', 'library', 'archive', 'orchard', 'exchange', 'observatory', 'wonder', 'coffee', 'glasshouse', 'opera'];
 
   // Discoveries of a peaceful game. tier = age that allows it (one more than the last age: only what it needs), row = place in the tree, cost = knowledge.
@@ -408,6 +434,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, FRIENDSHIP, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, FRIENDSHIP, COUNCIL, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

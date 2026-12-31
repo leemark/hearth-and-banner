@@ -8,6 +8,7 @@
   const D = root.DATA || require('./data.js');
   const { UNITS, BUILDINGS, TECHS, DISC, SPELLS, PERKS, SITES, PEOPLES, MAPS, AGES, RES, RES_NAME, CHEAT, HERO_XP, CHARMS, BOOKS, BOONS, STORY_XP, HOMES, HOME_KEEP, ROAD, FRIENDSHIP: BOND, PROJECTS, PROJECT_MENU, PROJECT_REACH, PROJECT_FAME, FEAST, FINE_MENU, SHOW, VOYAGE, CRATES, CREW, LANDS, FINDS, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU } = D; // BOOKS: what scholars write in libraries, in versions that have them
 
+  const C = D.COUNCIL;
   const SKY = root.SKY || require('./sky.js');
   const ST = root.STORIES || (inNode ? require('./stories.js') : null);
 
@@ -158,6 +159,7 @@ Reach any one of these nine. You can keep building afterwards and go for the res
 - **The edge of the map:** chart all nine lands across the sea on [[voyages|great voyages]].
 - **The fairest town of all:** build every kind of [[fine|fine place]], nine of them.
 - **The whole world came:** hold a [[fair|World’s Fair]] in the ${AGES[6]}.
+Open the [[council|World Council]] for new plans after every victory.
 ## Conquest
 Defeat every rival, or build the [[b-wonder|Wonder]] in the ${AGES[4]} and hold it for four minutes. A rival can win with a Wonder too. Or open a [[fair|World’s Fair]] in the ${AGES[6]} and hold it for ${FAIR.open / 60} minutes.
 ## Last stand
@@ -220,6 +222,7 @@ Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fin
 | \`U\` \`I\` \`O\` | War cry, Earthbreaker, Hearthlight |
 | \`K\` | Discoveries, in a peaceful game |
 | \`N\` | Your realm: neighbours, renown, ways to win |
+| \`Shift + N\` | [[council|World Council]] |
 | \`J\` | The story of your town |
 | \`L\` | The chart: ships, unknown lands and what they brought home, in a peaceful game |
 | \`.\` and \`,\` | Next idle villager, next idle soldier. With \`Shift\`, all of them |
@@ -254,7 +257,7 @@ Select villagers and {rc} what they should gather. They carry it to the nearest 
 | Wood | Trees | ${B('lumber')} |
 | Gold | Gold veins | ${B('mine')} |
 | Stone | Stone outcrops | ${B('mine')} |
-The town centre takes everything.
+The town centre takes everything. Running out of wood or stone in a peaceful game? Try [[council-land|renewable resources]].
 ## Getting more
 - Build the drop-off right beside what you gather. Short walks matter most.
 - Train more villagers.
@@ -334,8 +337,47 @@ A good order of things:
 4. Move to the ${AGES[2]}, build a market and start a [[trade|trade route]].
 5. Put gardens, a fountain, a chapel and a library among your houses for [[comforts|happy homes]], and [[roads|lay roads]] so that they can [[homes|grow]].
 6. Move on to the ${AGES[3]} and raise your first [[wonders|wonder]], or begin a [[projects|great project]].
-Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|nine ways to win]]. Pick the one you enjoy.
+Neighbours also tell you [[stories|stories]] and ask what you would do. There are [[win|nine ways to win]]. Pick the one you enjoy. For adventures together, open the [[council|World Council]].
 Wolves and bandits still sit out in the wild, but they never come to your town, and they leave villagers and traders alone.` },
+    { id: 'council', g: 'peace', n: 'The World Council', ask: 'What can we do after winning?', k: 'world council plans cooperative adventures co-op joint goals endless after winning keep playing endgame objectives multiplayer proposals vote', t: `
+Open **World Council** from the menu or your realm (\`N\`), or press \`Shift + N\`. Your old town can join in. In a shared world both of you should refresh before reopening the same link.
+## Pick a plan
+1. Reach the ${AGES[C.age]}. If you play together, both towns must reach it and [[meet|find each other]].
+2. Open **Plans**. Look for your town’s name on each card. **Other plans** draws a fresh set for everyone. You can ask as often as you like.
+3. Press **Propose**. Your friend can **Agree and begin** or **Pass**. Alone, press **Begin** and do both jobs yourself.
+4. Once you agree, work on your part. The bars show what each of you has done. A ship must come home, a trader must reach the other town and a scholar must be studying, not writing a book.
+Finish both jobs for ${C.prize} [[renown|renown]] and a [[council-festivals|free festival]] each. Three fresh plans take their place, even after all [[win|nine victories]].
+There is no time limit. If you change your minds, press **Suggest a change**. You keep your progress unless both of you agree to set the plan aside.
+## While you work
+Try a [[council-works|shared landmark]], renew your [[council-land|supplies]], welcome [[council-festivals|visitors]] or set up a [[agreement|trade agreement]]. All of these work without a plan too.` },
+    { id: 'council-works', g: 'peace', n: 'World projects', ask: 'What can we build together?', k: 'world projects shared landmarks joint construction council builders fund share merchants gate glass arboretum lantern spires', t: `
+Open the [[council|World Council]] and choose **Projects**. Each landmark grows on the town centre you already have. There is no need to make room.
+1. **Fund your share** pays for your side of this stage. Your friend pays for their own side. The price below is for each town.
+2. Send up to ${C.hands} builders. Villagers with no orders go first, then nearby gatherers. **Recall** brings them back without losing work.
+3. When your part is ready the builders go back to their old work. Finish both sides to earn the benefit and open the next stage. In a solo game your side is enough.
+| Stage | Age | Goods |
+${C.stages.map((st, i) => row(i + 1, AGES[st.age], cost(st.cost))).join('\n')}
+## Each stage adds
+${Object.values(C.works).map((t, i) => '- **' + t.n + '** gives ' + t.bonus + (i ? ' ' : '% ') + t.gain + '.').join('\n')}
+These landmarks are separate from the [[projects|great projects]] that win Works of a lifetime.` },
+    { id: 'council-land', g: 'peace', n: 'Renewable resources', ask: 'What if I run out of trees or stone?', k: 'renewable wood food stone gold resources supplies exhausted mines deep mine stone yard coppice orchard land no trees left regrow', t: `
+From the ${AGES[C.age]}, choose **Land** at the [[council|World Council]]. **Send** assigns a villager to a site. Press the building name to see where they work. You can send up to ${C.crew} to each job.
+| Job | Place | Every ${C.batch} seconds per worker |
+${Object.entries(C.fields).map(([r, t]) => row(t.n, B(t.at) + (r === 'w' ? ' or town centre' : ''), cost({ [r]: t.amt }))).join('\n')}
+Time counts once your villagers arrive. They share the work on each batch and carry on until you **Recall** them or give them other orders. No trees or surface deposits are needed. Start at the town centre if you need wood for your first camp.
+The [[council-works|Glass Arboretum]] improves every harvest. [[council-festivals|Harvest Home]] doubles your town’s yield for a while.` },
+    { id: 'council-festivals', g: 'peace', n: 'Festivals and tourism', ask: 'How do I invite visitors?', k: 'festivals tourism visitors tourists celebration council gates guests lanterns harvest home travelling exhibition free festival', t: `
+Choose **Festivals** at the [[council|World Council]] from the ${AGES[C.age]}. **Open gates** welcomes a group every ${C.every} seconds. Each guest brings ${C.fare} gold and a little renown. Different [[fine|fine places]], [[wonders|wonders]], [[projects|great projects]] and the [[fair|World’s Fair]] draw more guests, up to ${C.attraction} extra.
+## Host a festival
+Choose one to open your gates for a celebration lasting ${C.time / 60} minutes. Finish a council plan to cover the cost of your next one.
+${Object.values(C.holidays).map(t => '- **' + t.n + '** (' + cost(t.cost) + '). ' + t.d).join('\n')}
+If you and a friend hold **different** festivals at the same time, each group brings ${C.together} more guests to each town. Afterwards the visitors keep coming. Press **Close gates** to stop the visits.` },
+    { id: 'agreement', g: 'peace', n: 'Trade agreements', ask: 'How do we exchange goods regularly?', k: 'trade agreement standing orders deliveries swap barter exchange resources supplies share loads regular automatic reserve pause council', t: `
+1. [[meet|Meet]] the other town and build a [[b-market|market]] each. Open **Trade** in the [[council|World Council]].
+2. Choose what to send and receive, in loads of ${or(C.loads)}. Choose five exchanges or **Until cancelled**. **Send offer** lets your friend check their side and accept or decline.
+3. Join your markets or town centres by [[roads|road]] or send a [[trade|trader]]. The first load is ready after ${C.interval} seconds. A trader visit can deliver it in either direction.
+Each exchange takes place in full. If either town would have less than ${C.keep} of the goods it sends, both keep their supplies until there is enough. At most one exchange takes place every ${C.interval} seconds.
+Either of you can pause, resume or end the agreement. If both pause, both have to resume. A single agreement runs at a time. In a solo game, a computer [[friends|ally]] will trade five equal loads.` },
     { id: 'wonders', g: 'peace', n: 'Building wonders', ask: 'How do I build a wonder?', live: 'wonders', k: 'wonder wonders marvel great archive orchard exchange star tower observatory glass garden opera three wonders city of wonders', t: `
 Wonders are the largest buildings in the game. In a peaceful game **three finished wonders win**, and nobody can knock them down.
 1. Reach the ${AGES[3]}. See [[ages|moving to the next age]].
@@ -563,6 +605,7 @@ A trader walks to a neighbour’s town and brings back gold, again and again, wi
 2. [[meet|Meet a neighbour]]. You need to have found somebody to trade with.
 3. Select the market and press **Train trader** (\`R\`, ${uc('trader')}).
 4. That is all. The trader sets out alone and keeps going back and forth. Dashed lines on the small map show your routes.
+For regular deliveries of goods, sign a [[agreement|trade agreement]] with your trading partner.
 ## Choosing where they go
 In a shared world, open **Gifts & trade** (\`N\`). Once you have met, **Train a trader** sends a new trader from your market to your friend. **Send an idle trader** starts an existing one on that route. The numbers show how many traders each of you has sent.
 Select a trader and press **Trade with** and the neighbour’s name. The number on the button is what one round trip brings. You can also {rc} the neighbour’s town.
@@ -732,6 +775,7 @@ Two people, each with a town of their own, in one peaceful world.
 3. Your friend names their own town and presses **Join**. You both see each other’s names and town names in the menu and under **Gifts & trade** (\`N\`).
 To rename your town while playing together, press your town’s name under the age at the top of the screen. Type a new name or roll the die, then press **Keep**. Your friend sees it straight away. The game keeps going.
 Once either of you finds the other town, open **Gifts & trade** (\`N\`) to give, ask for supplies, send traders or lay a road. [[friends|An alliance]] takes 85 friendship. Trade alone can get you there. Press \`Enter\` to talk. Pause and speed are shared.
+Open the [[council|World Council]] for a plan you can tackle together, even in a town you have played for years.
 ## Coming back later
 - Each link has its own save in both browsers. Either player can reopen it from [[saving|Your towns]] on the title screen or the same link. Time waits for the other player.
 - **Carry on alone for now** advances this shared world. If you both play on separately, you may have to choose together which copy to keep.

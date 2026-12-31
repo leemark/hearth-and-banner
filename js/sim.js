@@ -10,6 +10,7 @@
   const getAI = () => { if (root.AI) return root.AI; if (inNode) { try { return require('./ai.js'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } } return null; };
 
   const getPeace = () => root.PEACE || (inNode ? require('./peace.js') : null), getHomes = () => root.HOMES || (inNode ? require('./homes.js') : null);
+  const getCouncil = () => root.COUNCIL || (inNode ? require('./council.js') : null);
   const getProjects = () => root.PROJECTS || (inNode ? require('./projects.js') : null);
   const getStories = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getRails = () => root.RAILS || (inNode ? require('./rails.js') : null);
@@ -74,7 +75,11 @@
     saw(e) { return !!(e.seen & 1 << this.me); } // seen holds one bit for each person
     seers() { return this.players.filter(P => P.p === 0 || P.human); } // the people, as against computer players
     rand() { let t = this.rng = (this.rng + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
-    emit(e, o) { if (this.ev.length > 600) this.ev.length = 0; if (this.saga) getSaga().hear(this, e, o); o.e = e; this.ev.push(o); }
+    emit(e, o) {
+      if (this.ev.length > 600) this.ev.length = 0;
+      if (this.peace?.council?.plan && (e === 'trainin' || e === 'voyage')) getCouncil().hear(this, e, o);
+      if (this.saga) getSaga().hear(this, e, o); o.e = e; this.ev.push(o);
+    }
 
     /* ---------- entities ---------- */
     addUnit(t, p, x, y) {
@@ -300,7 +305,7 @@
     }
     workers(p) {
       const o = { f: 0, w: 0, g: 0, s: 0, idle: 0, build: 0 };
-      for (const u of this.units) if (u.p === p && u.t === 'villager') { if (!u.ord) o.idle++; else if (u.ord.t === 'gather') o[u.ord.r]++; else if (u.ord.t === 'build') o.build++; }
+      for (const u of this.units) if (u.p === p && u.t === 'villager') { if (!u.ord) o.idle++; else if (u.ord.t === 'gather') o[u.ord.r]++; else if (u.ord.t === 'build') o.build++; else if (u.ord.t === 'civic') o[u.ord.stage == null ? u.ord.job : 'build']++; }
       return o;
     }
 
@@ -542,6 +547,7 @@
         case 'stage': case 'feast': return this.peace ? getProjects().cmd(this, p, o) : 'Only in peaceful games';
         case 'sail': case 'helm': return this.peace ? getVoyages().cmd(this, p, o) : 'Only in peaceful games';
         case 'tale': return this.peace ? getStories().cmd(this, p, o) : 'Only in peaceful games';
+        case 'council': return this.peace ? getCouncil().cmd(this, p, o) : 'Only in peaceful games';
         case 'aid': { // villagers work at the place of a neighbour's story
           const c = this.ents.get(o.id); if (!c || c.k !== 's' || !c.work) return 'There is no work to do there'; if (!vil.length) return 'Only villagers can help there';
           for (const u of vil) this.give(u, { t: 'aid', id: c.id, prev: this.prevJob(u) }, o.q); return true;
@@ -626,6 +632,7 @@
         case 'attack': this.attack(u, s, o); break;
         case 'gather': this.gather(u, o); break;
         case 'route': getPeace().route(this, u, o); break;
+        case 'civic': getCouncil().work(this, u, o); break;
         case 'heal': {
           const e = this.ents.get(o.id), mx = e && !e.dead ? this.us(e.p, e.t).hp : 0;
           if (!mx || e.hp >= mx || (o.auto && o.hx != null && hyp(u.x - o.hx, u.y - o.hy) > 12)) { if (o.back) this.setOrd(u, o.back); else this.next(u); break; }
@@ -973,7 +980,7 @@
       this.projectiles(); this.flush(); this.separate(); this.count();
       if (this.tick % 5 === 0) { this.see(); if (this.sites.length) this.siteTick(); }
       if (this.tick % 20 === 10) this.heroTick(); if (this.tick % 20 === 15) getRails().run(this);
-      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); if (this.peace && !this.over) getPeace().run(this); if (this.saga) getSaga().run(this); }
+      if (this.tick % 20 === 0) { this.judge(); if (this.wave) this.raiders(); if (this.mission && !this.over) getCampaign().run(this); if (this.peace && !this.over) { getPeace().run(this); if (this.peace.council) getCouncil().run(this); } if (this.saga) getSaga().run(this); }
       if (this.tick % 1200 === 0) for (const P of this.players) if (!P.out && !P.wild) this.note(P);
       if (!this.over) { const A = getAI(); if (A) for (const P of this.players) if (P.level && !P.out && (this.tick + P.p * 3) % 10 === 0) A.think(this, P.p); }
     }
@@ -1004,6 +1011,11 @@
   const word = new Float64Array(1), half = new Uint32Array(word.buffer);
   Sim.prototype.hash = function () { // two worlds with the same hash are, for all purposes, the same
     let h = 2166136261; const add = v => { word[0] = +v || 0; h = Math.imul(h ^ half[0], 16777619); h = Math.imul(h ^ half[1], 16777619); };
+    // Voting, staffing and agreements matter before they change the players’ stores.
+    if (this.peace?.council) {
+      const str = JSON.stringify([this.peace.council, this.units.filter(u => u.ord?.t === 'civic').map(u => [u.id, u.ord.job, u.ord.id])]);
+      for (let i = 0; i < str.length; i++) add(str.charCodeAt(i));
+    }
     add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.lv) add(b.lv); if (b.stage) { add(b.stage); add(b.step); } if (b.crates) add(b.crates); if (b.sea) add(b.sea); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
   };
   const SIM = { Sim, DT, load: Sim.load };

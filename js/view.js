@@ -707,6 +707,8 @@
   function buildingLife(it, live) {
     const b = it.e, fx = fxOf(artOf(b)), col = colorOf(b.p), room = parts.length < 420;
     if (b.done) {
+      if (b.t === 'tc' && sim.peace?.council && root.ART_COUNCIL && root.PEACE.town(sim, b.p) === b)
+        root.ART_COUNCIL.centre(ctx, it.x, it.y, sim.peace.council, b.p, col);
       if (b.t === 'mill') sails(it.x, it.y, b.p, animT * .8 + hash(b.id, 5) * 6);
       if (fx.flag) for (const f of fx.flag) banner(it.x + f[0], it.y + f[1], col, now / 1000 + hash(b.id, 3) * 9, b.sz > 3 ? 19 : 15, b.sz > 3 ? 11 : 9);
       if (b.stage && b.t !== 'watergarden') birds(it.x, it.y + b.sz * 14 - (b.t === 'cathedral' && b.stage > 2 ? 130 : 84), b.id, b.stage + 1, b.t === 'harbour');
@@ -870,7 +872,15 @@
       const it = order[i]; if (it.k !== 'u' || it.cov) continue;
       for (let j = i + 1; j < order.length && order[j].d < it.d + 4; j++) { const t = order[j]; if (t.e.t !== 'tree' || Math.abs(t.x - it.x) >= 30) continue; if (solid(t, it.x, it.y - 12)) { it.cov = true; cov++; break; } }
     }
-    for (const it of order) { if (it.k === 'w' && it.e.a < 1) { ctx.globalAlpha = Math.max(0, it.e.a); put(it.s, it.x, it.y); ctx.globalAlpha = 1; continue; } if (it.k === 'f') { const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a); ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k); ctx.globalAlpha = 1; continue; } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
+    for (const it of order) { if (it.k === 'w' && it.e.a < 1) { ctx.globalAlpha = Math.max(0, it.e.a); put(it.s, it.x, it.y); ctx.globalAlpha = 1; continue; } if (it.k === 'f') {
+      const s = it.s, k = it.e.k; ctx.globalAlpha = Math.min(1, it.e.a);
+      ctx.drawImage(s.c, it.x - s.ax * k, it.y - s.ay * k, s.w * k, s.h * k);
+      if (it.e.pennant) {
+        ctx.strokeStyle = '#6f4828'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(it.x + 5, it.y - 9); ctx.lineTo(it.x + 5, it.y - 33); ctx.stroke();
+        banner(it.x + 5, it.y - 33, it.e.pennant, animT, 10, 6);
+      }
+      ctx.globalAlpha = 1; continue;
+    } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
     festLife(live); rockets(live); drawProj(); drawAbove(); drawParts(live);
     const AS = root.ART_SKY; if (AS && root.SKY) {

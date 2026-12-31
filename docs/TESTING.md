@@ -7,6 +7,7 @@ All tests are plain Node scripts. There is nothing to install, and no test runne
 | Command | Checks | Takes |
 |---|---|---|
 | `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
+| `node test/council.js` | Old saves, votes, workers, depleted land, projects, tourism, trade, solo and 150 adventures | 10 s |
 | `node test/friendship.js` | Two people and a computer neighbour, gifts, trader orders through a save, shared roads, the pace of requests and becoming allies | 3 s |
 | `node test/stories.js` | Every answer of every neighbour story, and building a bridge | 3 s |
 | `node test/voyages.js` | Every answer of every great voyage, what the harbour allows, saves, effects of the finds | 2 s |
@@ -41,6 +42,8 @@ When rivals, costs or effects change, play several seeds before and after. One g
 ## In a browser
 
 Anything on the screen needs a look at the real page, at desktop size (1366 by 768) and phone size (390 by 844, with touch). `node test/serve.js 8080` serves the folder; opening `index.html` as a file works too. In the page's console `GAME`, `VIEW`, `UI`, `DATA` and `GAME.sim` are all within reach, so a script can set up any scene.
+
+`node test/view/council.js [outPrefix]` reopens a saved world, uses the Council and restores backups. With `LIVE=1` it connects a desktop and a touch phone through PeerJS, switches hosts, reconnects mid-project and recovers both players from one file. Set `BEFORE=/path/to/a/previous/checkout` to make the saves in that version and reopen them on the same origin in this one. When the previous checkout has different rules, `CHECK_VERSION=1` also checks that it cannot join a newer host. Optionally pass `WORLD=/path/to/test-world.json` with a generated, late, two-seat `sim.toJSON()` from that version (seed 42, markets, free villagers, one computer neighbour). Keep test files and screenshots outside the repo. Use fictitious towns.
 
 Where Playwright is installed, this starts a game, runs it on for a while, and takes a picture. Save it outside the repository.
 

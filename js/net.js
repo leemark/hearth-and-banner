@@ -61,7 +61,8 @@
     due() { while (this.q.length && this.q[0][0] <= this.sim.tick) { const [, p, o] = this.q.shift(); try { this.sim.cmd(p, o); } catch (e) { /* it failed the same way for the host */ } } }
     advance(ms, budget = 24) {
       if (!this.sim) return 1; const lag = this.lag;
-      if (!this.paused || lag > 3) { // stay a tick or two behind the newest news, and hurry when further back
+      // Finish the last few ticks even on pause. Orders on the paused tick (such as a vote) must reach both towns.
+      if (!this.paused || lag > 0) {
         this.acc += ms * this.speed * (lag > 4 ? Math.min(12, 1 + (lag - 4) * .12) : lag < 1 ? .85 : 1); const t0 = Date.now(); let n = 0;
         while (this.acc >= STEP && this.sim.tick < this.limit) {
           this.due(); this.sim.step(); this.acc -= STEP; const t = this.sim.tick, l = this.past[this.past.length - 1]; if (l) { l[2] = t; l[3] = Date.now(); }
@@ -80,9 +81,9 @@
 
   /* ---------- the link between two browsers ---------- */
   const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-  const SITE = 'https://leemark.github.io/hearth-and-banner/', PRE = 'hearthbanner-', V = 1;
+  const SITE = 'https://leemark.github.io/hearth-and-banner/', PRE = 'hearthbanner-', V = 2;
   const code = n => { const A = 'abcdefghjkmnpqrstuvwxyz23456789', r = new Uint8Array(n); crypto.getRandomValues(r); return [...r].map(v => A[v % A.length]).join(''); };
-  const mark = () => { let h = 7; const s = V + SIM.Sim.toString() + JSON.stringify(DATA) + Object.values(PEACE).join() + Object.values(HOMES).join() + Object.values(PROJECTS).join() + Object.values(VOYAGES).join() + Object.values(RAILS).join() + JSON.stringify([VOYAGES.SEA, VOYAGES.LAND]) + Object.values(STORIES).join() + JSON.stringify(STORIES.ALL, (k, v) => typeof v === 'function' ? '' + v : v) + AI.think; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; }; // both must run the same rules
+  const mark = () => { let h = 7; const s = V + SIM.Sim.toString() + JSON.stringify(DATA) + Object.values(PEACE).join() + Object.values(COUNCIL).join() + JSON.stringify(COUNCIL.plans) + Object.values(HOMES).join() + Object.values(PROJECTS).join() + Object.values(VOYAGES).join() + Object.values(RAILS).join() + JSON.stringify([VOYAGES.SEA, VOYAGES.LAND]) + Object.values(STORIES).join() + JSON.stringify(STORIES.ALL, (k, v) => typeof v === 'function' ? '' + v : v) + AI.think; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; }; // both must run the same rules
   const lib = () => new Promise((ok, no) => { if (root.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.integrity = SRI; s.crossOrigin = 'anonymous'; s.onload = () => (root.Peer ? ok() : no()); s.onerror = no; document.head.append(s); });
   const clean = (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n);
   const person = () => { let f = ''; try { f = localStorage.getItem('hearth-and-banner-friend'); if (!f) localStorage.setItem('hearth-and-banner-friend', f = code(16)); } catch (e) { f = NET.fid = NET.fid || code(16); } return f; }; // tells one friend from another
