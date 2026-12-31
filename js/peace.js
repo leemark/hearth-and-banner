@@ -10,6 +10,7 @@
   const D = root.DATA || require('./data.js');
   const getHomes = () => root.HOMES || require('./homes.js');
   const getProjects = () => root.PROJECTS || require('./projects.js');
+  const getCouncil = () => root.COUNCIL || require('./council.js');
   const { UNITS, BUILDINGS, DISC, BOOKS, FINE_MENU: FINE, SHOW, FRIENDSHIP: B } = D, { hyp, atan2 } = D.EXACT;
   const TALES = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
@@ -85,7 +86,7 @@
 
   /* ---------- trade routes ---------- */
   const dropAt = (s, p, x, y) => { let b = null, bd = 1e9; for (const c of s.blds) if (c.p === p && (c.t === 'market' || c.t === 'exchange' || c.t === 'tc') && c.done && !c.dead) { const d = s.dist(c, x, y) + (c.t === 'tc' ? 6 : 0); if (d < bd) { bd = d; b = c; } } return b; };
-  const worth = (s, p, a, b) => { const A = s.mid(a), B = s.mid(b), d = hyp(A[0] - B[0], A[1] - B[1]); return Math.max(5, Math.round(d * .6 * (1 + .15 * rank(s, a.p, b.p)) * mul(s, p, 'trade'))); };
+  const worth = (s, p, a, b) => { const A = s.mid(a), B = s.mid(b), d = hyp(A[0] - B[0], A[1] - B[1]), gate = s.peace.council && of(s, p) ? getCouncil().bonus(s, 'gate') : 0; return Math.max(5, Math.round(d * .6 * (1 + .15 * rank(s, a.p, b.p)) * mul(s, p, 'trade') * (1 + gate / 100))); };
   function send(s, u, b, q) { // A new order cannot count the same visit again. Bring the gold home first.
     const o = { t: 'route', id: b.id, q: b.p, back: !!u.carry && !(q && u.ord) }; s.give(u, o, q); u.went = true;
   }
@@ -103,6 +104,7 @@
       const h = dropAt(s, u.p, u.x, u.y); if (!h) return; const n = worth(s, u.p, h, goal); u.carry = { r: 'g', n }; o.back = true; o.h = h.id;
       const Q = s.players[goal.p]; if (Q) { const g = Math.round(n * .35); Q.res.g += g; if (s.peace.earned[goal.p] != null) s.peace.earned[goal.p] += g; if (of(s, goal.p)) s.emit('traded', { p: goal.p, x: u.x, y: u.y, n: g }); }
       meet(s, u.p, goal.p); meet(s, goal.p, u.p); warm(s, u.p, goal.p, of(s, u.p) && of(s, goal.p) ? B.sharedVisit : B.visit); fame(s, u.p, 1); s.learnXp(u.p, 1);
+      if (s.peace.council) getCouncil().trader(s, u.p, goal.p);
     } else {
       if (u.carry) { const n = u.carry.n; s.deposit(u); s.peace.earned[u.p] += n; if (of(s, u.p)) s.emit('traded', { p: u.p, x: u.x, y: u.y, n }); }
       o.back = false; o.h = 0; if (u.q.length) s.next(u);

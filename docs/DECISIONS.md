@@ -41,6 +41,7 @@ Each `#` is a pull request. Its description says what was checked and what was n
 | 27th | Fine places | The owner asked for something to do with the gold that piled up late in peaceful games. That it should be pieces for designing a town, rather than less income, was a judgement call, below |
 | 29th | Named towns and shared backups (#22) | The owner wanted to keep several games, switch between solo and shared worlds, see each other’s town names and bring both towns back from one file |
 | 29th | Gifts, trade and quieter neighbours | After playing with a friend and a computer town, the owner found the computer asked too often and it was hard to tell how to help the other player |
+| 31st | World Council | The owner wanted peaceful towns to have something to work towards together after completing the ages and buildings, including in existing multiplayer saves. |
 
 ## Choices behind the rules
 
@@ -112,6 +113,9 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **Your towns lists both kinds of game on the title screen.** Continue and Reopen are shortcuts to the latest of each. It matters that New game makes a separate town, since carrying on alone advances the shared world.
 - **Libraries are not shelters.** The town bell leaves scholars at their desks.
 - **A peaceful game goes on after a win.** Reaching a goal never sets `sim.over`.
+- **The Council waits for the players.** No automatic proposals, deadlines, penalties for taking a break or extra demands from computer neighbours. The nine wins still stand. Each plan pairs two jobs, one for each player. Both agree to begin it or give it up. A solo player can do both. Previous adventures can return with different roles and amounts.
+- **A crowded town must have room.** The three landmarks use existing town centres and real workers. Their costs favour food and spare wealth. A coppice can start at a town centre without wood, so even an exhausted map can supply its next camp. Visitors walking in the street are decorative, with the count and takings calculated in the sim.
+- **One signed agreement at a time.** Paired loads avoid one-sided losses. Each town can stop deliveries, both have a reserve, and there is no rush of back payments when a broken route reopens. A computer town still needs the four stories for an alliance.
 - **The host's browser owns the clock** in a shared world, and both browsers run the whole simulation. This needs no game server, and it is why the sim must repeat exactly.
 - **The view lowers its resolution when frames are slow** (`adapt` in `view.js`) and puts it back when that did not help.
 - **All sound is synthesised** in `audio.js`. There are no sound files.
@@ -137,7 +141,7 @@ From the playtest of the 27th. Each of these answers something that went wrong f
 
 Not fixed yet:
 
-- **Food can still pile up very late in a peaceful game,** once all three great projects stand and only feast days are left. After 70 minutes, bots that build projects have between 11,000 and 30,000 food; without them it was more than 80,000.
+- **Food can still pile up very late in a peaceful game.** The Council adds shared building work, festivals and trade for players with full stores. Computer towns do not take part in plans or start these projects.
 - **Browser test scripts look for Chrome only at its Windows path.** [TESTING.md](TESTING.md) has a way round it.
 
 ## Not judged by a person yet

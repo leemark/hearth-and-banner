@@ -59,6 +59,7 @@
   // Which events are written down, for whom, and with which facts. `one`: only the first with the same facts.
   const all = s => Object.keys(s.saga).map(Number), one = (...a) => { a.one = 1; return a; };
   const HEAR = {
+    adventure: o => [o.p, 'adventure', o.id], festival: o => one(o.p, 'festival', o.id), worldwork: o => [null, 'worldwork', o.id],
     age: o => [o.p, 'age', o.age], marvel: o => [o.p, 'marvel', o.t, o.id], stage: o => [o.p, 'stage', o.t, o.n, o.id],
     wonder: (o, s) => [o.p, 'marvel', 'wonder', (s.blds.find(b => b.p === o.p && b.t === 'wonder') || {}).id || 0], wonderlost: o => [o.p, 'fallen'],
     met: o => [o.p, 'met', o.q], friends: o => (o.rank > 1 ? [o.p, 'friends', o.q, o.rank] : null), tale: o => (o.k === 'end' ? [o.p, 'tale', o.id, o.q] : null),
@@ -69,7 +70,7 @@
     fair: o => (o.k === 'open' || o.k === 'end' ? [o.p, 'fair', o.k, o.id] : null),
     voyage: o => (o.k === 'home' ? [o.p, 'voyage', o.to, o.fresh ? 1 : 0] : null), // ships, in versions that have them
   };
-  const SMALL = new Set(['found', 'book', 'loot', 'shrine', 'tale', 'voyage']); // these can go on for ever, so a very long story stops collecting them
+  const SMALL = new Set(['found', 'book', 'loot', 'shrine', 'tale', 'voyage', 'adventure']); // these can go on for ever, so a very long story stops collecting them
   function hear(s, e, o) {
     const f = HEAR[e]; if (!f || s.mission) return; const r = f(o, s, p => s.saga[p]); if (!r) return; const [p, ...rest] = r;
     for (const q of p == null ? all(s) : [p]) {
@@ -157,6 +158,9 @@
      A page: { h: heading, x: text, pic }. A line in the margin: { note }. pic: { at: id of a building or [x, y], z: how close, folk: people to draw,
      fair: tables and flags, sea: a scene of art-voyages.js }. Without `at` it is the whole town. */
   const TELL = {
+    adventure: c => ({ note: (root.COUNCIL || require('./council.js')).plans[c.m[2]].n + ' earned us a festival. We kept the invitation.' }),
+    festival: c => ({ h: D.COUNCIL.holidays[c.m[2]].n, x: c.pick(['We counted guests until we ran out of fingers. By supper we had made room at every table.', 'The last visitors meant to leave before dark. We lent them lanterns for the road.']), pic: { at: 'tc', z: 1.2, folk: 'crowd', fair: 1 } }),
+    worldwork: c => ({ h: D.COUNCIL.works[c.m[2]].n, x: c.s.players[1]?.human ? 'We sent word that the last stone was in place. Halfway down the road our messenger met theirs, carrying the same news.' : 'The builders came down from the scaffolding and looked up to see what they had made. It was a fine sight.', pic: { at: 'tc', z: 1.3, folk: 'crowd' } }),
     founded: c => ({ h: 'The first fire', x: c.pick([`We came in ${c.of} with four pairs of hands, a scout, and a Captain who said that this was the place. We lit a fire to see if it was. This is the story of ${c.town}.`, `It was ${c.of}, and we had walked for eleven days. The Captain put down the pack and said, “Here.” Nobody argued. That was the beginning of ${c.town}.`]), pic: { at: 'tc', z: 1.25, folk: 'start' } }),
     age: c => { const A = AGE[c.m[2]] || [AGES[c.m[2]] || 'A new age', ['A new age began in {of}.']]; return { h: A[0], x: c.say(A[1]), pic: {}, big: 1 }; },
     first: c => { const F = FIRST[c.m[2]], n = low(BUILDINGS[c.m[2]].n); return F ? { h: F[0], x: c.say(F[1]), pic: { at: c.m[3], z: 1.5, folk: 'near' } } : { note: c.m[2] === 'tc' ? 'We lit a second hearth, with a town centre around it.' : `We built our first ${n}.` }; },

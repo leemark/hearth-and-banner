@@ -18,6 +18,7 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
 | Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` (`Shift` + `.` for all idle villagers) |
+| World Council in peaceful games | `Shift` + `N` or open it from the menu or your realm |
 
 ## Help in the game
 Press `?` (or the **?** button, or Guide in the menu and How to play on the title screen) for a guide to everything in the game. Type a word or a question to search it. Pages show how things stand in your own game, such as what a wonder still needs.
@@ -40,6 +41,18 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Nine ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, chart all nine lands across the sea, build every kind of fine place, or hold a World's Fair. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
+
+### The World Council
+
+**Keep your town.** You can start a plan in an existing peaceful game, even after earning every victory. Open **World Council** from the menu or press `Shift` + `N`. On a phone you can also reach it through **Gifts** in a shared game.
+
+- **Plans** gives you three adventures to choose from once you reach the Village Age. Together, find each other first. One player proposes and the other agrees. For instance, one town can bring a ship home while the other town’s scholars copy the charts. There’s no deadline. Finish both jobs for 60 renown and one free festival each. New plans keep coming. In a solo game you take both jobs.
+- **Projects** adds the Merchants’ Gate, Glass Arboretum and Lantern Spires to your existing town centres. From the Kingdom Age, each town funds its half and sends builders. Every shared stage improves trade, harvests or tourism for both of you.
+- **Festivals** opens your town to visitors who spend gold and bring renown. Hold different festivals at the same time to draw extra guests to both towns. Close your gates afterwards whenever you like.
+- **Land** puts villagers to work growing food and wood or producing stone and gold indefinitely. Even a town with no timber left can start a coppice at its town centre.
+- **Trade** lets two players with markets agree to swap supplies regularly by road or trader. Either player can pause or end deliveries. Both keep at least 200 of the goods they send. In a solo game a computer ally will exchange five equal loads.
+
+Your plans, workers and agreements travel with the save and the backup file. After a rules update, both players should save, return to the title, refresh and reopen the same world.
 
 ## The Age of Steam
 The sixth and last age works in peaceful games and in conquest. Build an engine house in the Enlightenment Age to begin.
@@ -120,8 +133,8 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/rails.js` the Age of Steam and `js/art-rails.js` its track and trains, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/council.js` the World Council, `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/rails.js` the Age of Steam and `js/art-rails.js` its track and trains, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 
-Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather), `node test/net.js` (two players) and `node test/friendship.js` (alliances). The rest are in [docs/TESTING.md](docs/TESTING.md).
+Tests: `node test/sim.test.js` (rules), `node test/stories.js` (neighbours' stories), `node test/voyages.js` (great voyages), `node test/rails.js` (the Age of Steam), `node test/saga.js` (the story of the town), `node test/guide.js` (the guide), `node test/sky.js` (day, seasons and weather), `node test/net.js` (two players), `node test/friendship.js` (alliances) and `node test/council.js` (the World Council). The rest are in [docs/TESTING.md](docs/TESTING.md).

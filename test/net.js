@@ -55,4 +55,51 @@ assert([0, 1].some(p => RAILS.trains(s, p).length), 'a train runs'); // on some 
 g.players[0].res.w += 5; assert.notStrictEqual(s.hash(), g.hash());
 for (let i = 0; i < 60 * 15; i++) { now += 1000 / 60; A.take(gin); B.take(hin); if (i % 60 === 0) guest.send({ k: 'a', t: guest.sim.tick }); if (i < 60 * 12) host.advance(1000 / 60, now, 1e9); guest.advance(1000 / 60, 1e9); }
 assert.strictEqual(guest.fixes, 1, 'drift noticed once'); assert.strictEqual(s.tick, g.tick); assert.strictEqual(s.hash(), g.hash(), 'and repaired');
-assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n => n > 3), 'ships were answered'); console.log('voyages answered', helm.join(' and ')); console.log('ok');
+assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n => n > 3), 'ships were answered'); console.log('voyages answered', helm.join(' and '));
+
+// Pick up this busy save on the other seat. Sign and vote while paused two ticks apart.
+// The standing orders and villagers then pass through a long message and a reconnect.
+{
+  const R = require('../js/council.js');
+  const old = SIM.load(s.toJSON()); old.me = 1;
+  for (const p of [0, 1]) {
+    PEACE.of(old, p).met[1 - p] = 1;
+    for (const r in old.players[p].res) old.players[p].res[r] += 3000;
+    if (!old.own(p, 'market', true)) {
+      const c = old.starts[p];
+      place: for (let r = 3; r < 40; r++) for (let x = c.x - r; x <= c.x + r; x++) for (let y = c.y - r; y <= c.y + r; y++)
+        if (old.canPlace(p, 'market', x, y)) { old.addBld('market', p, x, y, true); break place; }
+    }
+    const u = old.units.find(u => u.p === p && u.t === 'villager'); old.cmd(p, { c: 'stop', ids: [u.id] });
+  }
+  const send = (m, fn) => NET.cut(JSON.stringify(m)).forEach(fn);
+  const H = new NET.HOST(old, m => send(m, catchUp), {}, 1), G = new NET.GUEST(m => send(m, tell), { no: t => assert.fail(t) });
+  const catchUp = NET.joiner(m => G.hear(m, SIM.load)), tell = NET.joiner(m => H.hear(m, now));
+  H.world(now); H.advance(100, now += 100, 1e9); assert.equal(G.lag, 2); H.rate(1, true, 1);
+  const order = (p, a, more = {}) => {
+    const o = { c: 'council', a, ...more };
+    assert.strictEqual(p ? H.cmd(1, o) : G.cmd(o), true); H.flush(); G.advance(150, 1e9);
+    assert.equal(G.sim.hash(), H.sim.hash(), a + ' while paused');
+  };
+  const v = R.offers(old)[0], plan = { round: 1, key: v.key };
+  order(1, 'propose', plan); assert.equal(G.lag, 0); order(0, 'agree', plan);
+  order(0, 'offer', { serial: 0, send: 'f', give: 50, take: 'w', get: 100, q: 1, limit: 0 });
+  order(1, 'accept', { serial: 1 });
+  for (const p of [1, 0]) {
+    order(p, 'host', { id: p ? 'lanterns' : 'harvest' });
+    order(p, 'fund', { id: 'gate', stage: 0 });
+    order(p, 'staff', { id: 'gate', stage: 0 });
+  }
+  H.rate(2, false, 0);
+  for (let i = 0; i < 1500; i++) {
+    H.advance(50, now += 50, 1e9); G.advance(50, 1e9);
+    if (i % 20 === 0) G.send({ k: 'a', t: G.sim.tick });
+    if (i === 220) { H.lost(); H.world(now); }
+  }
+  H.rate(1, true, 1); G.advance(300, 1e9);
+  assert.equal(G.sim.me, 0); assert.equal(G.fixes, 0);
+  assert.equal(H.sim.hash(), G.sim.hash()); assert.equal(JSON.stringify(G.sim), JSON.stringify(H.sim));
+  assert(G.sim.peace.council.towns.every(t => t.last.guests > 0));
+  console.log('ok   Council on pause, reversed seats, work, festivals and trade survive a reconnect');
+}
+console.log('ok');
