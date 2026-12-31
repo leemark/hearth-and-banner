@@ -120,6 +120,12 @@ Each `#` is a pull request. Its description says what was checked and what was n
 - **The view lowers its resolution when frames are slow** (`adapt` in `view.js`) and puts it back when that did not help.
 - **All sound is synthesised** in `audio.js`. There are no sound files.
 
+## Trees and waterways
+
+- **Use existing discoveries (owner).** Terraced fields lets people move or clear a tree for a building plot. Botany brings harvestable woods and Steam engines brings digging and reclamation. A town that has already made a discovery gets its tools straight away. Landscaping is available in peaceful solo and shared worlds. Changing the battlefield would also change the balance of a siege.
+- **Give each town control of explored land.** The landscape is shared. A preview shows the cost and requires Apply, with a second check when the order arrives. Preserve the remaining wood when moving a tree. Instant clearing pays nothing so gathering still takes work. Planting costs food and gold, digging uses wood and gold and filling uses stone and gold. Price only changed tiles. A limit of 64 tiles bounds accidental edits and keeps costs legible.
+- **Keep a way through.** A pond may surround an empty island. Protect existing access to people, buildings and sites even across a narrow gate. Keep the water a harbour or dock needs, and protect both approaches to a bridge from the time it is proposed.
+
 ## The screen
 
 - **Move finished buildings in peaceful solo and shared worlds (owner).** Each person can rearrange their own town for free, even in existing saves. Keep the building and all its work. A move must leave roads, railways, other buildings and people unharmed. Allow a shift of one tile and use the original orientation unless the player turns the preview. Homes keep their level and start counting comforts and road access at their new address. Stations with track must stay on their line so passengers can still get there. Restrict moves to peaceful games so defences cannot jump across a battlefield.

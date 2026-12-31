@@ -45,6 +45,17 @@ const T = {
     s.killB(b, -1); assert.match(turn(b), /own buildings/);
     for (const t in D.BUILDINGS) assert.strictEqual(s.canTurn(t), !['palisade', 'wall', 'gate'].includes(t), t);
   },
+  landscape() {
+    const s = mk(1, { mode: 'peace', rich: true }), tc = s.blds[0], P = s.players[0];
+    const n = s.nodes.find(n => n.t === 'tree' && s.fog[n.y * s.W + n.x]), extra = { c: 'land', x: n.x, y: n.y };
+    assert.match(s.cmd(0, { ...extra, a: 'clear' }), /Terraced fields/);
+    Object.assign(P.disc, { terraces: 1, botany: 1, steam: 1 }); s.uc = {};
+    const first = s.nid, cost = { ...P.res };
+    for (const a of ['clear', 'dig', 'fill', 'plant']) assert.strictEqual(s.cmd(0, { ...extra, a }), true);
+    const again = SIM.load(JSON.stringify(s));
+    assert.strictEqual(again.nodeAt[n.y * s.W + n.x], first); assert(again.ents.get(tc.id));
+    assert.deepStrictEqual(again.players[0].res, { f: cost.f - 5, w: cost.w - 4, s: cost.s - 3, g: cost.g - 6 });
+  },
   moveBuildings() {
     const peace = { mode: 'peace', rich: true, players: [{}, { human: true }] };
     const s = mk(2, peace), c = s.blds[0], [v] = vils(s);

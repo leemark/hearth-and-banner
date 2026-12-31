@@ -31,6 +31,8 @@
     back: '<path fill="#e7bd68" d="M14 5 3 16l11 11v-7h14v-8H14z"/>',
     turn: '<path fill="#ffdc87" d="M3 15A13 13 0 0 1 25 7l4-4v12H17l4-4A8 8 0 0 0 8 15z"/><path fill="#eeb455" d="M29 17A13 13 0 0 1 7 25l-4 4V17h12l-4 4a8 8 0 0 0 13-4z"/>',
     relocate: '<path fill="#ffdc87" d="M16 1l6 7h-4v6h6v-4l7 6-7 6v-4h-6v6h4l-6 7-6-7h4v-6H8v4l-7-6 7-6v4h6V8h-4z"/>',
+    landscape: '<path fill="#f8ce74" d="M23 4a5 5 0 1 0 .01 0z"/><path fill="#669c73" d="M1 23l10-9 6 3 5-4 9 9-10 5z"/><path fill="#6dc2d5" d="M31 21c-16-3-4 5-28 4l7 5c21-1 10-7 21-7z"/><path fill="#b57d48" d="M8 13h4v11H8z"/><path fill="#91c264" d="M10 1l7 11h-3l5 6H2l5-6H4z"/>',
+    water: '<path fill="#72c8e3" d="M3 17q0-4 6-10l4-5 7 10q5 9-4 12t-13-7Z"/><path d="M7 16q0 4 4 4" stroke="#d9f7ff" stroke-width="2"/><path fill="#4fa6cc" d="M2 24q3-3 8 0t9 0 11 0v5q-4-3-10 0t-11 0-7 0z"/>',
     build: '<path fill="#8c5630" d="m5 24 12-12 4 4L9 28z"/><path fill="#c9cdd2" d="m12 8 5-5c6 1 9 4 12 9l-5 5-3-3-3 1-4-4z"/>',
     walls: '<path fill="#b9b2a6" d="M3 28V9h5v4h5V9h6v4h5V9h5v19z"/><path d="M3 19h26M10 13v6M21 13v6M15 19v9M7 19v9M25 19v9" fill="none" stroke-width="1.2"/>',
     repair: '<path fill="#c9cdd2" d="M19 4a8 8 0 0 0-7 11L4 23a3.5 3.5 0 0 0 5 5l8-8a8 8 0 0 0 11-9l-5 5-5-2-1-5z"/>',
@@ -216,6 +218,71 @@
     const m = V().mode; if (m?.m !== 'place' || !sim.canTurn(m.t)) return false;
     m.flip = !m.flip; snd('click'); refresh(); return true;
   }
+  let landResume = false;
+  function closeLand() {
+    closeDialog(); if (landResume) G().pause(false); landResume = false; refresh();
+  }
+  function landMenu() {
+    const C = D.LANDSCAPE;
+    const study = Object.keys(C.tools).some(a => LAND.lock(sim, ME, a)) ? '<button type="button" class="link" id="land-study">See discoveries</button>' : '';
+    landResume = !NT() && !G().paused && !!G().pause;
+    if (landResume) G().pause(true);
+    const row = ([a, t]) => {
+      const lock = LAND.lock(sim, ME, a), cost = costHtml(t.cost);
+      return `<button type="button" data-land="${a}" aria-label="${t.n}" aria-describedby="info-${a} price-${a}" ${lock ? 'disabled' : ''}>${ic(t.ic)}<span><strong>${t.n}</strong><small id="info-${a}">${t.d}</small></span><span class="land-price" id="price-${a}">${lock ? ic('lock') + lock : cost ? '<span class="cost">' + cost + '</span> per tile' : 'Free'}</span></button>`;
+    };
+    openDialog('land', `<h1>Landscape</h1><p class="lead">Choose a tool, mark the ground, then press <b>Apply</b>.</p><div class="land-tools">${Object.entries(C.tools).map(row).join('')}</div><p class="land-note">Mark up to ${C.max} tiles at once. Leave room for paths, bridges and harbours.</p>${study}`, 'land-menu');
+    if (study) {
+      const b = $('#land-study');
+      press(b, () => { snd('click'); landResume = false; tree(); });
+      tipOn(b, () => '<h3>See discoveries</h3><p>Choose what to study to unlock more tools.</p>');
+    }
+    for (const b of $('#dialog').querySelectorAll('[data-land]')) {
+      const a = b.dataset.land, t = C.tools[a];
+      tipOn(b, () => `<h3>${t.n}</h3><p>${LAND.lock(sim, ME, a) || t.d}</p>`);
+      press(b, () => { snd('click'); setMode({ m: 'land', a }); closeLand(); });
+    }
+  }
+  function landBar(m, el) {
+    // Villagers can move through a marked patch, or a friend can change it while we look.
+    // Hold on to the original tiles and price. A different patch needs another click.
+    if (m.order?.expected && (m.checked !== sim.tick || m.ground !== sim.terr)) {
+      m.plan = LAND.plan(sim, ME, m.order); m.checked = sim.tick; m.ground = sim.terr;
+    }
+    const plan = m.plan, t = D.LANDSCAPE.tools[m.a], apply = $('#land-apply');
+    let text = m.a === 'move' ? m.from ? 'Choose a new spot for the tree' : 'Choose a tree to move' : touch() ? 'Tap a tile or drag over a patch' : 'Click a tile or drag over a patch';
+    if (plan) {
+      const n = plan.tiles.length, unit = m.a === 'clear' || m.a === 'plant' || m.a === 'move' ? 'tree' : 'tile';
+      const cost = Object.entries(plan.cost).map(([r, v]) => v + ' ' + D.RES_NAME[r].toLowerCase()).join(' + ');
+      text = plan.no || `${n} ${unit}${n === 1 ? '' : 's'} · ${cost || (m.a === 'clear' ? 'No timber returned' : 'Free')}`;
+    }
+    set(el.firstChild, 'text', text); el.firstChild.classList.toggle('land-no', !!plan?.no);
+    set($('#land-tool'), 'html', ic(t.ic) + t.n + ' ▾');
+    apply.disabled = !plan || !!plan.no;
+  }
+  function applyLand() {
+    const m = V().mode; if (m?.m !== 'land' || !m.plan || m.plan.no) return;
+    const answer = cmd(m.order);
+    if (answer === true) { snd('place'); setMode({ m: 'land', a: m.a }); }
+    else if (typeof answer === 'string') m.plan.no = answer;
+    refresh();
+  }
+  function wireApply(b) {
+    // After a drag, touch browsers sometimes send both pointer events but omit click.
+    // A tap must start and finish on Apply for the same plan. Ignore its later click.
+    let tap, byTouch = false;
+    b.addEventListener('pointerdown', e => {
+      byTouch = e.pointerType === 'touch';
+      tap = byTouch && e.isPrimary && !b.disabled && { id: e.pointerId, order: V().mode?.order };
+    });
+    b.addEventListener('pointercancel', () => { tap = null; });
+    b.addEventListener('pointerup', e => {
+      const t = tap; tap = null;
+      if (!t || t.id !== e.pointerId || t.order !== V().mode?.order || b.disabled || b._lp) return;
+      if (b.contains(document.elementFromPoint(e.clientX, e.clientY))) applyLand();
+    });
+    press(b, e => { if (!byTouch || !e.detail) applyLand(); }); // mouse, pen or keyboard
+  }
   function shortest(bs) { return bs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a)); }
   function train(bs, id, n) {
     for (let i = 0; i < n; i++) {
@@ -304,6 +371,7 @@
     if (!mine(es)) return out;
     const ids = es.map(e => e.id), color = me().color, age = me().age;
     const order = (i, icon, name, desc, act, x) => put(i, Object.assign({ kind: 'order', icon, name, desc, act }, x));
+    const landscape = i => order(i, 'landscape', 'Landscape', 'Move, clear or plant trees, dig waterways and reclaim land. See which discoveries you need.', landMenu, { badge: 'Land' });
     const finePage = i => order(i, 'g', 'Fine places', 'Town squares, a swan lake, a clock tower, a palace and more. They are paid for with gold alone, and build a town worth looking at.', () => { page = 'fine'; snd('click'); refresh(); $('#grid').scrollLeft = 0; });
     const delCmd = () => order(14, 'del', es.length > 1 ? 'Delete selected' : 'Delete', 'Destroys your own ' + (es[0].k === 'u' ? 'unit' : 'building') + '. Press twice.', () => del(ids), { danger: performance.now() < armed, badge: performance.now() < armed ? 'Again?' : '' });
     if (es[0].k === 'u') {
@@ -314,7 +382,7 @@
           put(i, { kind: 'make', glow: glow === t, art: ['b', t, color, Math.max(age, b.age)], name: b.n, cost: sim.costOf('b', t, ME), lock: sim.lock(ME, 'b', t), desc: b.d, stats: b.fine ? fineStats(b, t) : `Health ${num(s.hp)}${b.pop ? ' · Room for ' + b.pop : ''}${b.atk ? ' · Attack ' + num(s.atk || b.atk) + ' · Range ' + num(s.rng || b.rng) : ''} · ${b.sz}×${b.sz} tiles${b.shore ? ' · Needs open water beside it' : ''}`, act: () => place(t) });
         });
         if (page === 'steam') order(5, 'rail', 'Railway track', railWords(), drawRail, { cost: D.RAIL.cost, lock: sim.lock(ME, 'b', 'station') });
-        if (page === 'town') { order(12, 'road', 'Road', roadWords(), drawRoad, { cost: D.ROAD.cost }); finePage(13); }
+        if (page === 'town') { order(12, 'road', 'Road', roadWords(), drawRoad, { cost: D.ROAD.cost }); finePage(13); landscape(14); }
         return out;
       }
       if (vil) {
@@ -391,6 +459,7 @@
     if (same && t === 'tc') order(9, 'bell', me().bell ? 'Town bell: ringing' : 'Town bell', me().bell ? 'Sounds the all clear. Villagers go back to work.' : 'Calls every villager into the nearest shelter.', bell, { on: !!me().bell });
     if (es.every(e => D.BUILDINGS[e.t].trains && e.t !== 'station')) order(13, 'rally', 'Gather point', 'Choose where new units go. Pick a resource and new villagers start work there.', () => { snd('click'); setMode({ m: 'rally' }); });
     if (sim.peace && es.length === 1) {
+      if (t === 'tc' || t === 'lumber') landscape(t === 'tc' ? 1 : 3);
       const i = t === 'library' ? 13 : t === 'barracks' ? 12 : 10; // keep the same key as upgrades leave the grid
       order(i, 'relocate', 'Move building', 'Choose a new spot for free. Everyone inside, upgrades and work in progress go with it.' + (t === 'station' ? ' Stay beside the same line.' : ''), () => {
         armed = 0; snd('click'); setMode(moving ? null : { m: 'place', t, move: es[0].id, flip: !!es[0].flip });
@@ -429,7 +498,7 @@
       o.b.tabIndex = 0;
       o.b.className = `cb ${c.kind}${c.lock ? ' locked' : ''}${poor ? ' poor' : ''}${c.danger ? ' danger' : ''}${c.on ? ' on' : ''}${c.cool ? ' cool' : ''}${c.big ? ' big' : ''}${c.glow ? ' glow' : ''}`;
       const ak = c.art ? c.art.join() : ''; if (o.ak !== ak) { o.ak = ak; if (c.art) paint(o.cv, ...c.art); }
-      if (c.icon === 'turn' || c.icon === 'relocate') o.b.classList.add(c.icon);
+      if (c.icon === 'turn' || c.icon === 'relocate' || c.icon === 'landscape') o.b.classList.add(c.icon);
       if (c.on == null) o.b.removeAttribute('aria-pressed'); else o.b.setAttribute('aria-pressed', String(c.on));
       o.cv.hidden = !c.art; set(o.sv, 'html', c.icon ? ic(c.icon) + (c.sign ? `<b>${c.sign}</b>` : '') : '');
       set(o.b.lastChild, 'text', c.name.replace(/^Train ./, m => m[6].toUpperCase())); set(o.kb, 'text', c.key); set(o.em, 'text', c.badge || '');
@@ -651,6 +720,7 @@
     if (!sim || G().demo) return;
     const es = selEnts(), sig = es.map(e => e.id).join();
     if (sig !== lastSel) {
+      if (V().mode?.m === 'land') setMode(null);
       const keep = es.length && es.every(e => e.k === 'u' && e.t === 'villager' && e.p === ME) && V().mode && !V().mode.move;
       if (!keep) { page = 'orders'; if (V().mode?.m === 'place') setMode(null); }
       lastSel = sig; armed = 0; if (tipEl && tipEl.closest('#dock')) hideTip(); $('#grid').scrollLeft = 0;
@@ -659,12 +729,16 @@
     if (es.length) { drawSel(es); drawCmds(es); }
     drawTip();
     const m = V().mode, el = $('#mode'), turn = m?.m === 'place' && sim.canTurn(m.t);
-    set(el, 'hidden', !m); set(el, 'cls', turn || m?.move ? 'turnable' : '');
+    const land = m?.m === 'land';
+    set(el, 'hidden', !m); set(el, 'cls', land ? 'turnable landscaping' : turn || m?.move ? 'turnable' : '');
+    set($('#land-tool'), 'hidden', !land); set($('#land-apply'), 'hidden', !land);
+    if (!land) el.firstChild.classList.remove('land-no');
     // The fourth key in the villager's grid now turns the preview.
     if (btns[3]) set(btns[3].kb, 'hidden', turn);
     if (m) {
       const pic = $('#place-pic'), button = $('#turn-place');
       set(pic, 'hidden', !turn); set(button, 'hidden', !turn);
+      if (land) return landBar(m, el);
       if (turn) {
         const t = m.move ? artT(es[0]) : m.t, seed = m.move || (m.t === 'house' ? sim.nid % 3 : 1), key = [t, me().color, me().age, seed].join();
         if (pic._key !== key) { pic._key = key; paint(pic, 'b', t, me().color, me().age, { seed }); }
@@ -688,6 +762,10 @@
     const cancel = $('#mode button');
     cancel.insertAdjacentHTML('beforebegin', `<canvas id="place-pic" width="104" height="104" aria-hidden="true" hidden></canvas><button type="button" class="plain" id="turn-place" aria-label="Turn preview" aria-keyshortcuts="R" hidden>${ic('turn')}Turn<kbd>R</kbd></button>`);
     press($('#turn-place'), turnPlan);
+    cancel.insertAdjacentHTML('beforebegin', '<button type="button" class="plain" id="land-tool" aria-label="Choose landscape tool" hidden></button><button type="button" class="plain" id="land-apply" hidden>Apply</button>');
+    press($('#land-tool'), landMenu); wireApply($('#land-apply'));
+    tipOn($('#land-tool'), () => '<h3>Change landscape tool</h3><p>Pick another tool or check the cost of each one.</p>');
+    tipOn($('#land-apply'), () => '<h3>Apply</h3><p>Change the marked ground and pay the price shown. The tool stays in your hand.</p>');
     tipOn($('#turn-place'), () => '<h3>Turn building</h3><p>Face the other way. You can turn it again after building.</p>');
     press(cancel, () => { setMode(null); refresh(); });
   }
@@ -1136,7 +1214,7 @@
     const P = PC(); if (!P) return; if (G().pause) G().pause(true); const pl = me(), S = pl.study, X = D.DISC, W = D.AGES.length, H = 104, src = P.sources(sim, ME), pace = Math.max(.1, src.reduce((n, l) => n + l[1], 0));
     const pos = id => [(X[id].tier - 1) / W * 100, X[id].row * H], state = id => (pl.disc[id] ? 'known' : S.cur === id ? 'now' : !P.lock(sim, ME, id) ? 'can' : (S.plan || []).includes(id) ? 'plan' : 'shut'), wait = id => { const n = (S.plan || []).indexOf(id); return n < 0 ? '' : 'Next in line'; };
     const lines = Object.keys(X).flatMap(id => X[id].need.map(k => { const a = pos(k), b = pos(id), x0 = a[0] * 10 + 134, x1 = b[0] * 10 + 4, y0 = a[1] + H / 2 - 4, y1 = b[1] + H / 2 - 4, on = pl.disc[k]; return `<path class="${on ? 'on' : ''}" d="M${x0} ${y0}C${x0 + (x1 - x0) * .5} ${y0} ${x0 + (x1 - x0) * .5} ${y1} ${x1} ${y1}"/>`; })).join('');
-    const node = id => { const T = X[id], st = state(id), [l, t] = pos(id), g = S.got[id] || 0, mins = Math.max(1, Math.round((T.cost - g) / pace)), soon = st !== 'known' && st !== 'shut'; /* further off, knowledge will come in faster than now, so a guess would only frighten */ return `<button type="button" class="dn ${st}" data-d="${id}" style="left:${l + .4}%;top:${t}px" aria-label="${T.n}. ${T.d} ${st === 'known' ? 'Known' : st === 'now' ? 'Being studied' : P.lock(sim, ME, id) || 'Ready to study'}${!soon ? '' : `. About ${mins} minute${mins === 1 ? '' : 's'}`}"><span class="di">${ic(T.ic)}${!soon ? '' : `<i>${mins} min</i>`}</span><span><b>${T.n}</b><small>${T.d}</small></span>${st === 'known' ? `<i class="ck">${ic('check')}</i>` : g ? `<i class="pb"><u style="width:${Math.min(100, Math.round(g / T.cost * 100))}%"></u></i>` : ''}</button>`; };
+    const node = id => { const T = X[id], st = state(id), [l, t] = pos(id), g = S.got[id] || 0, mins = Math.max(1, Math.round((T.cost - g) / pace)), soon = st !== 'known' && st !== 'shut'; /* further off, knowledge will come in faster than now, so a guess would only frighten */ return `<button type="button" class="dn ${st}" data-d="${id}" style="left:${l + .4}%;top:${t}px" aria-label="${T.n}. ${T.d} ${st === 'known' ? 'Known' : st === 'now' ? 'Being studied' : P.lock(sim, ME, id) || 'Ready to study'}${!soon ? '' : `. About ${mins} minute${mins === 1 ? '' : 's'}`}"><span class="di">${ic(T.ic)}${!soon ? '' : `<i>${mins} min</i>`}</span><span><b>${T.n}</b><small>${T.brief || T.d}</small></span>${st === 'known' ? `<i class="ck">${ic('check')}</i>` : g ? `<i class="pb"><u style="width:${Math.min(100, Math.round(g / T.cost * 100))}%"></u></i>` : ''}</button>`; };
     const cur = S.cur && X[S.cur], left = cur ? Math.max(0, cur.cost - (S.got[S.cur] || 0)) / pace * 60 : 0;
     const note = cur ? `Studying <b>${cur.n}</b>, ready in about ${time(Math.ceil(left))}${S.plan && S.plan.length ? `. Then ${S.plan.filter(k => !pl.disc[k]).map(k => X[k].n).join(', ') || 'your choice'}` : ''}.` : Object.keys(X).every(k => pl.disc[k]) ? 'Your people have made every discovery.' 
       : S.plan && S.plan.some(k => !pl.disc[k]) ? `Your people carry on with <b>${X[S.plan.find(k => !pl.disc[k])].n}</b> as soon as you reach the ${D.AGES[pl.age + 1] || 'next age'}. You can choose something else until then.` : 'Choose something to study. Pick one further along and your people will work toward it.';
@@ -1163,6 +1241,7 @@
     d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { snd('click'); act(b.dataset.a); }));
   }
   function leave() { // Escape, or the cross in the corner
+    if (dialogKind === 'land') return closeLand();
     if (dialogKind === 'council') return council.close();
     if (dialogKind === 'rename') return $('#dialog [data-cancel]').click();
     const k = dialogKind; if (k === 'guide') closeGuide(); else if (k === 'book') BOOK.close(); else if (k === 'fit') chartRoom(); else if (['pause', 'tree', 'realm', 'tale', 'chart', 'voyage', 'peacewin'].includes(k)) resume();
@@ -1622,7 +1701,7 @@
     event(ev) {
       if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'tale', 'voyage', 'ping', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
       switch (ev.e) {
-        case 'relocated': needAt = wayAt = ''; break;
+        case 'relocated': case 'landscaped': needAt = wayAt = ''; break;
         case 'council': if (ev.p == null || mineEv) { if (council) council.say(ev.text); else UI.toast(ev.text, 'gold'); } break;
         case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
         case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;

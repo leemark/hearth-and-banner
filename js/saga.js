@@ -10,7 +10,10 @@
      turns  optional lists of seconds by building id. Each entry reverses the picture, including a turn at placement
      moves  optional lists of [second, x, y] by building id. The original place stays in b
      m      moments [second, kind, ...facts], in order; TELL below has the words for each kind
-     cut    trees and mines that are used up, road  road tiles that were laid or taken up (each entry changes it over).
+     cut    trees and mines that are used up, and planted trees. The kind after DUG means a tree was added.
+            Higher kinds record the original grove of a transplanted tree when it leaves this tile
+     land   optional [second, tile, previous terrain] for each tile dug out or reclaimed
+     road   road tiles that were laid or taken up (each entry changes it over).
             Both are flat lists of places, and a negative number -(t + 1) says that what follows happened at second t
      rail   the same for railway track (missing in towns saved before the Age of Steam)
      pop    how many of FOLK have been reached
@@ -75,7 +78,30 @@
     if (s.mission) { s.saga = null; return; } if (s.over) return; // a mission has a story of its own
     for (const p in s.saga) look(s, +p, s.saga[p], now(s));
   }
-  function cut(s, p, n) { const L = s.saga[p], k = DUG.indexOf(n.t); if (!L || k < 0) return; stamp(L, 'cut', now(s)); L.cut.push(k * s.W * s.W + n.y * s.W + n.x); }
+  function removed(s, n) {
+    const k = n.grove == null ? DUG.indexOf(n.t) : DUG.length + 1 + n.grove;
+    return k * s.W * s.W + n.y * s.W + n.x;
+  }
+  function cut(s, p, n) {
+    const k = DUG.indexOf(n.t); if (k < 0) return;
+    // A wood planted by one town can be harvested by the other.
+    for (const L of (s.peace && n.t === 'tree' ? Object.values(s.saga) : [s.saga[p]])) {
+      if (!L) continue; stamp(L, 'cut', now(s)); L.cut.push(removed(s, n));
+    }
+  }
+  function land(s, a, tiles, start) {
+    const t = now(s);
+    for (const L of Object.values(s.saga)) {
+      if (a === 'dig' || a === 'fill') {
+        if (!L.land) L.land = [];
+        for (const i of tiles) L.land.push([t, i, s.terr[i]]);
+      } else {
+        stamp(L, 'cut', t);
+        if (a === 'move') L.cut.push(removed(s, s.ents.get(s.nodeAt[start])));
+        for (const i of tiles) L.cut.push(a === 'clear' ? removed(s, s.ents.get(s.nodeAt[i])) : DUG.length * s.W * s.W + i);
+      }
+    }
+  }
 
   // Which events are written down, for whom, and with which facts. `one`: only the first with the same facts.
   const all = s => Object.keys(s.saga).map(Number), one = (...a) => { a.one = 1; return a; };
@@ -253,12 +279,19 @@
     const own = k => (v => Object.defineProperty(g, k, { value: v, writable: true, enumerable: true, configurable: true })), set = (k, v) => own(k)(v);
     set('film', true); set('me', p); set('units', []); set('proj', []); set('ev', []); set('uc', {}); set('ents', new Map()); set('blds', []); set('nodes', []); set('tick', s.tick); set('skyFrom', 0); set('hour', null); set('roadV', 1); set('road', new Uint8Array(W * W));
     set('players', s.players.map((q, i) => (i === p ? P : q))); set('peace', { fest: {}, f: {}, met: {}, want: {}, won: {}, of: {} }); g.peace.of[p] = g.peace; set('fogs', []); g.fogs[p] = mem.map(v => (v ? 2 : 0)); // what is known by now can be seen, so that nothing stays grey
-    const cuts = []; let t = 0; for (const v of L.cut) { if (v < 0) { t = -v - 1; continue; } const k = Math.floor(v / W / W), i = v % (W * W), n = DUG[k]; cuts.push([t, { id: -2e6 - cuts.length, k: 'r', t: n, x: i % W, y: Math.floor(i / W), n: NODES[n].amt, max: NODES[n].amt }]); }
+    const cuts = [], land = L.land || []; let t = 0;
+    for (const v of L.cut) {
+      if (v < 0) { t = -v - 1; continue; }
+      const k = Math.floor(v / (W * W)), i = v % (W * W), kind = k > DUG.length ? 'tree' : DUG[k];
+      const n = kind && { id: -2e6 - cuts.length, k: 'r', t: kind, x: i % W, y: Math.floor(i / W), n: NODES[kind].amt, max: NODES[kind].amt };
+      if (k > DUG.length) n.grove = k - DUG.length - 1;
+      cuts.push([t, i, n]);
+    }
     const lays = []; for (const v of L.road) if (v < 0) t = -v - 1; else lays.push([t, v]);
     const rails = []; for (const v of L.rail || []) if (v < 0) t = -v - 1; else rails.push([t, v]); set('railV', 1); set('rail', new Uint8Array(W * W)); let run = 0;
     const ages = L.m.filter(m => m[1] === 'age'), raised = L.m.filter(m => m[1] === 'raised'), rise = c => { const m = raised.find(m => m[3] === Math.floor(c.x) && m[4] === Math.floor(c.y)); return m ? m[0] : 0; };
     const sites = s.sites.filter(c => !c.tale || c.done).map(c => [rise(c), c]), still = s.nodes.filter(n => !NODES[n.t].animal);
-    let at = -1, cutN = -1, laid = 0;
+    let at = -1, cutN = -1, dug = -1, laid = 0;
     set('seek', to => {
       const news = [], fwd = at >= 0 && to >= at; at = to; g.tick = to * 20;
       const age = ages.reduce((a, m) => (m[0] <= to ? Math.max(a, m[2]) : a), 1); if (age !== P.age) { if (fwd && age > P.age) news.push(['age', age]); P.age = age; g.uc = {}; }
@@ -276,7 +309,20 @@
         b.done = done; b.n = n; b.prog = done ? 1 : r[5] >= 0 ? Math.max(.05, (to - r[4]) / Math.max(1, r[5] - r[4])) : b.last; if (BUILDINGS[b.t].project) b.stage = done ? n + 1 : 0; else if (b.t === 'house') b.lv = n + 1; blds.push(b); on.set(b.id, b);
       }
       g.blds = blds; g.ents = on;
-      let c = 0; while (c < cuts.length && cuts[c][0] <= to) c++; if (c !== cutN) { cutN = c; g.nodes = still.concat(cuts.slice(c).map(q => q[1])); }
+      // Unwind later edits in reverse order. A tree can move, be harvested and be replaced on the same tile.
+      let c = 0; while (c < cuts.length && cuts[c][0] <= to) c++;
+      let d = 0; while (d < land.length && land[d][0] <= to) d++;
+      if (c !== cutN) {
+        const nodes = new Map(still.map(n => [n.y * W + n.x, n]));
+        for (let i = cuts.length - 1; i >= c; i--) { const [, tile, n] = cuts[i]; if (n) nodes.set(tile, n); else nodes.delete(tile); }
+        g.nodes = Array.from(nodes.values());
+      }
+      if (dug !== d) {
+        g.terr = s.terr.slice();
+        for (let i = land.length - 1; i >= d; i--) g.terr[land[i][1]] = land[i][2];
+        dug = d;
+      }
+      cutN = c;
       if (laid && lays[laid - 1][0] > to) { laid = 0; g.road = new Uint8Array(W * W); } const l0 = laid; while (laid < lays.length && lays[laid][0] <= to) { const i = lays[laid++][1]; g.road[i] = g.road[i] ? 0 : w; } if (laid !== l0 || !l0) g.roadV++;
       if (run && rails[run - 1][0] > to) { run = 0; g.rail = new Uint8Array(W * W); g.railV++; } while (run < rails.length && rails[run][0] <= to) { const i = rails[run++][1]; g.rail[i] = g.rail[i] ? 0 : w; g.railV++; }
       g.sites = sites.filter(q => q[0] <= to).map(q => q[1]); return news;
@@ -297,6 +343,6 @@
     return { end, secs: Math.round(Math.max(16, Math.min(75, 12 + n * .42))), at, back, marks: P.map(q => ({ k: back(q.t), t: q.t, h: q.h, date: q.date })) };
   }
 
-  const API = { begin, run, hear, cut, turn, move, recall, pages, ghost, film, date, clock, tally, sky, TELL, FIRST, HEAR };
+  const API = { begin, run, hear, cut, land, turn, move, recall, pages, ghost, film, date, clock, tally, sky, TELL, FIRST, HEAR };
   root.SAGA = API; if (inNode) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
