@@ -23,8 +23,8 @@ let browser;
     assert.deepEqual(Object.keys(j.net.room), ['code']); assert.equal(j.net.room.code, code);
     return { name: download.suggestedFilename(), mimeType: 'application/json', buffer: file };
   };
-  const both = async (a, b, town) => {
-    for (const [p, seat, mine, theirs] of [[a, 0, town, 'Rosewood'], [b, 1, 'Rosewood', town]]) {
+  const both = async (a, b, town, other = 'Rosewood') => {
+    for (const [p, seat, mine, theirs] of [[a, 0, town, other], [b, 1, other, town]]) {
       await p.waitForFunction(() => NET.state === 'playing' && !GAME.demo && !UI.dialog);
       assert.deepEqual(await p.evaluate(() => [GAME.sim.me, GAME.townName(), GAME.townName(1 - GAME.sim.me), ...GAME.sim.players.slice(0, 2).map(q => q.name)]), [seat, mine, theirs, 'Ash', 'Wren']);
       await hit(p, '.rn'); assert.equal(await p.textContent('#dialog h2'), mine); assert.ok((await p.innerText('#dialog')).includes(theirs));
@@ -42,6 +42,14 @@ let browser;
     await both(a, b, 'Moreton & Co'); assert.equal(await b.evaluate(() => GAME.sim.players[1].people), 'eshar');
   } else await hit(a, '[data-solo]');
   await a.waitForFunction(() => GAME.shared().length === 1);
+  const edit = '#age .town-edit', field = '#new-town';
+  await hit(a, edit); assert.equal(await a.inputValue(field), 'Moreton & Co');
+  await a.fill(field, '    '); await hit(a, '#dialog [type=submit]');
+  assert.ok(await a.isVisible(field)); await a.press(field, 'Escape');
+  assert.equal(await a.evaluate(() => GAME.townName()), 'Moreton & Co');
+  await hit(a, '#b-menu'); await hit(a, '#dialog .town-edit'); await hit(a, '#dialog [data-suggest]');
+  assert.notEqual(await a.inputValue(field), 'Moreton & Co'); await hit(a, '[data-cancel]');
+  assert.equal(await a.evaluate(() => UI.dialog), 'pause'); await hit(a, '.dx');
   await a.keyboard.press('h'); await hit(a, '[aria-label^="Train villager"]');
   await (b || a).waitForFunction(() => GAME.sim.blds.some(q => q.p === 0 && q.t === 'tc' && q.queue.length));
   await quit(a, true); if (b) { await b.waitForFunction(() => NET.resting); await quit(b, true); }
@@ -92,6 +100,31 @@ let browser;
   }
   assert.equal(await a.evaluate(() => NET.room.code), code);
   assert.ok(await a.evaluate(() => GAME.sim.blds.some(q => q.p === 0 && q.t === 'tc' && q.queue.length) || GAME.sim.units.filter(u => u.p === 0 && u.t === 'villager').length > 4));
+  // After switching hosts, rename both towns without leaving. The other screen may already be open.
+  if (b) { await hit(b, '.rn'); await b.fill('.sayf input', 'See you by the bridge'); }
+  const tick = await a.evaluate(() => GAME.sim.tick);
+  await hit(a, edit); await a.waitForFunction(t => GAME.sim.tick > t, tick); await shot(a, 'rename');
+  await a.fill(field, '  Lily  & <Bay> '); await a.press(field, 'Enter');
+  assert.equal(await a.textContent(edit), 'Lily & <Bay>');
+  assert.equal(JSON.parse(await world(code)).net.town, 'Lily & <Bay>');
+  await a.keyboard.press('h'); await hit(a, '#one .town-edit'); assert.equal(await a.inputValue(field), 'Lily & <Bay>'); await hit(a, '.dx');
+  if (b) {
+    await b.waitForFunction(() => document.querySelector('.fr .other b').textContent === 'Ash of Lily & <Bay>');
+    assert.equal(await b.inputValue('.sayf input'), 'See you by the bridge');
+    await hit(a, '#b-menu'); await hit(b, '#dialog .town-edit');
+    await b.fill(field, 'Rowan Hill'); await hit(b, '#dialog [type=submit]');
+    assert.equal(await b.inputValue('.sayf input'), 'See you by the bridge');
+    await a.waitForFunction(() => document.querySelector('#dialog .lead').textContent === 'Playing with Wren of Rowan Hill');
+    for (const [p, mine, theirs, seat] of [[a, 'Lily & <Bay>', 'Rowan Hill', 0], [b, 'Rowan Hill', 'Lily & <Bay>', 1]]) {
+      assert.deepEqual(await p.evaluate(() => {
+        const n = JSON.parse(localStorage.getItem('hearth-and-banner-shared-' + NET.room.code)).net;
+        return [NET.state, n.room.code, n.me, n.town, n.friendTown, ...GAME.sim.players.slice(0, 2).map(q => q.name)];
+      }), ['playing', code, seat, mine, theirs, 'Ash', 'Wren']);
+      await hit(p, '#dialog .dx');
+    }
+    assert.equal(await a.evaluate(() => NET.core.fixes), 0);
+  }
+  console.log('ok   Renamed during play, keeping the same link, progress and player names');
   await quit(a, true); if (b) await quit(b, true);
   assert.ok(await solo() === kept, 'Reopening a shared world must leave both solo saves untouched');
   assert.equal(await a.evaluate(() => GAME.shared().length), 2);
@@ -122,7 +155,7 @@ let browser;
     assert.deepEqual(await host.evaluate(() => [GAME.sim.me, GAME.sim.seed, GAME.sim.tick]), [j.net.me, j.sim.seed, j.sim.tick]);
     const url = await host.inputValue('.lnk input'); assert.ok(url.endsWith('#join=' + code));
     const guest = await open(url); await hit(guest, '#dialog [data-go]');
-    await both(owner === a ? host : guest, owner === a ? guest : host, 'Willow <b>');
+    await both(owner === a ? host : guest, owner === a ? guest : host, 'Lily & <Bay>', 'Rowan Hill');
     assert.equal(await guest.evaluate(() => GAME.sim.players[1].people), 'eshar');
     assert.equal(await guest.evaluate(() => GAME.shared().length), 1);
     const food = await host.evaluate(() => GAME.sim.players[1 - GAME.sim.me].res.f);
@@ -153,7 +186,7 @@ let browser;
     await a.evaluate(() => { Storage.prototype.setItem = window.write; });
     await hit(a, '.shared [data-open]'); await a.waitForFunction(() => NET.resting); await quit(a, true);
     await a.reload(); await a.waitForFunction(() => window.GAME && GAME.demo);
-    assert.deepEqual(await a.evaluate(() => GAME.shared().map(w => [w.town, w.loose])), [['Rowan Bay', false], ['Willow <b>', false], ['Moreton', false]]);
+    assert.deepEqual(await a.evaluate(() => GAME.shared().map(w => [w.town, w.loose])), [['Rowan Bay', false], ['Lily & <Bay>', false], ['Moreton', false]]);
     assert.ok(await solo() === kept);
     console.log('ok   Older shared save named and recovered after storage filled up');
   }

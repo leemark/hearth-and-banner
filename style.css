@@ -400,6 +400,35 @@ fieldset { min-width: 0; margin: 0 0 15px; padding: 0; border: 0; } #board legen
 #dialog .ta button, #dialog .rename button { padding: 7px 11px; } #dialog .ta [data-open], #dialog .rename button:first-of-type { color: var(--brass-hi); }
 #dialog .lead, #dialog .note, .rc p, .fh b, .toast, .leaf .tx { overflow-wrap: anywhere; }
 #dialog h2.place { padding-inline: 36px; } .worlds .loose { color: #ffb09c; }
+/* A player's own town, in the top bar, town centre and shared menus. */
+#age .town-edit, #one .town-edit, #dialog .town-edit { display: inline-flex; align-items: center; vertical-align: top; max-width: 100%; min-width: 0; min-height: 0; height: auto; gap: .3em; padding: 0; background: none; border: 0; color: inherit; font: inherit; }
+.town-edit .ic { width: 1em; height: 1em; }
+.town-edit:hover span, .town-edit:focus-visible span { color: var(--brass-hi); text-decoration: underline; text-underline-offset: 2px; }
+#age:has(.town-edit) { height: 42px; }
+#age:has(.town-edit) b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#age.adv:has(.town-edit) b { display: flex; gap: 4px; }
+#age b em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+#age .town-edit:hover, #age .town-edit:active { filter: none; transform: none; }
+#age .town-edit::before { content: ""; position: absolute; inset: 0; } /* the whole height is a touch target */
+#age i { pointer-events: none; }
+#age:has(.town-edit:focus-visible), #one .sub:has(.town-edit:focus-visible) { outline: 2px solid var(--brass-hi); border-radius: 4px; }
+#age .town-edit:focus-visible, #one .town-edit:focus-visible { outline: none; box-shadow: none; }
+#age .town-edit span, #one .town-edit span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#dialog .town-edit span { overflow-wrap: anywhere; }
+#dialog .town-edit .ic { width: .75em; height: .75em; }
+#dialog.rename-town h2 { padding-inline: 32px; font-size: 26px; }
+@media (max-width: 820px), (max-height: 520px) {
+  #one .sub:has(.town-edit) { grid-column: 1 / -1; }
+  #one .town-edit { min-height: 24px; }
+}
+@media (max-width: 420px) and (min-height: 521px) {
+  /* Stack the clock under the population so the town is still easy to tap late in a game. */
+  #top:has(.town-edit) .res.pop { flex: 0 0 80px; height: 42px; padding: 0 2px 16px; justify-content: center; }
+  #top:has(.town-edit) .res.pop b { font-size: 14px; }
+  #top:has(.town-edit) #clock { position: absolute; left: calc(5px + var(--sl)); bottom: 9px; width: 80px; font-size: 13px; }
+  #age:has(.town-edit) b { font-size: 14px; }
+  #dialog .town-edit { font-size: 22px; }
+}
 @media (max-width: 490px) { .ta { width: 100%; } #dialog .ta button { flex: 1 0 46%; padding: 7px 8px; font-size: 16px; } }
 @media (max-width: 380px) { .towns .rename { grid-template-columns: 1fr 1fr; } .rename input { grid-column: 1 / -1; } }
 #dialog h2 small { font-size: .62em; color: var(--dim); }

@@ -4,6 +4,7 @@
    Both browsers save it, so either can open it again and be the host. When both copies moved on apart, see compare().
    Host -> guest: name, world, f (ticks and orders), no (an order was refused), rate, say, hi, full, ver, send (your copy, please), differ, pick
    Guest -> host: hello, c (an order), a (still here, and how far), bad (worlds differ), rate, say, bye, take (my copy), pick
+   Either player can also send town (their own new town name). Like chat, it stays out of the simulation.
    HOST and GUEST know nothing about networks, so tests can join them with a plain function. */
 (function (root) {
   const inNode = typeof module !== 'undefined', STEP = 50, CHECK = 100, PIECE = 15000;
@@ -112,6 +113,7 @@
     cmd(p, o) { return NET.resting || NET.state === 'differ' ? 'The world is resting until you are both here' : NET.core.cmd(...(NET.role === 'host' ? [p, o] : [o])); },
     rate(speed, paused) { if (NET.role === 'host') { NET.core.rate(speed, paused, NET.core.me); NET.on('rate', NET.core.me); } else NET.core.rate(speed, paused); },
     say(t) { t = clean(t, 200); if (t) { post({ k: 'say', t }); NET.on('say', { mine: true, t }); } },
+    rename(town) { NET.town = town; post({ k: 'town', town }); },
     advance(ms, now, budget) { return NET.role === 'host' ? NET.core.advance(ms, now, budget) : NET.core.advance(ms, budget); },
     leave() {
       if (conn && conn.open) try { conn.send('.' + JSON.stringify({ k: 'bye' })); } catch (e) { /* already gone */ }
@@ -122,6 +124,11 @@
   function visiting(sim, past) { const o = NET.core; NET.role = 'guest'; const c = NET.core = new GUEST(post, { world: first => { NET.solo = false; NET.differ = null; NET.on('world', first); set('playing'); }, rate: by => NET.on('rate', by), no: t => NET.on('no', t) }, sim, past); if (o) { c.speed = o.speed; c.paused = o.paused; } }
   function set(state, why = '') { const was = NET.state; NET.state = state; NET.why = why; if (was !== state || why) NET.on('state', was); }
   function post(m) { if (conn && conn.open) try { for (const s of cut(JSON.stringify(m))) conn.send(s); } catch (e) { /* the close event follows */ } }
+  function hearTown(m) { // A friend can change only their own label, whichever of us is hosting.
+    if (NET.state !== 'playing' || typeof m.town !== 'string') return;
+    const town = clean(m.town, 28).trimEnd();
+    if (town && town !== NET.friendTown) { NET.friendTown = town; NET.on('town'); }
+  }
   function gone() { // the other side is not there any more
     NET.differ = null; if (NET.core && NET.core.lost) NET.core.lost(); const c = conn; conn = null; if (c) try { c.close(); } catch (e) { /* fine */ }
     if (NET.role === 'guest') { set('lost', 'gone'); again(2500); }
@@ -163,6 +170,7 @@
       if (c !== conn) return; NET.heard = performance.now();
       if (m.k === 'full' || m.k === 'ver') { const k = m.k; NET.on('save'); NET.leave(); set('off', k); return; }
       if (m.k === 'bye') { gone(); return; } if (m.k === 'say') { NET.on('say', { t: clean(m.t, 200) }); return; }
+      if (m.k === 'town') return hearTown(m);
       if (m.k === 'name') {
         NET.friend = clean(m.n, 20); NET.friendTown = clean(m.town, 28); NET.room.fid = clean(m.fid, 40);
         if (!NET.core.sim && m.home) { NET.town = clean(m.home, 28) || NET.town; NET.name = clean(m.player, 20) || NET.name; }
@@ -200,6 +208,7 @@
       }
       if (!in_ || c !== conn || !NET.core) return; NET.heard = now;
       if (m.k === 'bye') return gone(); if (m.k === 'say') { NET.core.heard = now; NET.on('say', { t: clean(m.t, 200) }); return; }
+      if (m.k === 'town') return hearTown(m);
       if (NET.core.live) return NET.core.hear(m, now);
       if (m.k === 'pick' && NET.differ) { NET.differ.theirs = m.w; NET.on('differ'); agree(); }
       else if (m.k === 'take') { // the friend's copy is the one to go on with

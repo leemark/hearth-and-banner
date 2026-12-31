@@ -77,6 +77,8 @@ If the same invite link is already saved here, **Restore with a new link** keeps
 ## Playing with a friend
 Choose **Play with a friend** on the title screen, name your town, make an invite link and send it. Your friend can name their town when they join. You each see both names in the menu and under **Gifts & trade** (`N`). You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. As soon as either of you finds the other town, you can both trade and share goods. Press `Enter` to talk. Pause and speed are shared.
 
+To rename your town while playing together, click or tap its name under the age at the top of the screen. Type a name and press **Keep**. Your friend sees it straight away and the game keeps going. If you rename while apart, they see it when you next connect.
+
 ### Becoming allies
 Open **Gifts & trade** from the menu or press `N`. On a phone, tap **Gifts** under the crown.
 
@@ -86,7 +88,7 @@ Open **Gifts & trade** from the menu or press `N`. On a phone, tap **Gifts** und
 - At **85 friendship**, the two of you are allies. A computer town needs 85 friendship and **four shared stories**. Your realm shows the progress for each neighbour.
 
 ### Reopening your world
-- Each invite link has its own save in both browsers. Either player can reopen it from **Your towns** or the same link. The world waits for the other player. A new town name reaches your friend when you next connect.
+- Each invite link has its own save in both browsers. Either player can reopen it from **Your towns** or the same link. The world waits for the other player.
 - To play a separate solo game, choose **Save and go to the title**, then **New game**. **Carry on alone for now** advances the shared world. If you both play on separately, you may have to choose together which copy to keep.
 - Time only passes while at least one of you has the world open.
 - GitHub Pages serves the game files. [PeerJS Cloud](https://peerjs.com/server/cloud) provides free signalling when you play together. The browsers exchange the game over WebRTC, usually directly. [A TURN relay](https://peerjs.com/client/faq) can carry encrypted traffic if a direct path fails. Both players and the service can see internet addresses. Some networks still block connections. Neither service backs up your game.
