@@ -730,6 +730,7 @@ Two people, each with a town of their own, in one peaceful world.
 1. Choose **Play with a friend** on the title screen. Pick a name for yourself, a name for your town and your people. Make an invite link.
 2. Send the link to your friend and keep the page open.
 3. Your friend names their own town and presses **Join**. You both see each other’s names and town names in the menu and under **Gifts & trade** (\`N\`).
+To rename your town while playing together, press your town’s name under the age at the top of the screen. Type a new name or roll the die, then press **Keep**. Your friend sees it straight away. The game keeps going.
 Once either of you finds the other town, open **Gifts & trade** (\`N\`) to give, ask for supplies, send traders or lay a road. [[friends|An alliance]] takes 85 friendship. Trade alone can get you there. Press \`Enter\` to talk. Pause and speed are shared.
 ## Coming back later
 - Each link has its own save in both browsers. Either player can reopen it from [[saving|Your towns]] on the title screen or the same link. Time waits for the other player.
@@ -773,7 +774,7 @@ The red button plays your whole town from the first fire until now, in about a m
 In **New game**, type a **Town name** of up to 28 characters, roll the die for a suggestion or leave it blank for a surprise. You can give two towns the same name and keep both.
 Open **Your towns** on the title screen for **Worlds you share** and **Solo games**. The menu in a solo game lists your solo saves.
 - **Open** goes to another town. The one you are in is saved first.
-- **Rename** lets you change your town’s name. Press **Keep** or **Cancel**. Your friend sees a new name when you next connect.
+- **Rename** lets you change your town’s name. Press **Keep** or **Cancel**. In a [[friend|shared world]], you can also press your town’s name beside the little pencil while you play. If you rename while apart, your friend sees it when you next connect.
 - **Remove** deletes it for good and asks once more before it does.
 - **Go back to this save**, beside the town you are in, returns to how it was when it was last saved.
 - A town stays on the list even if you leave before giving an order. Finished battles and missions are removed.

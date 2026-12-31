@@ -15,6 +15,7 @@
 
   /* ---------- icons: 32x32, inked outline, hand-cut shapes ---------- */
   const I = {
+    edit: '<path fill="#ffdc87" d="M4 28l2-8L23 3q2-2 4 0l2 2q2 2 0 4L12 26z"/><path d="M6 20l6 6m7-19 6 6M9 23l13-13"/><path fill="#6a3b24" d="M4 28l1-4 3 3z"/>',
     f: '<path d="M16 30V11" stroke="#8a5a1c" stroke-width="2.4"/><g fill="#eebc4a"><path d="M16 2c3 3 3 6 0 9-3-3-3-6 0-9z"/><path d="M15 15c-5 0-7-2-7-6 4 0 7 2 7 6zM17 15c5 0 7-2 7-6-4 0-7 2-7 6z"/><path d="M15 21c-5 0-7-2-7-6 4 0 7 2 7 6zM17 21c5 0 7-2 7-6-4 0-7 2-7 6z"/><path d="M15 27c-5 0-7-2-7-6 4 0 7 2 7 6zM17 27c5 0 7-2 7-6-4 0-7 2-7 6z"/></g>',
     w: '<path fill="#8c5630" d="M8 18 23 9l5 8-15 9z"/><path d="m13 18 9-5M15 22l9-5" stroke-width="1.2"/><ellipse cx="9.5" cy="22" rx="5" ry="5.6" fill="#e0b57c" transform="rotate(-30 9.5 22)"/><ellipse cx="9.5" cy="22" rx="2" ry="2.4" fill="none" stroke-width="1.2"/>',
     g: '<ellipse cx="13" cy="24" rx="9" ry="4.5" fill="#b9791d"/><ellipse cx="13" cy="21" rx="9" ry="4.5" fill="#efb93a"/><circle cx="20" cy="12" r="8.5" fill="#f3c44a"/><circle cx="20" cy="12" r="5.4" fill="#dc9d28" stroke-width="1"/><path d="M17.5 12.5 20 9l2.5 3.500L20 15z" fill="#fbe28d" stroke-width=".8"/>',
@@ -600,7 +601,7 @@
     const pl = sim.players[e.p], own = e.p === ME, mx = maxHp(e), f = Math.max(0, Math.min(1, e.hp / mx)), stat = (i, v, l) => `<span title="${l}">${ic(i)}<b>${v}</b><small>${l}</small></span>`;
     set(bar, 'w', Math.round(f * 1000) / 10 + '%'); set(bar, 'cls', hpCls(f)); set(btx, 'text', `${Math.ceil(e.hp)} / ${Math.round(mx)}`);
     const place = e.t === 'tc' && e.done ? townName(e.p) : '';
-    const who = own ? esc(place) : `<i class="dot" style="background:${pl.color}"></i>${esc(place ? friendName() : pl.name || D.PEOPLES[pl.people].n)}`;
+    const who = own ? '' : `<i class="dot" style="background:${pl.color}"></i>${esc(place ? friendName() : pl.name || D.PEOPLES[pl.people].n)}`;
     if (e.k === 'u') {
       const s = (sim.stat && e.t === 'hero' && sim.stat(e)) || sim.us(e.p, e.t); set(one.h, 'text', D.UNITS[e.t].n);
       const tr = e.t === 'train', to = tr && e.run && sim.ents.get(e.to);
@@ -609,7 +610,9 @@
       set(one.work, 'hidden', true); return;
     }
     const s = sim.bs(e.p, e.t), B = D.BUILDINGS[e.t];
-    set(one.h, 'text', e.t === 'house' && e.done && HM() ? lvName(e.lv || 1) : B.n); set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? happy(e) || 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : e.t === 'library' ? studied(e) : D.STEAM_MENU.includes(e.t) ? steamSub(e) : B.fine ? 'Homes nearby like it' : e.stage && PJ() ? innerWidth < 821 || innerHeight < 521 ? '' : `Stage ${e.stage} of ${PJ().stages(e).length}: ${small(PJ().stages(e)[e.stage - 1].n)}` : '') : 'Under construction'));
+    set(one.h, 'text', e.t === 'house' && e.done && HM() ? lvName(e.lv || 1) : B.n);
+    if (own && place) drawTownName(one.sub, place);
+    else set(one.sub, 'html', who || (e.done ? (e.t === 'house' ? happy(e) || 'Room for ' + B.pop : e.t === 'farm' ? `${Math.max(0, Math.ceil(e.food || 0))} food before replanting` : e.t === 'library' ? studied(e) : D.STEAM_MENU.includes(e.t) ? steamSub(e) : B.fine ? 'Homes nearby like it' : e.stage && PJ() ? innerWidth < 821 || innerHeight < 521 ? '' : `Stage ${e.stage} of ${PJ().stages(e).length}: ${small(PJ().stages(e)[e.stage - 1].n)}` : '') : 'Under construction'));
     set(one.stats, 'html', B.fine ? stat('star', B.fine, 'Renown a minute') : e.stage && PJ() ? stat('build', `${e.stage}/${PJ().stages(e).length}`, 'Stages') + stat('star', e.stage * D.PROJECT_FAME, 'Renown a minute') + (own ? stat('leaf', pleased(e), 'Homes pleased') : '') : (B.atk ? stat('bow', num(s.atk || B.atk), 'Attack') + stat('tower', num(s.rng || B.rng), 'Range') : '') + stat('armor', num(s.ma) + '/' + num(s.pa), 'Armour'));
     set(one.work, 'hidden', !own); if (!own) return;
     const Q = (e.done && e.queue) || [], q = Q[0];
@@ -657,7 +660,11 @@
     set($('#r-pop').children[1], 'text', p.cap ? p.pop + '/' + p.cap : String(p.pop)); set($('#r-pop'), 'cls', 'res pop' + (!p.cap ? '' : p.pop >= p.cap ? ' full' : p.cap - p.pop <= 2 ? ' near' : ''));
     let adv = null; for (const b of sim.blds) if (b.p === ME && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
     const a = $('#age'), f = adv ? 1 - adv.left / adv.total : 0, town = townName();
-    set(a.children[0], 'text', D.AGES[p.age]); set(a.children[1], 'text', adv ? `${D.TECHS[adv.id].n} ${Math.floor(f * 100)}%` : town); set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : town ? 'named' : ''); set(a, 'title', town);
+    // During an advance, keep the name in reach and put progress on the age line.
+    const shared = NT() && town, next = adv && D.TECHS[adv.id].n, percent = Math.floor(f * 100) + '%';
+    set(a.children[0], 'html', shared && adv ? `<em>${next}</em> ${percent}` : D.AGES[p.age]);
+    drawTownName(a.children[1], !shared && adv ? next + ' ' + percent : town);
+    set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : town ? 'named' : ''); set(a, 'title', shared ? '' : town);
     set($('#clock'), 'text', time(sim.tick * dt())); drawSky();
     const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
     set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
@@ -942,7 +949,7 @@
     if (!NT()) return '';
     const row = (c, t) => `<div class="give"><b>${t}</b>${D.RES.map(r => `<button type="button" class="plain" data-f="${c}" data-r="${r}" aria-label="${t} 100 ${D.RES_NAME[r].toLowerCase()}">${ic(r)}100</button>`).join('')}</div>`;
     return `<h3>Gifts &amp; trade</h3><div class="fr">
-      <div class="other"><b><i class="dot" style="background:${sim.players[1 - ME].color}"></i>${esc(friendName())}</b><button type="button" class="link" data-visit hidden>Show on map</button></div>
+      <div class="other"><b><i class="dot" style="background:${sim.players[1 - ME].color}"></i><span data-friend>${esc(friendName())}</span></b><button type="button" class="link" data-visit hidden>Show on map</button></div>
       <div data-explore><p>Find each other on the map to send gifts and start trading.</p><button type="button" data-find>Select your Captain</button></div>
       <div data-met hidden>
         <div class="ranks"><b></b><span></span></div><i class="pb"><u></u></i><p data-step></p>
@@ -1035,8 +1042,9 @@
     const P = PC(); if (!P) return; if (G().pause) G().pause(true);
     const neighbours = P.others(sim, ME).some(q => !P.of(sim, q));
     const back = `<button type="button" class="big" data-first data-a="resume">Back to your town</button>${bookBtn('more')}`;
-    openDialog('realm', `<h2 class="place">${esc(townName() || 'Your realm')}</h2><div class="rc${NT() ? ' together' : ''}"><section><div class="realm-goals"></div>${NT() ? back : ''}</section>
+    openDialog('realm', `<h2 class="place"></h2><div class="rc${NT() ? ' together' : ''}"><section><div class="realm-goals"></div>${NT() ? back : ''}</section>
       <section class="neighbours">${friendBox()}${VG() && VG().harbour(sim, ME) ? `<h3>Your ships</h3><div class="nbs sea">${seaHtml()}</div><p>${VG().peek(sim, ME).ships.length ? '' : 'They lie in the harbour, ready to sail. '}<button type="button" class="link" data-chart>Open the chart</button></p>` : ''}${neighbours ? `<h3>Neighbours</h3><div class="nbs npc"></div><p>Trade, gifts and help build friendship. Computer towns need ${P.STEPS[3]} friendship and ${STORIES.BOND_NEED} shared stories to become allies.</p>` : ''}${boonHtml()}</section></div>${NT() ? '' : back}`, 'wide realm');
+    drawTownName($('#dialog h2'), townName() || 'Your realm');
     drawRealmGoals(); drawNeighbours(); wireFriend($('#dialog')); wireSea($('#dialog')); const ch = $('#dialog [data-chart]'); if (ch) press(ch, () => { snd('click'); chartRoom(); });
   }
   const boonHtml = () => { const l = Object.keys(me().boons || {}).filter(k => D.BOONS[k]); return l.length ? `<h3>Lasting thanks</h3><ul class="boons">${l.map(k => `<li>${ic(D.BOONS[k].ic)}<span><b>${D.BOONS[k].n}.</b> ${D.BOONS[k].d}</span></li>`).join('')}</ul>` : ''; };
@@ -1071,6 +1079,7 @@
     d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { snd('click'); act(b.dataset.a); }));
   }
   function leave() { // Escape, or the cross in the corner
+    if (dialogKind === 'rename') return $('#dialog [data-cancel]').click();
     const k = dialogKind; if (k === 'guide') closeGuide(); else if (k === 'book') BOOK.close(); else if (k === 'fit') chartRoom(); else if (['pause', 'tree', 'realm', 'tale', 'chart', 'voyage', 'peacewin'].includes(k)) resume();
     else act(k === 'over' ? 'look' : k === 'campaign' ? 'closecamp' : k === 'invite' || (k === 'towns' && document.body.classList.contains('title')) ? 'shut' : k === 'join' ? 'unjoin' : k === 'rest' || k === 'differ' ? 'stay' : k === 'wait' ? (NT() ? 'resume' : 'unhost') : 'menu');
   }
@@ -1103,23 +1112,54 @@
     towns();
   }
   // Keep the save's id and date when a town changes its name.
+  // The same button stays under the pointer as the clock and the selection panel update.
+  const editButton = `<button type="button" class="town-edit" aria-haspopup="dialog"><span></span>${ic('edit')}</button>`;
+  function drawTownName(el, town) {
+    if (!NT() || !town) return set(el, 'html', esc(town));
+    if (el._html !== editButton) {
+      set(el, 'html', editButton);
+      tipOn(el.firstChild, () => `<h3>Rename your town</h3><p>${esc(townName())}</p>`);
+      press(el.firstChild, e => renameNow(e.currentTarget, !e.detail));
+    }
+    set(el.firstChild.firstChild, 'text', town);
+    set(el.firstChild, 'aria-label', 'Rename your town, ' + town);
+  }
+  function renameNow(button, keyboard) {
+    const back = dialogKind, code = NT().room.code, draft = back === 'realm' && $('#dialog .sayf input').value;
+    snd('click');
+    openDialog('rename', `<h2>Rename your town</h2><form>${townBox('new-town', true)}
+      <div class="two"><button type="submit" class="big">Keep</button><button type="button" data-cancel>Cancel</button></div></form>`, 'rename-town');
+    const f = $('#dialog form'); wireTownBox(f);
+    editName(f, townName(), name => G().renameShared(code, name), () => {
+      drawTop(); refresh();
+      if (back === 'realm') { realm(); $('#dialog .sayf input').value = draft; }
+      else if (back === 'pause') netMenu();
+      else closeDialog();
+      if (keyboard) (back ? $('#dialog .town-edit') : button).focus({ preventScroll: true });
+    });
+  }
+  function editName(f, value, keep, close) {
+    const i = f.querySelector('input'); i.value = value; i.focus(); i.select();
+    f.addEventListener('submit', e => {
+      e.preventDefault(); const name = i.value.replace(/\s+/g, ' ').trim();
+      if (!name || !keep(name)) { i.setCustomValidity(name ? 'The name could not be saved. Check the space in this browser.' : 'Give your town a name.'); i.reportValidity(); return; }
+      close();
+    });
+    i.addEventListener('input', () => i.setCustomValidity(''));
+    f.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); e.preventDefault(); close(); } });
+    f.querySelector('[data-cancel]').addEventListener('click', close);
+  }
   function wireRename(list, find, rename) {
     list.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => {
       snd('click'); const li = b.closest('li'), label = li.querySelector('span'), buttons = li.querySelector('.ta'), t = find(b.dataset.name);
       const f = document.createElement('form'); f.className = 'rename';
-      f.innerHTML = `<input type="text" maxlength="28" aria-label="Name of this town" autocomplete="off" required><button class="plain">Keep</button><button type="button" class="plain">Cancel</button>`;
+      f.innerHTML = `<input type="text" maxlength="28" aria-label="Name of this town" autocomplete="off" required><button class="plain">Keep</button><button type="button" class="plain" data-cancel>Cancel</button>`;
       label.hidden = buttons.hidden = true; li.append(f);
-      const i = f.querySelector('input'); i.value = t.code ? t.town : t.name; i.focus(); i.select();
-      const close = () => { f.remove(); label.hidden = buttons.hidden = false; b.focus(); };
-      f.addEventListener('submit', e => {
-        e.preventDefault(); const name = i.value.replace(/\s+/g, ' ').trim();
-        if (!name || !rename(b.dataset.name, name)) { i.setCustomValidity(name ? 'The name could not be saved. Check the space in this browser.' : 'Give your town a name.'); i.reportValidity(); return; }
+      editName(f, t.code ? t.town : t.name, name => {
+        if (!rename(b.dataset.name, name)) return false;
         if (t.code) t.town = name; else t.name = name;
-        label.querySelector('b').textContent = name; savedButton(); close();
-      });
-      i.addEventListener('input', () => i.setCustomValidity(''));
-      f.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } });
-      f.lastElementChild.addEventListener('click', close);
+        label.querySelector('b').textContent = name; savedButton(); return true;
+      }, () => { f.remove(); label.hidden = buttons.hidden = false; b.focus(); });
     }));
   }
   const withFriend = w => 'With ' + (w.friend && w.friend !== 'Your friend' ? w.friend : 'a friend');
@@ -1271,11 +1311,11 @@
   /* ---------- playing with a friend ---------- */
   let lobby = null; // what the invite or join screen is doing
   const peopleSeg = () => `<fieldset class="folk"><legend>Your people</legend><div>${Object.entries(D.PEOPLES).map(([id, p]) => `<label><input type="radio" name="fpeople" value="${id}" ${form.people === id ? 'checked' : ''}><span>${crest(id)}<b>${p.n}</b></span></label>`).join('')}</div></fieldset>`;
-  const townBox = id => `<div class="town-name"><label for="${id}">Town name</label><div><input type="text" name="town" id="${id}" maxlength="28" autocomplete="off" placeholder="Random if left blank"><button type="button" class="plain" data-suggest aria-label="Suggest a town name">${ic('die')}</button></div></div>`;
+  const townBox = (id, edit = false) => `<div class="town-name"><label for="${id}">Town name</label><div><input type="text" name="town" id="${id}" maxlength="28" autocomplete="off" ${edit ? 'required data-first' : 'placeholder="Random if left blank"'}><button type="button" class="plain" data-suggest aria-label="Suggest a town name">${ic('die')}</button></div></div>`;
   function wireTownBox(d) {
     const b = d.querySelector('[data-suggest]'), i = d.querySelector('.town-name input');
     tipOn(b, () => '<h3>Suggest a town name</h3><p>Roll again for another name, or write your own.</p>');
-    press(b, () => { snd('click'); i.value = G().suggestTown(i.value); });
+    press(b, () => { snd('click'); i.value = G().suggestTown(i.value); i.setCustomValidity(''); });
   }
   const nameBox = () => `<div class="both-names"><label class="nm">Your name<input type="text" id="f-name" maxlength="20" autocomplete="nickname" value="${esc(store.get('name', ''))}" placeholder="Your friend will see this"></label>${townBox('f-town')}</div>`;
   const takeName = () => { const v = ($('#f-name') ? $('#f-name').value : '').replace(/\s+/g, ' ').trim(); store.set('name', v); const p = $('#dialog [name=fpeople]:checked'); if (p) { form.people = p.value; store.set('form', form); } return v; };
@@ -1327,12 +1367,13 @@
   }
   function netMenu() {
     const N = NT(), host = N.role === 'host', st = N.state; lobby = null;
-    openDialog('pause', `<h2 class="place">${esc(townName() || 'Menu')}${G().paused ? ' <small>paused</small>' : ''}</h2><p class="lead">${st === 'playing' ? `Playing with ${esc(friendName())}` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
+    openDialog('pause', `<h2 class="place"><span data-town></span>${G().paused ? ' <small>paused</small>' : ''}</h2><p class="lead">${st === 'playing' ? `Playing with <span data-friend>${esc(friendName())}</span>` : host ? 'Your friend is not here just now' : 'Not connected just now'}</p><div class="col"><button type="button" class="big" data-first data-a="resume">Back to your town</button>
       <div class="two"><button type="button" data-a="friendship">Gifts &amp; trade</button><button type="button" data-a="hold">${G().paused ? 'Carry on' : 'Pause for both of you'}</button></div><div class="two"><button type="button" data-a="link">Show the invite link</button>${copyBtn}</div>${bookBtn()}
       <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><div class="two"><button type="button" data-a="sky">Sky and seasons</button><button type="button" data-a="cheats">Cheats</button></div>
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       <button type="button" data-a="leave">Save and go to the title</button></div><p class="note">One backup holds both towns. Keep it private and share the invite link.</p>`);
+    drawTownName($('#dialog [data-town]'), townName() || 'Menu');
     wireMenu();
   }
   const wake = () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); snd('click'); };
@@ -1452,6 +1493,10 @@
   const UI = {
     knock, lobbyOver() { lobby = null; if (['invite', 'wait', 'join', 'rest', 'differ'].includes(dialogKind)) closeDialog(); },
     net(kind, x) { // news about the connection
+      if (kind === 'state' && dialogKind === 'pause' && NT()) netMenu();
+      if (kind === 'town' || (kind === 'state' && NET.state === 'playing')) {
+        const label = $('#dialog [data-friend]'); if (label) set(label, 'text', friendName());
+      }
       if (kind === 'state') {
         drawLobby(); if (!sim || G().demo || !NT()) { if (NET.state === 'off' && NET.why && (!lobby || lobby === 'rest')) UI.toast(WHY[NET.why] || 'The connection ended', 'bad'); return; }
         const who = friendName(); if (NET.state === 'playing') { if (x === 'playing') return; if (['rest', 'differ', 'wait'].includes(dialogKind)) { lobby = null; closeDialog(); } UI.toast(who + ' is here', 'good'); } else if (NET.state === 'differ') differRoom(); else if (NT().resting) { if (dialogKind !== 'rest') restRoom(); } else if (x === 'playing') UI.toast(`${who} has left. You can carry on, and the link still works.`, 'bad');

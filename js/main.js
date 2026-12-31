@@ -112,7 +112,12 @@
     },
     dropShared(code) { pending.delete(code); box.del(SHARED + code); },
     renameShared(code, name) { // Only our town, even when the other player hosts next time.
-      const town = cleanName(name); if (!town || (net() && NET.room.code === code)) return false;
+      const town = cleanName(name); if (!town) return false;
+      if (net() && NET.room.code === code) {
+        if (broken || GAME.sim.over) return false;
+        if (town === NET.town) return true;
+        NET.rename(town); return save(true);
+      }
       try {
         const j = JSON.parse(sharedFile(code)); j.net.town = town;
         if (pending.has(code)) { pending.set(code, JSON.stringify(j)); return true; }
@@ -194,6 +199,7 @@
   function settle() { const s = GAME.sim.starts[GAME.sim.me]; UI.lobbyOver(); VIEW.centerOn(s.x + 2, s.y + 2); VIEW.cam.z = innerWidth < 700 ? .8 : 1.15; prime(); }
   function netNews(kind, x) {
     if (kind === 'save') return save(true);
+    if (kind === 'town') save(true);
     if (kind === 'world') { if (x) { GAME.opts = { shared: true }; use(NET.core.sim, false); settle(); } else VIEW.fresh(); kind = 'rate'; x = GAME.sim.me; }
     if (kind === 'rate' && NET.core) { GAME.speed = NET.core.speed; GAME.paused = NET.core.paused; }
     UI.net(kind, x); if (kind === 'state' && ['playing', 'lost', 'waiting'].includes(NET.state) && NET.state !== x) save(true);
