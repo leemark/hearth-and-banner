@@ -300,8 +300,23 @@ In a peaceful game, where you put a house matters too. See [[comforts|happy home
 In peaceful games, alone or together, select one finished building of yours. Press **Move building** (four arrows), then click or tap a green spot. On a phone, slide to aim and lift to place it. You can **Turn** the preview too. **Cancel** or \`Esc\` leaves everything as it was.
 Moving is free. Everyone inside, upgrades and work in progress go with the building. A red spot tells you what is in the way. Try a clear spot on explored land, even one tile over.
 Roads and track stay put. A gate can cross your own road or track and a town square can cover your road. Keep a connected station beside the same line and a harbour or dock beside open water. Check which homes gain or lose comforts before moving a garden.
+If a tree or a bend in the river is in your way, try the [[landscape|landscape tools]].
 ## “Cannot build there”
 Something is in the way: water, trees, gold or stone, another building, a treasure site, an animal or somebody else’s people. You also cannot build where you have never been. The message says which it is.` },
+    { id: 'landscape', g: 'town', n: 'Landscape', ask: 'How do I move trees or change a river?', k: 'landscaping terrain terraform terraforming reshape forest woods plant trees move a tree transplant clear trees cut down dig water canal pond lake river waterways widen waterway fill water reclaim land drain banks', t: `
+In a peaceful game, select your **town centre** or a **lumber camp** and press **Landscape**. With villagers selected, open **Town** and choose **Landscape**. Each town uses its own [[discoveries|discoveries]]. A saved game counts everything you already know.
+## Make room to build
+1. Choose a tool. The lock tells you which discovery you still need. Press **See discoveries** or use \`K\` on the map to choose what to study.
+2. Click or tap a tile, or drag over up to ${D.LANDSCAPE.max} tiles. To move a tree, choose it and then its new spot, or drag it there.
+3. Check the outline and price. Press **Apply** to change the land for everyone, or **Cancel** to leave it alone. Press the tool’s name to switch tools.
+| Tool | Learn first | Cost per changed tile |
+${Object.values(D.LANDSCAPE.tools).map(t => row(t.n, X(t.disc), cost(t.cost))).join('\n')}
+## Trees
+A moved tree keeps its looks and all its remaining wood. **Clear trees** gives no timber. Send [[gather|woodcutters]] if you want the wood, and let them finish before moving or clearing their trees. Plant on dry ground. Each new tree holds ${D.NODES.tree.amt} wood.
+## Water
+Use **Dig water** on clear ground to make a pond or extend a river. For a bend, dig the new channel first, then **Reclaim land** from the bank along the old one. Reclaimed ground can take buildings and roads.
+## If the outline is red
+Try a smaller patch of explored ground away from the edge. Leave room for people, animals, resources, buildings, sites, bridges, roads and track. Harbours and docks need water. People and traders need a way through. If a friend changed the same patch, mark it again.` },
     { id: 'training', g: 'town', n: 'Training people', k: 'train make create unit units soldiers villagers queue cancel gather point rally', t: `
 Select a finished building and press a unit’s button.
 - Hold \`Shift\` to train five at once.
@@ -374,6 +389,7 @@ From the ${AGES[C.age]}, choose **Land** at the [[council|World Council]]. **Sen
 | Job | Place | Every ${C.batch} seconds per worker |
 ${Object.entries(C.fields).map(([r, t]) => row(t.n, B(t.at) + (r === 'w' ? ' or town centre' : ''), cost({ [r]: t.amt }))).join('\n')}
 Time counts once your villagers arrive. They share the work on each batch and carry on until you **Recall** them or give them other orders. No trees or surface deposits are needed. Start at the town centre if you need wood for your first camp.
+To plant a new wood for your villagers to cut, use [[landscape|Landscape]] after ${X('botany')}.
 The [[council-works|Glass Arboretum]] improves every harvest. [[council-festivals|Harvest Home]] doubles your town’s yield for a while.` },
     { id: 'council-festivals', g: 'peace', n: 'Festivals and tourism', ask: 'How do I invite visitors?', k: 'festivals tourism visitors tourists celebration council gates guests lanterns harvest home travelling exhibition free festival', t: `
 Choose **Festivals** at the [[council|World Council]] from the ${AGES[C.age]}. **Open gates** welcomes a group every ${C.every} seconds. Each guest brings ${C.fare} gold and a little renown. Different [[fine|fine places]], [[wonders|wonders]], [[projects|great projects]] and the [[fair|World’s Fair]] draw more guests, up to ${C.attraction} extra.
@@ -468,7 +484,7 @@ Discoveries are the tree of ${Object.keys(DISC).length} ideas in a peaceful game
 - You can change your mind at any time. Progress is kept.
 - If nothing is chosen, the book glows. A little knowledge is saved up while you decide.
 - The last one, ${X('golden')}, wins the game. It needs all four ideas of the ${AGES[6]}.
-See [[knowledge|getting knowledge faster]] and [[ref-discs|the full list]].` },
+See [[knowledge|getting knowledge faster]], [[landscape|the discoveries that let you shape trees and rivers]] and [[ref-discs|the full list]].` },
     { id: 'knowledge', g: 'peace', n: 'Getting knowledge faster', k: 'knowledge a minute research speed faster discoveries slow library libraries science study quicker', t: `
 The number under the discovery tree (\`K\`) shows how much knowledge you get each minute, and from where.
 | Source | Knowledge a minute |
@@ -966,7 +982,7 @@ ${q.peace ? 'Peaceful games only. ' : ''}${q.at === 'university' ? 'See [[univer
     return { id: 'd-' + t, g: 'ref', kind: 'd', icon: q.ic, n: q.n, k: 'discovery discover study knowledge' + (q.opens ? ' ' + q.opens.map(b => BUILDINGS[b].n).join(' ') : ''), t: `
 ${q.d}
 ${facts([['Cost', q.cost + ' knowledge'], ['From', AGES[q.tier] || 'After all of the ' + AGES[6]], q.need.length && ['Needs', and(q.need.map(X))], q.opens && ['Opens', and(q.opens.map(B))], next.length && ['Leads to', and(next.map(X))], way.length > 1 && ['From the very start', `${way.length} discoveries, ${pathCost(t)} knowledge in all`]])}
-${t === 'roads' ? 'This works everywhere, on [[roads|roads you lay]] and off them. ' : ''}Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
+${Object.values(D.LANDSCAPE.tools).some(a => a.disc === t) ? 'See [[landscape|Landscape]] at the town centre. ' : ''}${t === 'roads' ? 'This works everywhere, on [[roads|roads you lay]] and off them. ' : ''}Peaceful games only. Press \`K\` to study it. See [[discoveries|discoveries]].` };
   }
   const table = (head, l) => [row(...head)].concat(l).join('\n');
   const LISTS = [

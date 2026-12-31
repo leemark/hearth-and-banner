@@ -17,6 +17,7 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 | Turn a building before placing it | **Turn** or `R`. Hold `Shift` while placing several to keep them facing the same way |
 | Turn one of your buildings in place | Select it and press **Turn building** (the two curved arrows) or `X`, even during construction |
 | Move a building in peaceful solo or multiplayer | Select one finished building of yours, press **Move building** (four arrows), then click or tap a green spot. `R` turns the preview. **Cancel** or `Esc` leaves it where it was. |
+| Shape the land in a peaceful game | Choose **Landscape** at your town centre or lumber camp, or **Town → Landscape** with villagers. Mark a patch and press **Apply**. |
 | Control groups | Ctrl+1 to 9 to set, 1 to 9 to recall |
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
@@ -46,6 +47,21 @@ Nobody attacks in a peaceful game. The other towns are neighbours, and you win i
 - **Nine ways to win:** finish the discoveries, build three of the seven wonders, become allies with everyone, earn 3,000 gold from trade, reach 800 renown, finish two great projects, chart all nine lands across the sea, build every kind of fine place, or hold a World's Fair. You can keep building afterwards.
 
 Bandits still sit in their camps out in the wild, but they stay there.
+
+### Trees and waterways
+
+Each town unlocks its own **Landscape** tools through discoveries. They work in existing saves, including a world you share with a friend.
+
+| Discovery | What you can do | Cost |
+|---|---|---|
+| Terraced fields | Move a tree with its look and remaining wood, or clear a patch for building | Free. Clearing gives no timber |
+| Botany | Plant trees that villagers can harvest | 5 food and 2 gold per tree |
+| Steam engines | Dig a pond, canal or river bend | 4 wood and 2 gold per tile |
+| Steam engines | Reclaim land from the bank | 3 stone and 2 gold per tile |
+
+Click or tap a tile, or drag over a patch of up to 64 tiles. To move a tree, choose it and then a new spot, or drag it there. Check the outline and price before pressing **Apply**. Only the tiles that change cost anything. Press the tool’s name to switch tools or **Cancel** to put it away.
+
+For a wider town square beside a river, dig a new bend first and fill the old one from the bank. Work on explored ground and leave a way through for people and trade. The game protects buildings, roads, railways, bridges, workers and open water at docks and harbours. Your friend sees the changes too.
 
 ### The World Council
 
@@ -138,7 +154,7 @@ You win by destroying every rival, or by building a Wonder in the Crown Age and 
 In any kind of game, open the menu and press **Cheats** to give yourself 1,000 food, wood, gold or stone, as often as you like.
 
 ## Code
-Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/council.js` the World Council, `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/rails.js` the Age of Steam and `js/art-rails.js` its track and trains, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
+Plain scripts, no build step. `js/data.js` holds all the balance numbers, `js/sim.js` the rules (no DOM), `js/council.js` the World Council, `js/land.js` the landscape tools, `js/ai.js` the computer players, `js/mapgen.js` the maps, `js/art-*.js` the drawing, `js/rails.js` the Age of Steam and `js/art-rails.js` its track and trains, `js/voyages.js` the great voyages and `js/art-voyages.js` their pictures, `js/saga.js` the story of the town, `js/art-saga.js` its pictures and `js/book.js` its book and film, `js/sky.js` the hour, season and weather and `js/sky-art.js` their light, rain and snow, `js/guide.js` the help pages and their search, `js/view.js` the camera and rendering, `js/ui.js` the interface, `js/audio.js` the sound, `js/main.js` the loop and saves, `js/peace.js` peaceful games, `js/homes.js` homes and roads, `js/projects.js` great projects, `js/folk.js` the strolling townspeople, `js/stories.js` the stories neighbours tell, `js/campaign.js` the missions, and `js/net.js` playing with a friend. `icons/` holds the browser tab icon.
 
 To work on the game, start with [AGENTS.md](AGENTS.md). [CONTRACT.md](CONTRACT.md) describes how the files fit together, [docs/ADDING.md](docs/ADDING.md) how to add things, [docs/TESTING.md](docs/TESTING.md) how to test, and [docs/DECISIONS.md](docs/DECISIONS.md) what was decided and what is still open.
 

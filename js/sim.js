@@ -14,6 +14,7 @@
   const getProjects = () => root.PROJECTS || (inNode ? require('./projects.js') : null);
   const getStories = () => root.STORIES || (inNode ? require('./stories.js') : null);
   const getRails = () => root.RAILS || (inNode ? require('./rails.js') : null);
+  const getLand = () => root.LAND || (inNode ? require('./land.js') : null);
   const getSaga = () => root.SAGA || (inNode ? require('./saga.js') : null); // the town's story: written here, never read by the rules
   const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
@@ -535,6 +536,11 @@
           for (const u of vil) this.give(u, { t: 'build', id: b.id, prev: this.prevJob(u) }, o.q);
           return true;
         }
+        case 'land': {
+          const result = getLand().cmd(this, p, o);
+          if (result === true) getAI()?.forget?.(this); // a new bank can open a route to the computer town
+          return result;
+        }
         case 'relocate': {
           const b = this.ents.get(o.id), no = this.moveError(p, b, o.x, o.y); if (no) return no;
           // Keep the original building, including everyone inside it and everything under way.
@@ -1022,14 +1028,25 @@
       if (this.roadV) { o.roads = []; this.road.forEach((v, i) => { if (v) o.roads.push(i, v); }); }
       if (this.railV) { o.rails = []; this.rail.forEach((v, i) => { if (v) o.rails.push(i, v); }); if (this.torn) o.torn = this.torn; }
       o.units = this.units.map(u => Object.assign({}, u, { path: null })); o.blds = this.blds;
-      o.nodes = this.nodes.map(n => NODES[n.t].animal ? n : [n.id, n.t, n.x, n.y, n.n]); return o;
+      o.nodes = this.nodes.map(n => {
+        if (NODES[n.t].animal) return n;
+        const a = [n.id, n.t, n.x, n.y, n.n]; if (n.grove != null) a.push(n.grove);
+        return a;
+      }); return o;
     }
     static load(j) {
       if (typeof j === 'string') j = JSON.parse(j); else j = JSON.parse(JSON.stringify(j)); const s = new Sim();
       for (const k of ['map', 'size', 'seed', 'W', 'tick', 'nid', 'rng', 'over', 'revealed', 'starts', 'players', 'proj', 'wave', 'mission', 'peace', 'saga', 'units', 'blds']) s[k] = j[k];
       s.terr = Uint8Array.from(j.terr, Number); s.me = 0; s.fogs = [Uint8Array.from(j.fog, Number)]; for (const p in j.fogs || {}) s.fogs[p] = Uint8Array.from(j.fogs[p], Number); s.sites = j.sites || []; s.ents = new Map(); s.ev = []; s.grids(); const R = j.roads || []; for (let i = 0; i < R.length; i += 2) { s.road[R[i]] = R[i + 1]; s.roadV++; }
       const T = j.rails || []; for (let i = 0; i < T.length; i += 2) { s.rail[T[i]] = T[i + 1]; s.railV++; } if (j.torn) s.torn = j.torn;
-      s.nodes = j.nodes.map(n => { if (!Array.isArray(n)) return n; const [id, t, x, y, a] = n, i = y * s.W + x; s.block[i] = 1; s.nodeAt[i] = id; return { id, k: 'r', t, x, y, n: a, max: NODES[t].amt }; });
+      s.nodes = j.nodes.map(n => {
+        if (!Array.isArray(n)) return n;
+        const [id, t, x, y, a, grove] = n, i = y * s.W + x;
+        s.block[i] = 1; s.nodeAt[i] = id;
+        const node = { id, k: 'r', t, x, y, n: a, max: NODES[t].amt };
+        if (grove != null) node.grove = grove;
+        return node;
+      });
       for (const b of s.blds) { s.stampB(b, true); if (BUILDINGS[b.t].gar && !b.gar) b.gar = []; } // libraries in older saves had no desks
       for (const l of [s.units, s.blds, s.nodes, s.sites]) for (const e of l) s.ents.set(e.id, e);
       s.dirty = true; s.flush(); if (s.saga === undefined) getSaga().recall(s); return s; // towns from before the story was written
@@ -1041,6 +1058,11 @@
   const word = new Float64Array(1), half = new Uint32Array(word.buffer);
   Sim.prototype.hash = function () { // two worlds with the same hash are, for all purposes, the same
     let h = 2166136261; const add = v => { word[0] = +v || 0; h = Math.imul(h ^ half[0], 16777619); h = Math.imul(h ^ half[1], 16777619); };
+    // Moving a tree or reshaping a bank can change the map without changing the stores.
+    if (this.peace) {
+      for (const t of this.terr) add(t);
+      for (const n of this.nodes) if (n.t === 'tree' && !n.dead) { add(n.id); add(n.x); add(n.y); add(n.n); if (n.grove != null) add(n.grove); }
+    }
     // Voting, staffing and agreements matter before they change the players’ stores.
     if (this.peace?.council) {
       const str = JSON.stringify([this.peace.council, this.units.filter(u => u.ord?.t === 'civic').map(u => [u.id, u.ord.job, u.ord.id])]);

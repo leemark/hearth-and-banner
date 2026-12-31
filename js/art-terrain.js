@@ -416,7 +416,8 @@
   };
   const views = {};
   function node(sim, n, look) {
-    const m = sim.map, x = Math.floor(n.x), y = Math.floor(n.y), q = n.max ? n.n / n.max : 1, tick = sim.tick | 0;
+    const m = sim.map, q = n.max ? n.n / n.max : 1, tick = sim.tick | 0;
+    const x = n.grove == null ? Math.floor(n.x) : n.grove % sim.W, y = n.grove == null ? Math.floor(n.y) : Math.floor(n.grove / sim.W);
     if (n.t === 'sheep' || n.t === 'deer') {
       const v = (n.id || 0) % 4, f = n.f || 0, dir = ((Math.round(f / TAU * DIRS) % DIRS) + DIRS) % DIRS;
       const mv = n.px !== undefined && Math.hypot(n.x - n.px, n.y - n.py) > .002;

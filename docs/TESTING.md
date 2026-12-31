@@ -7,6 +7,7 @@ All tests are plain Node scripts. There is nothing to install, and no test runne
 | Command | Checks | Takes |
 |---|---|---|
 | `node test/sim.test.js` | The rules, saving, peaceful games, cheats, every mission's start | 3 s |
+| `node test/land.js` | Landscaping, protected sites and routes, prices, simultaneous edits, old saves and both films | 1 s |
 | `node test/council.js` | Old saves, votes, workers, depleted land, projects, tourism, trade, solo and 150 adventures | 10 s |
 | `node test/friendship.js` | Two people and a computer neighbour, gifts, trader orders through a save, shared roads, the pace of requests and becoming allies | 3 s |
 | `node test/stories.js` | Every answer of every neighbour story, and building a bridge | 3 s |
@@ -80,6 +81,7 @@ To look at an hour or a season, set `GAME.sim.skyFrom = seconds - GAME.sim.tick 
 | `node test/view/first.js desk\|phone [out]` | The first minutes and the windows: the box round the camp, Show me, reasons for refusals, the cross on every window, panels that must not overlap, towns as files, and a game that breaks. Uses Playwright and fails by itself |
 | `node test/view/friendship.js [out]` | A desktop and touch browser connected through PeerJS with one computer town. Uses Playwright to check gifts, requests, an unfinished message, finding the other town, training traders for one another, the road tool and the narrowest screen. Pass a path prefix for screenshots |
 | `node test/view/towns.js desk\|phone [out]` | Uses Playwright to create and rename two solo towns and two shared worlds. The pencil must change only the open town, even with two names alike, and keep the last solo save point. The offline run also restores a backup and checks full storage. Set `LIVE=1` for real PeerJS invites, switching hosts, renaming during play with chat open and getting both renamed towns back in fresh browsers from a single file. Run `desk` for the first player’s backup and `phone` for the second player’s |
+| `node test/view/land.js desk\|phone [out]` | Offline Playwright. Check discovery locks, patches, prices, two ways to transplant a tree, clearing, a pond, bank, cancellation and reopening. For multiplayer, restore an earlier backup and try all five tools from both seats, then reconnect and open a fresh backup. |
 | `node test/view/rt.js out` | Frame rate. Only means something on a computer with a graphics chip |
 | `node test/view/play-steam.js conquest\|peace desk\|touch out` | The Age of Steam with real clicks: track drawn by hand, trains, a factory, a dock and the Fair. Uses Playwright, not Chrome's Windows path. `DPR=2` for sharp pictures |
 | `node test/audio/run.js` | Loudness and length of every sound, and that each of two people hears only their own news |

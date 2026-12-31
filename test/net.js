@@ -120,4 +120,33 @@ assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n =
   console.log('ok   Both players moved and turned their town centres and kept them through the reconnect');
   console.log('ok   Council on pause, reversed seats, work, festivals and trade survive a reconnect');
 }
+{
+  // One town plants, the other moves a tree. Both banks and both films survive a handover.
+  const LAND = require('../js/land.js'), s = new SIM.Sim({ map: 'green', size: 'small', seed: 7, mode: 'peace', players: [{}, { human: true }] });
+  for (const P of s.players) Object.assign(P.disc, { terraces: 1, botany: 1, steam: 1 });
+  s.uc = {}; s.revealed = true;
+  const send = (m, fn) => NET.cut(JSON.stringify(m)).forEach(fn);
+  const H = new NET.HOST(s, m => send(m, catchUp)), G = new NET.GUEST(m => send(m, tell), { no: t => assert.fail(t) });
+  const catchUp = NET.joiner(m => G.hear(m, SIM.load)), tell = NET.joiner(m => H.hear(m, now));
+  H.world(now); G.sim.me = 1; H.rate(1, true, 0);
+  let plot;
+  search: for (let x = 6; x < s.W - 10; x++) for (let y = 6; y < s.W - 6; y++) {
+    const o = { a: 'plant', x, y, x2: x + 3 }, plan = LAND.plan(s, 0, o);
+    if (!plan.no && plan.tiles.length === 4) { plot = { x, y }; break search; }
+  }
+  assert(plot);
+  const { x, y } = plot, i = y * s.W + x, land = (p, a, dx, more = {}) => {
+    const o = { c: 'land', a, x: x + dx, y, ...more }, plan = LAND.plan(p ? G.sim : s, p, o);
+    assert.equal(plan.no, null); o.expected = plan.expected;
+    assert.strictEqual(p ? G.cmd(o) : H.cmd(0, o), true); H.flush(); G.advance(150, 1e9);
+    assert.equal(G.sim.hash(), s.hash()); assert.equal(JSON.stringify(G.sim), JSON.stringify(s));
+  };
+  land(1, 'plant', 0, { x2: x + 1 }); const id = s.nodeAt[i + 1];
+  land(0, 'move', 1, { id, x2: x + 3 }); land(1, 'clear', 0);
+  land(0, 'dig', 0, { x2: x + 2 }); land(1, 'fill', 0);
+  H.lost(); H.world(now);
+  assert.equal(G.fixes, 0); assert.equal(JSON.stringify(G.sim), JSON.stringify(s));
+  assert.deepStrictEqual([...G.sim.terr.slice(i, i + 3)], [0, 4, 4]); assert.equal(G.sim.nodeAt[i + 3], id);
+  console.log('ok   A shared wood, transplant, clearing and canal survive a reconnect');
+}
 console.log('ok');

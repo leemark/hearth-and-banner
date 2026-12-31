@@ -236,7 +236,7 @@
     roads: { n: 'Paved roads', tier: 2, row: 3, need: ['wheel'], cost: 30, ic: 'road', d: 'Villagers and traders walk 15% faster.', fx: [{ u: 'villager', k: 'spd', x: 1.15 }, { u: 'trader', k: 'spd', x: 1.15 }] },
     stonecraft: { n: 'Stonecraft', tier: 2, row: 4, need: ['pottery'], cost: 30, ic: 's', d: 'You can build fountains, and stone is quarried 20% faster.', fx: [{ g: 's', x: 1.2 }], opens: ['fountain'] },
     philosophy: { n: 'Philosophy', tier: 3, row: 0, need: ['writing'], cost: 55, ic: 'book', d: 'Knowledge comes in 15% faster. You can build the Grand Archive.', fx: [{ knowx: 1.15 }], opens: ['archive'] },
-    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Food is gathered 10% faster. You can build the Hanging Orchard and begin the Water Gardens and dig a swan lake.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard', 'watergarden', 'pond'] },
+    terraces: { n: 'Terraced fields', tier: 3, row: 1, need: ['irrigation', 'stonecraft'], cost: 55, ic: 'leaf', d: 'Gather food 10% faster. Move or clear trees, build the Hanging Orchard, begin the Water Gardens and dig a swan lake.', brief: 'Move or clear trees. Food +10%. Orchard, Water Gardens and swan lake.', fx: [{ g: 'f', x: 1.1 }], opens: ['orchard', 'watergarden', 'pond'] },
     guilds: { n: 'Guilds', tier: 3, row: 2, need: ['coinage'], cost: 55, ic: 'men', d: 'Wood and gold are gathered 15% faster. You can lay out town squares and put up golden lanterns.', fx: [{ g: 'w', x: 1.15 }, { g: 'g', x: 1.15 }], opens: ['lantern', 'square'] },
     caravans: { n: 'Caravans', tier: 3, row: 3, need: ['coinage', 'roads'], cost: 55, ic: 'horse', d: 'Trade routes bring 25% more gold. You can build the Great Exchange and begin the Grand Harbour.', fx: [{ trade: 1.25 }], opens: ['exchange', 'harbour'] },
     sculpture: { n: 'Sculpture', tier: 3, row: 4, need: ['stonecraft'], cost: 55, ic: 'star', d: 'You can raise statues and bandstands, and begin Cathedral Square.', opens: ['statue', 'cathedral', 'bandstand'] },
@@ -245,16 +245,25 @@
     envoys: { n: 'Envoys', tier: 4, row: 2.5, need: ['guilds', 'caravans'], cost: 90, ic: 'hands', d: 'Friendships grow half again as fast. You can build an arch of friendship.', fx: [{ warm: 1.5 }], opens: ['arch'] },
     architecture: { n: 'Architecture', tier: 4, row: 4, need: ['sculpture', 'guilds'], cost: 90, ic: 'tower', d: 'Everything is built 40% faster, wonders too. You can build clock towers and monuments.', fx: [{ build: 1.4 }], opens: ['monument', 'clock'] },
     method: { n: 'The scientific method', tier: 5, row: 0, need: ['astronomy'], cost: 130, ic: 'flask', d: 'Ask, test and write it down. Knowledge comes in 20% faster.', fx: [{ knowx: 1.2 }] },
-    botany: { n: 'Botany', tier: 5, row: 1, need: ['medicine'], cost: 130, ic: 'leaf', d: 'Food is gathered 15% faster. You can build the Glass Garden.', fx: [{ g: 'f', x: 1.15 }], opens: ['glasshouse'] },
+    botany: { n: 'Botany', tier: 5, row: 1, need: ['medicine'], cost: 130, ic: 'leaf', d: 'Plant trees and build the Glass Garden. Gather food 15% faster.', fx: [{ g: 'f', x: 1.15 }], opens: ['glasshouse'] },
     press: { n: 'The printing press', tier: 5, row: 2, need: ['astronomy', 'envoys'], cost: 130, ic: 'scroll', d: 'Books are written twice as fast. You can open coffee houses.', books: 2, opens: ['coffee'] },
     freetrade: { n: 'Free trade', tier: 5, row: 3, need: ['envoys'], cost: 130, ic: 'g', d: 'Trade routes bring 25% more gold. You can build the Grand Opera and the Palace of the People.', fx: [{ trade: 1.25 }], opens: ['opera', 'palace'] },
-    steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Wood, gold and stone are gathered 20% faster. You can build an engine house.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }], opens: ['engine'] },
+    steam: { n: 'Steam engines', tier: 5, row: 4, need: ['architecture'], cost: 130, ic: 'gear', d: 'Dig waterways, reclaim land and build an engine house. Gather wood, gold and stone 20% faster.', brief: 'Dig and fill waterways. Engine house. Wood, gold and stone +20%.', fx: [{ g: 'w', x: 1.2 }, { g: 'g', x: 1.2 }, { g: 's', x: 1.2 }], opens: ['engine'] },
     telegraph: { n: 'The telegraph', tier: 6, row: 0, need: ['method', 'press'], cost: 170, ic: 'star', d: 'Friendships grow 20% faster, and you can call the whole world to a World’s Fair.', fx: [{ warm: 1.2 }], opens: ['fair'] },
     steamships: { n: 'Steamships', tier: 6, row: 1, need: ['botany', 'freetrade'], cost: 170, ic: 'ship', d: 'No more waiting for the wind. Great voyages are a third faster, and you can build steam docks.', sea: .67, opens: ['dock'] },
     manufacture: { n: 'Manufacture', tier: 6, row: 2.5, need: ['steam', 'freetrade'], cost: 170, ic: 'gear', d: 'Many hands, one wheel. You can build factories and a carousel.', opens: ['factory', 'carousel'] },
     railways: { n: 'Railways', tier: 6, row: 4, need: ['steam'], cost: 170, ic: 'rail', d: 'Iron roads. You can build stations and lay track between them.', opens: ['station'] },
     golden: { n: 'A golden age', tier: 7, row: 2, need: ['telegraph', 'steamships', 'manufacture', 'railways'], cost: 200, ic: 'crown', d: 'Everything your people know, put to good use. Reaching it wins the game.', fx: [{ knowx: 1.25 }, { trade: 1.25 }] },
   };
+
+  // Peaceful landscaping. Costs apply only to the tiles that change.
+  const LANDSCAPE = { max: 64, tools: {
+    move: { n: 'Move tree', disc: 'terraces', ic: 'relocate', cost: {}, d: 'Keep its look and all the wood it has left.' },
+    clear: { n: 'Clear trees', disc: 'terraces', ic: 'axe', cost: {}, d: 'Make room to build. Send woodcutters instead if you want the timber.' },
+    plant: { n: 'Plant trees', disc: 'botany', ic: 'leaf', cost: { f: 5, g: 2 }, d: 'Grow a new wood. Villagers can cut the trees for timber.' },
+    dig: { n: 'Dig water', disc: 'steam', ic: 'water', cost: { w: 4, g: 2 }, d: 'Dig a canal, make a pond or widen a river on clear ground.' },
+    fill: { n: 'Reclaim land', disc: 'steam', ic: 'pick', cost: { s: 3, g: 2 }, d: 'Fill water from the bank to make room for paths or buildings.' },
+  } };
 
   /* What scholars (villagers inside a library) can write. work = seconds for one scholar; four are four times as fast.
      Each is written once, except the one marked again. While a library writes, its scholars bring no extra knowledge. */
@@ -434,6 +443,6 @@
   const atan2 = (y, x) => { if (!x && !y) return 0; if (Math.abs(x) >= Math.abs(y)) { const a = atan(y / x); return x > 0 ? a : y >= 0 ? a + PI : a - PI; } return (y > 0 ? PI / 2 : -PI / 2) - atan(x / y); };
   const EXACT = { hyp, sin, cos, atan2 };
 
-  const DATA = { EXACT, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, FRIENDSHIP, COUNCIL, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
+  const DATA = { EXACT, LANDSCAPE, RES, RES_NAME, CHEAT, COLORS, COLOR_NAME, AGES, UNITS, BUILDINGS, BUILD_MENU, WALL_MENU, TECHS, PEOPLES, MAPS, SIZES, LEVELS, NODES, SPELLS, HERO_XP, HERO_BACK, PERKS, SITES, BOONS, STORY_XP, DISC, BOOKS, SCHOLAR, SCHOLARS_MAX, BOOK_FAME, CHARMS, HOMES, HOME_KEEP, ROAD, FRIENDSHIP, COUNCIL, RAIL, FACTORY, DOCK, FAIR, STEAM_MENU, CITY_MENU, FINE_MENU, SHOW, PROJECTS, PROJECT_REACH, PROJECT_FAME, PROJECT_MENU, FEAST, VOYAGE, CRATES, CREW, LANDS, FINDS, FARM_RATE, POP_MAX, WONDER_TIME };
   if (typeof module !== 'undefined') module.exports = DATA; else root.DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

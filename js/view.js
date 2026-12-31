@@ -87,7 +87,7 @@
     const a = toWorld(sx, sy); cam.z = z; const b = toWorld(sx, sy);
     cam.x += a.x - b.x; cam.y += a.y - b.y; clampCam();
   }
-  const pen = () => V.mode && (V.mode.m === 'road' || V.mode.m === 'rail'); // drawing lines on the ground
+  const pen = () => V.mode && (V.mode.m === 'road' || V.mode.m === 'rail' || V.mode.m === 'land');
   function setMode(m) { V.mode = m || null; drag = null; }
   function select(ids) { V.sel = (ids || []).slice(); if (V.onSelect) V.onSelect(V.sel); }
 
@@ -289,7 +289,19 @@
   }
 
   /* ---------- ground ---------- */
-  const chunks = new Map(); let redrawn = 0, terrC = null, miniC = null, miniAt = -1e9, miniDrawn = -1e9, terrRGB = null;
+  const chunks = new Map(); let redrawn = 0, terrC = null, miniC = null, miniAt = -1e9, miniDrawn = -1e9, terrRGB = null, painted = null;
+  function groundChanged(ev) {
+    painted = sim.terr; terrC = miniC = terrRGB = null; miniAt = miniDrawn = -1e9;
+    nodeC.clear(); havens.clear(); shoreAt = ''; hintAt = '';
+    if (!ev) return chunks.clear(); // a different save or a jump in the film
+    // Repaint shore and woodland edges in nearby chunks, leaving the rest of the map warm.
+    const r = ev.a === 'dig' || ev.a === 'fill' ? 9 : 3;
+    for (const i of ev.tiles.concat(ev.start)) {
+      const x = i % sim.W + .5, y = Math.floor(i / sim.W) + .5, X = isoX(x, y), Y = isoY(x, y);
+      for (let cy = Math.floor((Y - r * TH) / CH); cy <= (Y + r * TH) / CH; cy++)
+        for (let cx = Math.floor((X - r * TW) / CH); cx <= (X + r * TW) / CH; cx++) chunks.delete(cx + ',' + cy);
+    }
+  }
   function terrain() { // one pixel per tile, also the placeholder under unbuilt chunks
     if (terrC && terrC.look === lookKey) return terrC;
     const W = sim.W, A = root.ART_TERRAIN, pal = (D.MAPS[sim.map] || D.MAPS.green).pal, k = ['a', 'b', 'c', 'sand', 'w1'];
@@ -429,6 +441,7 @@
       case 'treefall': if (vis) { const A = root.ART_TERRAIN; decal(A && A.stump && attempt(() => A.stump(sim.map)), Math.floor(x) + .5, Math.floor(y) + .5, 100); burst(x, y, 12, ice ? ['#fff', '#dfe9f0', '#5d7f62'] : (sky.look ? sky.season === 2 : sim.map === 'amber') ? ['#c9702c', '#dba23a', '#8d5b28'] : ['#5f8a3a', '#7fa34c', '#8c6234'], { r: 10, h: 14, hr: 22, v: 26, up: 14, g: 60, life: 1.2, s: 2.4 }); dust(x, y, 3, 8, 8); } break;
       case 'shot': if (vis && (ev.k === 'ball' || ev.k === 'bullet')) { // powder smoke hangs in the air
         const big = ev.k === 'ball'; for (let i = 0; i < (big ? 5 : 2); i++) part({ k: 1, x: isoX(x, y) + R(-6, 6), y: isoY(x, y), h: big ? R(12, 22) : R(18, 24), vx: R(-3, 9), vy: 0, vh: R(5, 12), g: 0, life: big ? R(1, 1.8) : R(.6, 1.1), s: big ? R(5, 8) : R(2.4, 4), c: '236,230,220', a: .5 }); } break;
+      case 'landscaped': groundChanged(ev); break;
       case 'relocated':
         wallTick = -1; hintAt = shoreAt = lineKey = homeKey = ''; miniAt = miniDrawn = -1e9;
         if (vis) mark(x + ev.sz / 2, y + ev.sz / 2, GO);
@@ -862,6 +875,7 @@
     now = t == null ? performance.now() : t; if (last) adapt(now - last); dt = last ? clamp((now - last) / 1000, 0, .1) : .016; last = now; frame++;
     if (frame % 30 === 1 || Q.q !== V.quality || vw !== cv.clientWidth || vh !== cv.clientHeight) resize();
     if (!sim) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = DARK; ctx.fillRect(0, 0, cv.width, cv.height); return; }
+    if (painted !== sim.terr) groundChanged();
     alpha = clamp(al == null ? 1 : al, 0, 1); simT = (sim.tick + alpha) * .05;
     const g = G(), live = g && g.paused && !sim.film ? 0 : dt; animT += live;
     prune(); moveCamera(); if (seasonal !== V.sky.seasons) { if (seasonal != null) chunks.clear(); seasonal = V.sky.seasons; } sky = root.SKY ? root.SKY.at(sim, sim.film ? Object.assign({}, V.sky, { weather: false }) : V.sky) : CALM; V.now = sky; lookKey = sky.look ? sky.look.key : ''; spare = 5;
@@ -973,6 +987,80 @@
   }
   function roadTo(sx, sy) { const a = drag.road, b = tileAt(sx, sy); drag = null; if (typeof cmd({ c: V.mode && V.mode.m === 'rail' ? 'rail' : 'road', x: a.x, y: a.y, x2: b.x, y2: b.y }) !== 'string') snd('place'); } // the pen stays in hand for the next stretch
 
+  /* ---------- landscaping ---------- */
+  function startPen(p) {
+    const m = V.mode, start = tileAt(p.x, p.y);
+    if (m.m !== 'land') return start;
+    const a = { ...start, sx: p.x, sy: p.y };
+    if (m.a === 'clear' || (m.a === 'move' && !m.from)) {
+      // Let the player touch a tree's crown as well as the foot of its trunk.
+      const n = root.LAND.tree(sim, start.y * sim.W + start.x) || pick(p.x, p.y);
+      if (n?.t === 'tree' && (sim.revealed || fogAt(n.x, n.y))) { a.x = n.x; a.y = n.y; a.id = n.id; }
+    }
+    return a;
+  }
+  function penTo(sx, sy) {
+    const m = V.mode;
+    if (!m) { drag = null; return; }
+    if (m.m !== 'land') return roadTo(sx, sy);
+    const a = drag.road, tap = Math.hypot(a.sx - sx, a.sy - sy) < 8, end = tap ? a : tileAt(sx, sy);
+    drag = null; m.plan = m.order = null;
+    if (m.a === 'move') {
+      if (m.from && sim.nodeAt[m.from.y * sim.W + m.from.x] !== m.from.id) m.from = null;
+      if (!m.from) {
+        if (!a.id) return V.say('Choose a tree to move', 'error');
+        m.from = { x: a.x, y: a.y, id: a.id };
+        if (tap) return;
+      } else if (end.x === m.from.x && end.y === m.from.y) { m.from = null; return; }
+    }
+    const b = m.from || a;
+    m.order = { c: 'land', a: m.a, x: b.x, y: b.y, x2: end.x, y2: end.y, id: b.id };
+    m.plan = root.LAND.plan(sim, ME, m.order);
+    if (m.plan.expected) m.order.expected = m.plan.expected;
+    snd(m.plan.no ? 'error' : 'click');
+  }
+  function landGhost(m) {
+    const W = sim.W, a = m.a, begin = drag?.road, o = !begin && m.order;
+    if (m.from) { const n = sim.ents.get(m.from.id); if (n) ring(n, GOLD, 3); }
+    if (!begin && !o && !mouse.in) return;
+    const at = o ? { x: o.x2, y: o.y2 } : tileAt(mouse.x, mouse.y);
+    if (a === 'move' && !m.from && !begin) {
+      const n = root.LAND.tree(sim, at.y * W + at.x) || pick(mouse.x, mouse.y);
+      if (n?.t === 'tree' && (sim.revealed || fogAt(n.x, n.y))) ring(n, GOLD, 3);
+      return;
+    }
+    const b = a === 'move' ? at : begin || o || at, x = Math.min(b.x, at.x), y = Math.min(b.y, at.y);
+    const w = Math.abs(b.x - at.x) + 1, h = Math.abs(b.y - at.y) + 1;
+    const bad = w * h > D.LANDSCAPE.max || (o && m.plan.no), wet = a === 'dig';
+    const col = bad ? RED : wet ? '#72e5ff' : a === 'fill' || a === 'clear' ? GOLD : GO;
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 2;
+    if (w * h <= D.LANDSCAPE.max) {
+      const tiles = [];
+      if (o && !bad) tiles.push(...m.plan.tiles);
+      else for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) tiles.push(j * W + i);
+      for (const i of tiles) {
+        const u = i % W, v = i / W | 0;
+        diamond(u, v, 1, -.02); ctx.fillStyle = wet && !bad ? '#1e97bf' : col; ctx.globalAlpha = wet ? .64 : .35; ctx.fill();
+        ctx.strokeStyle = col; ctx.globalAlpha = .7; ctx.stroke();
+      }
+      if (!bad) for (const i of tiles) {
+        const u = i % W, v = i / W | 0, X = isoX(u + .5, v + .5), Y = isoY(u + .5, v + .5);
+        if (a === 'plant' || a === 'move') {
+          const source = a === 'move' && sim.ents.get((m.from || begin)?.id);
+          const n = nodeArt(source || { t: 'tree', k: 'r', x: u, y: v, n: D.NODES.tree.amt, max: D.NODES.tree.amt });
+          ctx.globalAlpha = .72; ctx.drawImage(n.c, X - n.ax, Y - n.ay, n.w, n.h);
+        } else if (a === 'clear' && root.LAND.tree(sim, i)) {
+          ctx.globalAlpha = 1; ctx.strokeStyle = GOLD; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(X - 7, Y - 26); ctx.lineTo(X + 7, Y - 12); ctx.moveTo(X - 7, Y - 12); ctx.lineTo(X + 7, Y - 26); ctx.stroke();
+        }
+      }
+    }
+    ctx.beginPath(); ctx.moveTo(isoX(x, y), isoY(x, y));
+    for (const [u, v] of [[x + w, y], [x + w, y + h], [x, y + h]]) ctx.lineTo(isoX(u, v), isoY(u, v));
+    ctx.closePath(); ctx.globalAlpha = 1; ctx.lineWidth = 4; ctx.strokeStyle = '#24121cad'; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke(); ctx.restore();
+    if (begin && a !== 'move') caption(w + ' × ' + h, x + w, y + h, !bad);
+  }
+
   /* ---------- placement ghost ---------- */
   function linePath(a, b) { // L-shaped run of tiles, long axis first
     const out = [], dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), xf = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y); let x = a.x, y = a.y; out.push({ x, y });
@@ -1022,6 +1110,7 @@
     if (!moving && !ok(at.x, at.y)) { caption(shoreOk.size ? 'Needs open water beside it. Try the golden tiles.' : 'Needs open water beside it. Explore to find a shore.', at.x + B.sz, at.y + B.sz, false); return true; }
   }
   function ghost() {
+    if (V.mode?.m === 'land') return landGhost(V.mode);
     const m = V.mode; if (m && m.m === 'road') return roadGhost(); if (m && m.m === 'rail') return railGhost(); if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
     const moving = m.move && sim.ents.get(m.move), B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t);
     if (m.move && !moving) return setMode(null);
@@ -1244,7 +1333,7 @@
     }
     if (e.button) return;
     if (V.mode && V.mode.m === 'place') { drag = { wall: placeTile(p.x, p.y, V.mode.t) }; return; }
-    if (pen()) { drag = { road: tileAt(p.x, p.y) }; return; }
+    if (pen()) { drag = { road: startPen(p) }; return; }
     if (V.mode) { modeClick(p.x, p.y, e.shiftKey); return; }
     drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, sel: true };
   }
@@ -1262,7 +1351,7 @@
     if (e.button === 1) { mid = null; return; } if (e.button !== 0 || !drag) return;
     if (!active()) { drag = null; return; } const p = pos(e), d = drag;
     if (d.wall) { if (V.mode && V.mode.m === 'place') placeAt(p.x, p.y, e.shiftKey); drag = null; return; }
-    if (d.road) { roadTo(p.x, p.y); return; }
+    if (d.road) { penTo(p.x, p.y); return; }
     drag = null; if (d.box) { d.x1 = p.x; d.y1 = p.y; boxSelect(d, e.shiftKey); } else if (d.sel) clickSelect(p.x, p.y, e.shiftKey, e.ctrlKey || e.metaKey);
   }
   /* touch */
@@ -1271,7 +1360,7 @@
     if (touches.size === 2) { drag = null; const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
     if (touches.size > 2) return; mouse.x = p.x; mouse.y = p.y;
     if (V.mode && V.mode.m === 'place') { drag = { touch: true, wall: placeTile(p.x, p.y, V.mode.t) }; return; }
-    if (pen()) { drag = { touch: true, road: tileAt(p.x, p.y) }; return; }
+    if (pen()) { drag = { touch: true, road: startPen(p) }; return; }
     drag = { touch: true, x0: p.x, y0: p.y, x1: p.x, y1: p.y, px: p.x, py: p.y };
     hold = setTimeout(() => { if (drag && drag.touch && !drag.pan && !drag.wall && !drag.road) { drag.sel = drag.box = true; if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { } } }, 380);
   }
@@ -1286,7 +1375,7 @@
   function touchUp(e) {
     if (!touches.delete(e.pointerId)) return; clearTimeout(hold); if (pinch) { if (!touches.size) pinch = null; drag = null; return; }
     const d = drag, p = pos(e); if (!d || !active()) { drag = null; return; }
-    if (d.wall) { if (V.mode) placeAt(p.x, p.y, false); drag = null; return; } if (d.road) { roadTo(p.x, p.y); return; } drag = null;
+    if (d.wall) { if (V.mode) placeAt(p.x, p.y, false); drag = null; return; } if (d.road) { penTo(p.x, p.y); return; } drag = null;
     if (d.sel) { if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) > 8) boxSelect(d, false); return; } if (d.pan) return;
     if (V.mode) { modeClick(p.x, p.y, false); return; }
     const t = pick(p.x, p.y, 14), us = own('u');
