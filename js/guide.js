@@ -229,6 +229,7 @@ Open the menu (\`Esc\`) and choose **Map controls**. You can choose what two fin
 | \`H\` | Town centre |
 | \`R\` while placing | [[building|Turn the building preview]] |
 | \`X\` with one building selected | [[building|Turn it in place]] |
+| \`Z\` with one finished building in peace | [[building|Move building]]. Use \`C\` at a barracks or \`V\` at a library |
 | \`G\` | Town bell, unless a button on show uses G |
 | \`Space\` | Jumps to the last alert |
 | \`P\` | Pause |
@@ -284,7 +285,7 @@ Everyone except your Captain takes one place. The number beside the house icon s
 **No room for more people** means training waits until you build a house.
 - In a peaceful game, homes in a good spot [[homes|grow into townhouses and manors]], which have room for ${HOMES[2].pop} and ${HOMES[3].pop} more.
 In a peaceful game, where you put a house matters too. See [[comforts|happy homes]].` },
-    { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several rotate a building rotation turn building flip face facing direction mirror', t: `
+    { id: 'building', g: 'town', n: 'Building and repairing', k: 'construct place foundation cannot build there faster help builders repair damaged fix cancel delete destroy demolish remove line walls several rotate a building rotation turn building flip face facing direction mirror move building move a house relocate reposition move town centre rearrange move buildings', t: `
 1. Select one or more villagers.
 2. Press **Build** (\`Q\`) or **Defence** (\`W\`). In a peaceful game **Town** (\`R\`) has gardens, libraries and wonders, and **Great projects** (\`X\`) has the landmarks built in stages. **Fine places**, on the Town page, has what [[fine|gold alone]] can buy. From the ${AGES[5]} on, **Age of Steam** has engines, railways and factories.
 3. Pick a building. Press **Turn** (\`R\`) to see it face the other way. Click or tap green ground to place it. On a phone you can slide to aim.
@@ -295,6 +296,10 @@ In a peaceful game, where you put a house matters too. See [[comforts|happy home
 - **Walls:** drag to draw a line.
 - **Repair:** select villagers and {rc} the damaged building, or press **Help build or repair** (\`E\`). Repairs cost a little of what it was built from.
 - **Remove:** select it and press **Delete** twice. You only get something back if it was not finished.
+## Move a building
+In peaceful games, alone or together, select one finished building of yours. Press **Move building** (four arrows), then click or tap a green spot. On a phone, slide to aim and lift to place it. You can **Turn** the preview too. **Cancel** or \`Esc\` leaves everything as it was.
+Moving is free. Everyone inside, upgrades and work in progress go with the building. A red spot tells you what is in the way. Try a clear spot on explored land, even one tile over.
+Roads and track stay put. A gate can cross your own road or track and a town square can cover your road. Keep a connected station beside the same line and a harbour or dock beside open water. Check which homes gain or lose comforts before moving a garden.
 ## “Cannot build there”
 Something is in the way: water, trees, gold or stone, another building, a treasure site, an animal or somebody else’s people. You also cannot build where you have never been. The message says which it is.` },
     { id: 'training', g: 'town', n: 'Training people', k: 'train make create unit units soldiers villagers queue cancel gather point rally', t: `

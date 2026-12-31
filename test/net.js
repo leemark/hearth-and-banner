@@ -85,6 +85,7 @@ assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n =
   order(1, 'propose', plan); assert.equal(G.lag, 0); order(0, 'agree', plan);
   order(0, 'offer', { serial: 0, send: 'f', give: 50, take: 'w', get: 100, q: 1, limit: 0 });
   order(1, 'accept', { serial: 1 });
+  const moved = [];
   for (const p of [1, 0]) {
     order(p, 'host', { id: p ? 'lanterns' : 'harvest' });
     order(p, 'fund', { id: 'gate', stage: 0 });
@@ -92,6 +93,14 @@ assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n =
     const id = PEACE.town(H.sim, p).id, o = { c: 'turn', id };
     assert.strictEqual(p ? H.cmd(1, o) : G.cmd(o), true); H.flush(); G.advance(150, 1e9);
     assert.strictEqual(G.sim.ents.get(id).flip, true); assert.equal(G.sim.hash(), H.sim.hash(), 'turn while paused');
+    const s = H.sim, b = s.ents.get(id);
+    let target;
+    plot: for (let r = 1; r < s.W; r++) for (let x = b.x - r; x <= b.x + r; x++) for (let y = b.y - r; y <= b.y + r; y++)
+      if (Math.max(Math.abs(x - b.x), Math.abs(y - b.y)) === r && !s.moveError(p, b, x, y)) { target = { c: 'relocate', id, x, y }; break plot; }
+    assert(target); moved.push(target);
+    assert.strictEqual(p ? H.cmd(1, target) : G.cmd(target), true); H.flush(); G.advance(150, 1e9);
+    assert.equal(G.sim.hash(), H.sim.hash(), 'move while paused');
+    assert.equal(G.sim.bldAt[target.y * s.W + target.x], id);
   }
   H.rate(2, false, 0);
   for (let i = 0; i < 1500; i++) {
@@ -104,7 +113,11 @@ assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n =
   assert.equal(H.sim.hash(), G.sim.hash()); assert.equal(JSON.stringify(G.sim), JSON.stringify(H.sim));
   assert(G.sim.peace.council.towns.every(t => t.last.guests > 0));
   for (const p of [0, 1]) assert.strictEqual(PEACE.town(G.sim, p).flip, true);
-  console.log('ok   Both players turned their town centres and kept them through the reconnect');
+  for (const { id, x, y } of moved) {
+    const b = G.sim.ents.get(id); assert.deepStrictEqual([b.x, b.y], [x, y]);
+    assert.equal(G.sim.bldAt[y * G.sim.W + x], id); assert.equal(G.sim.saga[b.p].moves[id].length, 1);
+  }
+  console.log('ok   Both players moved and turned their town centres and kept them through the reconnect');
   console.log('ok   Council on pause, reversed seats, work, festivals and trade survive a reconnect');
 }
 console.log('ok');

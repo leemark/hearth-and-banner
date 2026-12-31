@@ -247,9 +247,9 @@
     }
   }
   let wallTick = -1, walls = new Map();
-  function wallBits(x, y, p, extra) {
+  function wallBits(x, y, p, extra, moving) {
     if (wallTick !== sim.tick) { walls.clear(); for (const b of sim.blds) if (b.sz === 1) walls.set(b.y * 4096 + b.x, b.p); wallTick = sim.tick; }
-    const j = (a, b) => walls.get(b * 4096 + a) === p || (extra && extra.has(b * 4096 + a));
+    const j = (a, b) => ((!moving || moving.x !== a || moving.y !== b) && walls.get(b * 4096 + a) === p) || (extra && extra.has(b * 4096 + a));
     return (j(x - 1, y) ? 1 : 0) | (j(x + 1, y) ? 2 : 0) | (j(x, y - 1) ? 4 : 0) | (j(x, y + 1) ? 8 : 0);
   }
   // quarter-resolution alpha mask of a sprite, for picking and occlusion
@@ -429,6 +429,10 @@
       case 'treefall': if (vis) { const A = root.ART_TERRAIN; decal(A && A.stump && attempt(() => A.stump(sim.map)), Math.floor(x) + .5, Math.floor(y) + .5, 100); burst(x, y, 12, ice ? ['#fff', '#dfe9f0', '#5d7f62'] : (sky.look ? sky.season === 2 : sim.map === 'amber') ? ['#c9702c', '#dba23a', '#8d5b28'] : ['#5f8a3a', '#7fa34c', '#8c6234'], { r: 10, h: 14, hr: 22, v: 26, up: 14, g: 60, life: 1.2, s: 2.4 }); dust(x, y, 3, 8, 8); } break;
       case 'shot': if (vis && (ev.k === 'ball' || ev.k === 'bullet')) { // powder smoke hangs in the air
         const big = ev.k === 'ball'; for (let i = 0; i < (big ? 5 : 2); i++) part({ k: 1, x: isoX(x, y) + R(-6, 6), y: isoY(x, y), h: big ? R(12, 22) : R(18, 24), vx: R(-3, 9), vy: 0, vh: R(5, 12), g: 0, life: big ? R(1, 1.8) : R(.6, 1.1), s: big ? R(5, 8) : R(2.4, 4), c: '236,230,220', a: .5 }); } break;
+      case 'relocated':
+        wallTick = -1; hintAt = shoreAt = lineKey = homeKey = ''; miniAt = miniDrawn = -1e9;
+        if (vis) mark(x + ev.sz / 2, y + ev.sz / 2, GO);
+        break;
       case 'placed': if (vis) for (let i = 0; i < 2 + (ev.sz || 1) * 2; i++) dust(x + R(0, ev.sz || 1), y + R(0, ev.sz || 1), 1, 3, 7); break;
       case 'built': if (vis && !(D.PROJECTS || {})[ev.t]) { const sz = ev.sz || 1; for (let i = 0; i < 4 + sz * 3; i++) dust(x + R(0, sz), y + R(0, sz), 1, 5, 8); if (sz > 1) shimmer({ x, y, sz }, sz * 6); } break;
       case 'tech': case 'age': if (ev.p != null) for (const b of sim.blds) if (b.p === ev.p && b.done && b.sz > 1 && fogAt(b.x + b.sz / 2, b.y + b.sz / 2) === 2 && (ev.e === 'age' || (D.TECHS[ev.id] && D.TECHS[ev.id].at === b.t))) shimmer(b, ev.e === 'age' ? b.sz * 12 : b.sz * 6); break;
@@ -977,6 +981,27 @@
   }
   function placeTile(sx, sy, t) { const w = toWorld(sx, sy), z = D.BUILDINGS[t].sz; return { x: Math.round(w.x - z / 2), y: Math.round(w.y - z / 2) }; }
   let hintAt = '', hint = null;
+  function moveHint(b, at) { // include the neighbours the building would leave behind
+    const k = ['move', b.id, b.stage, at.x, at.y, sim.roadV, sim.blds.length].join(), P = root.PEACE, H = root.HOMES;
+    if (k !== hintAt) {
+      hintAt = k; const to = { ...b, ...at };
+      if (b.t === 'house') {
+        const road = H.beside(sim, to, H.linked(sim, ME)) === 2;
+        hint = { gain: [], loss: [], text: `${P.charmOf(sim, to).length}/4 comforts · ${road ? 'Road linked' : 'No road link'}` };
+      } else {
+        const town = { blds: sim.blds.map(c => c === b ? to : c) }, gain = [], loss = [];
+        for (const h of H.homes(sim, ME)) {
+          const change = P.charmOf(town, h).length - P.charmOf(sim, h).length;
+          if (change) (change > 0 ? gain : loss).push(h);
+        }
+        hint = { gain, loss, text: `${gain.length} ${gain.length === 1 ? 'home gains' : 'homes gain'} comfort · ${loss.length} ${loss.length === 1 ? 'loses' : 'lose'}` };
+      }
+    }
+    for (const list of [hint.gain, hint.loss]) for (const h of list) {
+      diamond(h.x, h.y, h.sz, .05); ctx.strokeStyle = list === hint.gain ? '#ffe07a' : '#ff8868'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    caption(hint.text, at.x + b.sz, at.y + b.sz, !hint.loss.length);
+  }
   function charmHint(t, B, at) { // which homes this spot would please, shown while placing
     const k = [t, at.x, at.y, sim.blds.length].join(), P = root.PEACE;
     if (k !== hintAt) {
@@ -989,26 +1014,34 @@
     ctx.font = '700 ' + 15 * u + 'px "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,18,.9)'; ctx.lineWidth = 4 * u; ctx.strokeText(s, x, y); ctx.fillStyle = hint.n ? '#ffe07a' : '#f1e6cf'; ctx.fillText(s, x, y);
   }
   let shoreAt = '', shoreOk = new Set();
-  function shoreHint(t, B, at) { // where along the water it could stand
-    const k = [t, sim.blds.length, sim.tick / 100 | 0].join(), W = sim.W; if (k !== shoreAt) { shoreAt = k; shoreOk = new Set(); for (let y = 0; y <= W - B.sz; y++) for (let x = 0; x <= W - B.sz; x++) if (sim.canPlace(ME, t, x, y)) shoreOk.add((y + (B.sz >> 1)) * W + x + (B.sz >> 1)); }
+  function shoreHint(t, B, at, moving) { // where along the water it could stand
+    const k = [t, moving?.id, sim.blds.length, sim.tick / 100 | 0].join(), W = sim.W;
+    const ok = (x, y) => moving ? !sim.moveError(ME, moving, x, y) : sim.canPlace(ME, t, x, y);
+    if (k !== shoreAt) { shoreAt = k; shoreOk = new Set(); for (let y = 0; y <= W - B.sz; y++) for (let x = 0; x <= W - B.sz; x++) if (ok(x, y)) shoreOk.add((y + (B.sz >> 1)) * W + x + (B.sz >> 1)); }
     ctx.fillStyle = 'rgba(255,220,120,.42)'; for (const i of shoreOk) { const x = i % W, y = i / W | 0, X = isoX(x, y), Y = isoY(x, y); if (X > vx0 - 40 && X < vx1 + 40 && Y > vy0 - 40 && Y < vy1 + 40) { diamond(x, y, 1, .08); ctx.fill(); } }
-    if (!sim.canPlace(ME, t, at.x, at.y)) { caption(shoreOk.size ? 'Needs open water beside it. Try the golden tiles.' : 'Needs open water beside it. Explore to find a shore.', at.x + B.sz, at.y + B.sz, false); return true; }
+    if (!moving && !ok(at.x, at.y)) { caption(shoreOk.size ? 'Needs open water beside it. Try the golden tiles.' : 'Needs open water beside it. Explore to find a shore.', at.x + B.sz, at.y + B.sz, false); return true; }
   }
   function ghost() {
     const m = V.mode; if (m && m.m === 'road') return roadGhost(); if (m && m.m === 'rail') return railGhost(); if (!m || m.m !== 'place' || !D.BUILDINGS[m.t] || (!mouse.in && !drag)) return;
-    const B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t), tiles = B.wall && drag && drag.wall ? linePath(drag.wall, at) : [at], set = new Set(tiles.map(t => t.y * 4096 + t.x));
+    const moving = m.move && sim.ents.get(m.move), B = D.BUILDINGS[m.t], W = sim.W, at = placeTile(mouse.x, mouse.y, m.t);
+    if (m.move && !moving) return setMode(null);
+    const no = moving && sim.moveError(ME, moving, at.x, at.y);
+    const tiles = !moving && B.wall && drag && drag.wall ? linePath(drag.wall, at) : [at], set = new Set(tiles.map(t => t.y * 4096 + t.x));
     tiles.slice().sort((a, b) => a.x + a.y - b.x - b.y).forEach(t => {
-      const ok = sim.canPlace(ME, m.t, t.x, t.y);
+      const ok = moving ? !no : sim.canPlace(ME, m.t, t.x, t.y);
       for (let j = 0; j < B.sz; j++) for (let i = 0; i < B.sz; i++) {
         const x = t.x + i, y = t.y + j, k = y * W + x, off = x < 0 || y < 0 || x >= W || y >= W, bad = off || (!ok && (sim.block[k] || sim.terr[k] >= 4 || (sim.nodeAt && sim.nodeAt[k])));
         diamond(x, y, 1, -.03); ctx.fillStyle = bad ? 'rgba(232,52,34,.55)' : ok ? 'rgba(126,214,84,.38)' : 'rgba(232,92,54,.3)'; ctx.fill(); ctx.strokeStyle = ok ? 'rgba(214,255,180,.6)' : 'rgba(255,170,140,.6)'; ctx.lineWidth = .8; ctx.stroke();
       }
-      const X = isoX(t.x, t.y), Y = isoY(t.x, t.y), s = bSprite(m.t, ME, 1, sim.nid, 1, B.wall || m.t === 'gate' ? wallBits(t.x, t.y, ME, set) : 0);
+      const X = isoX(t.x, t.y), Y = isoY(t.x, t.y), wall = B.wall || m.t === 'gate';
+      const s = moving && !wall ? bldSprite(moving) : bSprite(m.t, ME, 1, sim.nid, 1, wall ? wallBits(t.x, t.y, ME, set, moving) : 0);
       if (m.flip) mirror(X);
       ctx.globalAlpha = .6; ctx.drawImage(tinted(s.c, ok ? '#7ede58' : '#f0402a'), X - s.ax, Y - s.ay, s.w, s.h); if (m.t === 'mill') sails(X, Y, ME, .6); ctx.globalAlpha = 1;
       if (m.flip) ctx.restore();
     });
-    if (B.shore && shoreHint(m.t, B, at)) return;
+    if (B.shore && shoreHint(m.t, B, at, moving)) return;
+    if (no) return caption(no, at.x + B.sz, at.y + B.sz, false);
+    if (moving && (B.charm || moving.stage || m.t === 'house')) return moveHint(moving, at);
     if (sim.peace && root.PEACE && (B.charm || m.t === 'house')) charmHint(m.t, B, at);
   }
 
@@ -1121,6 +1154,13 @@
   }
   function placeAt(sx, sy, shift) {
     const m = V.mode, B = D.BUILDINGS[m.t], at = placeTile(sx, sy, m.t), who = ids(own('u').filter(u => u.t === 'villager')); let any = false, q = shift, err = null;
+    if (m.move) {
+      // A guest gets the host's answer later. Keep aiming after a bad tap on either screen.
+      const no = sim.moveError(ME, sim.ents.get(m.move), at.x, at.y);
+      if (no) { V.say(no, 'error'); snd('error'); return; }
+      if (cmd({ c: 'relocate', id: m.move, x: at.x, y: at.y, flip: !!m.flip }) === true) { snd('place'); setMode(null); }
+      return;
+    }
     if (B.wall && drag && drag.wall) {
       const path = linePath(drag.wall, at).filter(t => sim.canPlace(ME, m.t, t.x, t.y));
       for (const t of path) { const r = cmd({ c: 'build', ids: who, t: m.t, x: t.x, y: t.y, q }); if (typeof r === 'string') { err = r; break; } any = true; q = true; }

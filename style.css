@@ -540,6 +540,10 @@ body.film #hud, body.film #title { visibility: hidden; } #film { position: fixed
 #dialog.tree > .big, #dialog.realm > .big { display: block; width: min(320px, 100%); margin: 0 auto; } #dialog.realm .more { display: block; width: min(320px, 100%); margin: 9px auto 0; }
 #dialog .dn.known b { padding-right: 13px; } .ld[data-l=cliffs] span { left: 20%; }
 
+@media (min-width: 821px) and (min-height: 521px) {
+  .cb.relocate .svg { bottom: 12px; }
+  .cb.relocate em { left: 2px; text-align: center; }
+}
 /* ---------- phones: a name under every button, and the panels in two tidy rows ---------- */
 @media (max-width: 820px), (max-height: 520px) {
   .cb, #b-back { width: 68px; height: 70px; } .cb canvas { inset: 1px auto auto 11px; width: 46px; height: 46px; } .cb .svg { bottom: 25px; } .cb .svg .ic { width: 29px; height: 29px; }
@@ -551,8 +555,9 @@ body.film #hud, body.film #title { visibility: hidden; } #film { position: fixed
   #place-pic { width: 46px; height: 46px; }
   #turn-place kbd { display: none; }
   #hud:has(#mode.turnable) #adviser { display: none; } /* leave room to aim on the smallest screens */
-  #grid .cb.turn { order: -1; } /* keep Turn in view after the first two orders */
-  #grid:has(.turn) .cb:nth-child(-n+3) { order: -2; }
+  #grid .cb.turn, #grid .cb.relocate { order: -1; } /* keep both in reach after the first two orders */
+  #grid .cb.relocate em { display: none; }
+  #grid:has(.turn, .relocate) .cb:nth-child(-n+3) { order: -2; }
 }
 @media (max-height: 520px) {
   /* Use the villagers’ portrait row while aiming, clear of the Captain and the middle of the map. */
@@ -565,6 +570,7 @@ body.film #hud, body.film #title { visibility: hidden; } #film { position: fixed
   #minibox { top: calc(179px + var(--st)); right: calc(5px + var(--sr)); border-radius: 8px; } #realm[hidden] ~ #minibox { top: calc(99px + var(--st)); }
   #adviser { top: calc(179px + var(--st)); left: calc(5px + var(--sl)); width: calc(100% - 153px); max-width: 300px; }
   #toasts, #captain ~ #realm ~ #toasts { top: calc(338px + var(--st)); } #captain ~ #wonder, #captain:not([hidden]) ~ #wonder { bottom: 240px; }
+  #hud:has(#mode.turnable) #toasts { top: calc(183px + var(--st)); left: calc(6px + var(--sl)); transform: none; width: min(440px, 100% - 155px - var(--sl) - var(--sr)); text-align: center; }
 }
 #toasts { z-index: 4; } .rn .w { font-style: normal; }
 #hud, #hud * { touch-action: pan-x pan-y; } #hud #mini { touch-action: none; } /* two fingers that land on a panel must not enlarge the whole page: there is no easy way back */

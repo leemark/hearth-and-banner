@@ -75,6 +75,26 @@ const half = JSON.stringify(s); run(s, 6);
   T('a cancelled site leaves no turns in the film', !L.turns[site.id]);
 }
 
+// A move changes the ground from that second onwards, keeping the original story.
+{
+  const s = world(), b = PEACE.town(s, 1), start = [b.x, b.y], L = s.saga[1];
+  T('an existing town needs no movement history', !L.moves);
+  const plots = [];
+  for (let y = 1; y < s.W && plots.length < 3; y++) for (let x = 1; x < s.W && plots.length < 3; x++)
+    if (!s.moveError(1, b, x, y)) plots.push([x, y]);
+  const move = (i, second) => {
+    const [x, y] = plots[i]; s.tick = second * 20;
+    return s.cmd(1, { c: 'relocate', id: b.id, x, y, flip: i === 1 }) === true;
+  };
+  T('a pause keeps only the last move', move(0, 2) && move(1, 2) && move(2, 4) && L.moves[b.id].length === 2);
+  const g = SAGA.ghost(SIM.load(JSON.stringify(s)), 1);
+  const is = (t, [x, y], flip) => {
+    const news = g.seek(t), h = g.ents.get(b.id);
+    return h.x === x && h.y === y && !!h.flip === flip && !news.some(n => n[1] === h);
+  };
+  T('the film rewinds moves and turns without rebuilding', is(1, start, false) && is(2, plots[1], true) && is(4, plots[2], false) && is(3, plots[1], true) && is(0, start, false));
+}
+
 // other kinds of game
 { const c = CAMPAIGN.create({ id: 'embers', level: 'normal' }); run(c, .2); T('a mission has no story of its own', c.saga === null && SIM.load(JSON.stringify(c)).saga === null);
   const w = new SIM.Sim({ map: 'green', size: 'small', seed: 3, players: [{}, { level: 'easy' }] }); run(w, .5); for (const b of w.blds) if (b.p === 0) w.killB(b, -1); for (const u of w.units) if (u.p === 0) w.killU(u, -1); w.flush(); w.judge(); run(w, .2); const l = SAGA.pages(w, 0, 'Oakhaven'), f = SAGA.film(w, 0), g = SAGA.ghost(w, 0); g.seek(f.end); T('a town that falls has a last page, and is last seen standing', l[l.length - 1].kind === 'over' && g.blds.length > 0, [l.map(p => p.kind), g.blds.length]); }

@@ -45,6 +45,62 @@ const T = {
     s.killB(b, -1); assert.match(turn(b), /own buildings/);
     for (const t in D.BUILDINGS) assert.strictEqual(s.canTurn(t), !['palisade', 'wall', 'gate'].includes(t), t);
   },
+  moveBuildings() {
+    const peace = { mode: 'peace', rich: true, players: [{}, { human: true }] };
+    const s = mk(2, peace), c = s.blds[0], [v] = vils(s);
+    const move = (b, x, y, p = 0) => s.cmd(p, { c: 'relocate', id: b.id, x, y });
+    const ok = v => assert.strictEqual(v, true);
+    const place = (b, x, y) => {
+      s.see();
+      const before = JSON.parse(JSON.stringify(b)), hash = s.hash(), res = { ...s.players[b.p].res }, n = s.nid;
+      ok(move(b, x, y, b.p)); assert.notStrictEqual(s.hash(), hash);
+      assert.strictEqual(s.ents.get(b.id), b); assert.strictEqual(s.nid, n);
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(b)), { ...before, x, y });
+      assert.deepStrictEqual(s.players[b.p].res, res);
+      const copy = SIM.load(JSON.stringify(s));
+      for (const k of ['block', 'gateP', 'bldAt', 'road', 'rail']) assert.deepStrictEqual(copy[k], s[k], k);
+      assert.strictEqual(copy.hash(), s.hash());
+    };
+    for (const mode of ['conquest', 'stand']) {
+      const w = mk(2, { mode }); assert.match(w.cmd(0, { c: 'relocate', id: w.blds[0].id, x: 7, y: 7 }), /peaceful/);
+    }
+    assert.match(move(c, 1, 1, 1), /own buildings/); assert.match(move(v, 1, 1), /own buildings/);
+    assert.match(move({ id: -1 }, 7, 7), /own buildings/);
+    assert.match(move(c, c.x, c.y), /new spot/);
+    assert.match(move(c, 1, 1), /explored/);
+    // A clear space, with known positions for every obstruction.
+    for (const n of s.nodes) s.drop(n);
+    s.flush(); s.terr.fill(1); s.block.fill(0); s.nodeAt.fill(0); s.sites = []; s.revealed = true;
+    for (const b of s.blds) s.stampB(b, true);
+    ok(s.cmd(0, { c: 'garrison', ids: [v.id], id: c.id })); run(s, 6); assert.equal(c.gar.length, 1);
+    ok(s.cmd(0, { c: 'train', b: c.id, id: 'villager' })); run(s, 2);
+    ok(s.cmd(0, { c: 'rally', ids: [c.id], x: c.x + 5, y: c.y + 5 })); ok(s.cmd(0, { c: 'turn', id: c.id }));
+    c.hp -= 12; s.ev = []; place(c, 9, 9); place(c, 10, 9); // a shift of just one column
+    assert(!s.bldAt[9 * s.W + 9]); assert(s.free(9, 9, 0)); assert(!s.free(10, 9, 0));
+    assert.deepStrictEqual(s.ev.map(e => e.e), ['relocated', 'relocated']);
+    assert(c.flip && c.queue[0].left && c.gar[0].id === v.id);
+    const h = s.addBld('house', 0, 18, 8, true), g = s.addBld('garden', 0, 30, 8, true);
+    h.lv = 2; h.grow = 7; place(g, 20, 8); assert(h.ch.includes('garden'));
+    place(h, 18, 9); place(g, 30, 8); assert(!h.ch.includes('garden'));
+    const gate = s.addBld('gate', 0, 18, 14, true), wall = s.addBld('wall', 0, 18, 16, true);
+    const i = 14 * s.W + 19; s.road[i] = s.rail[i] = s.railV = s.roadV = 1;
+    place(gate, 19, 14); assert.equal(s.gateP[i - 1], 0); assert.equal(s.block[i], 2); assert.equal(s.gateP[i], 1);
+    assert.match(move(gate, 18, 16), /building/); assert.strictEqual(s.ents.get(wall.id), wall);
+    place(gate, 20, 14); assert.equal(s.road[i], 1); assert.equal(s.rail[i], 1);
+    const dock = s.addBld('dock', 0, 27, 27, true); dock.sea = 19; dock.want = 'w';
+    assert.match(move(dock, 26, 27), /open water/);
+    for (let y = 31; y < 37; y++) for (let x = 26; x < 30; x++) { s.terr[y * s.W + x] = 4; s.block[y * s.W + x] = 1; }
+    place(dock, 26, 28);
+    const build = s.addBld('mill', 0, 24, 14, false), other = s.addBld('farm', 1, 22, 20, true);
+    const point = (x, y) => y * s.W + x;
+    s.road[point(17, 20)] = 1; s.addNode('tree', 15, 20); s.flush();
+    s.sites.push({ x: 30.5, y: 15.5, t: 'chest' }); s.addUnit('villager', 0, 27.5, 17.5);
+    const state = JSON.stringify(s), grid = s.bldAt.slice(), mask = s.block.slice();
+    assert.match(move(build, 8, 20), /Finish/); assert.match(move(other, 8, 20), /own/);
+    for (const x of [NaN, '8', 4.5, 2 ** 32 + 8, -1, s.W, undefined]) assert.match(move(c, x, 20), /map/);
+    for (const [x, y, why] of [[0, 11, /edge/], [15, 20, /Trees/], [17, 20, /road/], [19, 14, /Track/], [27, 17, /standing/], [30, 15, /site/], [22, 20, /building/], [26, 31, /water/]]) assert.match(move(wall, x, y), why);
+    assert.strictEqual(state, JSON.stringify(s)); assert.deepStrictEqual(grid, s.bldAt); assert.deepStrictEqual(mask, s.block);
+  },
   university() { // ideas for the whole town, two of them for peaceful games only
     const s = mk(1), P = s.players[0], at = { x: 1, y: 1, sz: 1 }, tc = s.blds[0], F = s.fogs[0], seen = () => { s.see(); return F.reduce((n, v) => n + (v === 2), 0); }; P.age = 5; s.uc = {};
     assert.match(s.lock(0, 't', 'lectures'), /peaceful/); assert(!s.techsAt(0, 'university').includes('lectures')); assert(s.techsAt(0, 'university').includes('cleanwater'));
