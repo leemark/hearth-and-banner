@@ -100,11 +100,30 @@
   function put(s, u) { const q = at(s.W, u.way, u.s); u.x = q[0]; u.y = q[1]; if (q[2] || q[3]) u.f = atan2(q[3], q[2]); }
 
   /* ---------- trains ---------- */
+  function platform(s, b, u) {
+    const l = track(s, b); u.way = [l.length ? l[l.length >> 1] : (b.y + b.sz) * s.W + b.x + 1];
+    u.s = 0; put(s, u); u.px = u.x; u.py = u.y;
+  }
   function launch(s, b) { // a new train at a station
-    const l = track(s, b), u = s.addUnit('train', b.p, b.x + 1.5, b.y + 1.5), i = l.length ? l[l.length >> 1] : (b.y + b.sz) * s.W + b.x + 1;
-    Object.assign(u, { way: [i], s: 0, at: b.id, to: 0, wait: s.tick + 20, been: [b.id], on: [], folk: 0, load: 0, run: false }); put(s, u); u.px = u.x; u.py = u.y; return u;
+    const u = s.addUnit('train', b.p, b.x + 1.5, b.y + 1.5);
+    Object.assign(u, { at: b.id, to: 0, wait: s.tick + 20, been: [b.id], on: [], folk: 0, load: 0, run: false }); platform(s, b, u); return u;
   }
   const place = (s, u) => u.way[Math.max(0, Math.min(u.way.length - 1, Math.floor(u.s + .5)))];
+  // Moving a station must not cut a line, strand passengers or buy extra track.
+  function moveError(s, b, x, y) {
+    const old = track(s, b), next = track(s, { p: b.p, sz: b.sz, x, y });
+    if (old.length && !next.length) return 'Keep this station beside the same line';
+    const F = flow(s, b.p, next);
+    if (old.some(i => !F.prev.has(i))) return 'Keep this station beside the same line';
+    if (trains(s, b.p).some(u => u.to === b.id && !F.prev.has(place(s, u)))) return 'Wait for the train or reconnect the track';
+    return null;
+  }
+  function moved(s, b) {
+    for (const u of trains(s, b.p)) {
+      if (u.to === b.id) plan(s, u, b);
+      else if (!u.run && u.at === b.id) platform(s, b, u);
+    }
+  }
   const works = (s, b) => s.blds.filter(c => c.p === b.p && c.done && !c.dead && c.t === 'factory' && s.dist(b, c.x + c.sz / 2, c.y + c.sz / 2) <= RAIL.reach + c.sz / 2);
   const fairAt = (s, b) => s.blds.find(c => c.p === b.p && c.t === 'fair' && c.done && !c.dead && c.openT == null && !c.shut && s.dist(b, c.x + c.sz / 2, c.y + c.sz / 2) <= RAIL.reach + c.sz / 2);
   const docks = (s, b) => s.blds.some(c => c.p === b.p && c.t === 'dock' && c.done && !c.dead && s.dist(b, c.x + 1.5, c.y + 1.5) <= RAIL.reach + 1.5);
@@ -124,8 +143,8 @@
     if (!u.load && s.blds.some(b => b.p === u.p && b.t === 'fair' && b.done && b.openT == null && !b.shut)) { const c = L.filter(b => works(s, b).some(f => f.crates >= 1)); if (c.length) return near(c); }
     let l = L.filter(b => !u.been.includes(b.id)); if (!l.length) { u.been = u.at ? [u.at] : []; l = L; } return near(l);
   }
-  function plan(s, u) { // finds the way to the next station and sets off
-    const here = place(s, u), F = flow(s, u.p, [here]), b = choose(s, u, F); if (!b) return false;
+  function plan(s, u, target) { // finds the way to the next station and sets off
+    const here = place(s, u), F = flow(s, u.p, [here]), b = target || choose(s, u, F); if (!b) return false;
     let end = -1, d = 1e9; for (const i of track(s, b)) if (F.far.has(i) && F.far.get(i) < d) { d = F.far.get(i); end = i; }
     const path = []; for (let i = end; i >= 0; i = F.prev.get(i)) path.push(i); path.reverse(); const side = new Set(track(s, b)); // then alongside the platform, as far as three tiles
     for (let k = 0; k < 3; k++) { const i = path[path.length - 1], x = i % s.W, y = (i - x) / s.W, q = N8.find(([a, c]) => joined(s, x, y, a, c) && side.has((y + c) * s.W + x + a) && !path.includes((y + c) * s.W + x + a)); if (!q) break; path.push((y + q[1]) * s.W + x + q[0]); }
@@ -242,6 +261,6 @@
     if (stations(s, p).length < 2) return 'Build a second station first'; const L = link(s, p, b, to); if (!L) return linked(s, b).length === stations(s, p).length - 1 ? 'It is linked to all your stations' : 'There is no way for track from here'; if (!L.length) return 'It is linked already';
     const m = s.missing(p, cost(L.length)); if (m) return 'Not enough ' + D.RES_NAME[m].toLowerCase(); lay(s, p, L); knit(s, p); return true;
   }
-  const API = { stations, trains, canRail, joined, sketch, set, cost, lay, ring, track, flow, linked, knit, link, at, stride, back, launch, works, fairAt, docks, abroad, price, fare, choose, plan, train, earn, arrive, board, alight, wreck, walk, open, close, run, riders, cmd };
+  const API = { stations, trains, canRail, joined, sketch, set, cost, lay, ring, track, flow, linked, knit, link, at, stride, back, launch, moveError, moved, works, fairAt, docks, abroad, price, fare, choose, plan, train, earn, arrive, board, alight, wreck, walk, open, close, run, riders, cmd };
   if (inNode) module.exports = API; else root.RAILS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

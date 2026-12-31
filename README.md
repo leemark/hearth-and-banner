@@ -16,6 +16,7 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 | Commands | Keys by position: Q W E R T / A S D F G / Z X C V B |
 | Turn a building before placing it | **Turn** or `R`. Hold `Shift` while placing several to keep them facing the same way |
 | Turn one of your buildings in place | Select it and press **Turn building** (the two curved arrows) or `X`, even during construction |
+| Move a building in peaceful solo or multiplayer | Select one finished building of yours, press **Move building** (four arrows), then click or tap a green spot. `R` turns the preview. **Cancel** or `Esc` leaves it where it was. |
 | Control groups | Ctrl+1 to 9 to set, 1 to 9 to recall |
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |

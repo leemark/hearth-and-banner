@@ -27,6 +27,23 @@ test('a train needs a line, runs by itself, never leaves the track and earns gol
   const { s, a, P } = line(), u = engine(s, a), g = P.res.g; let far = 0, jump = 0, px = u.x, py = u.y; run(s, 120, () => { if (!s.rail[(u.y | 0) * s.W + (u.x | 0)]) far++; const d = Math.hypot(u.x - px, u.y - py); if (d > .4) jump++; px = u.x; py = u.y; });
   assert.strictEqual(far, 0); const trips = events(s, 'trainin').length; assert(trips >= 6, 'trips ' + trips); assert(jump <= trips + 1, 'only the engine running round may jump: ' + jump); assert(P.res.g > g + 40, 'fares ' + (P.res.g - g)); console.log('   gold a minute from one short line:', Math.round((P.res.g - g) / 2));
 });
+test('a station moves along its line with waiting and incoming trains, passengers and cargo', () => {
+  const s = world('peace'), a = s.addBld('station', 0, 10, 20, true), b = s.addBld('station', 0, 40, 20, true);
+  ok(s.cmd(0, { c: 'rail', x: 9, y: 23, x2: 48, y2: 23 }));
+  const u = R.launch(s, a), w = s.addUnit('villager', 0, 10, 24), move = (c, x, y) => s.cmd(0, { c: 'relocate', id: c.id, x, y });
+  s.drop(w); s.flush(); w.ride = b.id; a.gar.push(w); u.load = 2; u.src = a.id;
+  const resources = { ...s.players[0].res }, rails = s.rail.slice();
+  assert.match(move(a, 6, 8), /same line/);
+  ok(move(a, 14, 20)); assert(R.track(s, a).includes(u.way[0])); assert.strictEqual(a.gar[0].id, w.id);
+  run(s, 2); assert(u.run && u.to === b.id && u.on[0].id === w.id && u.load === 2);
+  const before = u.way[u.way.length - 1];
+  ok(move(b, 30, 20)); assert(!R.track(s, b).includes(before)); assert(R.track(s, b).includes(u.way[u.way.length - 1]));
+  assert.deepStrictEqual(s.rail, rails); assert.deepStrictEqual(s.players[0].res, resources);
+  const copy = SIM.load(JSON.stringify(s));
+  for (let i = 0; i < 600 && u.run; i++) { s.step(); copy.step(); }
+  assert.strictEqual(s.hash(), copy.hash()); assert.strictEqual(u.at, b.id); assert.strictEqual(u.load, 0);
+  assert(s.ents.has(w.id) && s.dist(b, w.x, w.y) < 4); assert(s.players[0].res.g > resources.g);
+});
 test('soldiers ride, and carry on with what they were told', () => {
   const { s, a, b } = line(), u = engine(s, a), l = []; for (let i = 0; i < 6; i++) l.push(s.addUnit(i ? 'footman' : 'cannon', 0, 9 + i * .5, 26)); const ids = l.map(u => u.id); ok(s.cmd(0, { c: 'ride', ids, id: b.id })); ok(s.cmd(0, { c: 'move', ids, x: 50.5, y: 30.5, q: true }));
   let most = 0; s.count(); const pop = s.players[0].pop; run(s, 75, () => { most = Math.max(most, u.on.length); assert.strictEqual(s.players[0].pop, pop, 'everybody is counted, wherever they are'); }); assert.strictEqual(most, 6); for (const w of l) assert(s.ents.has(w.id) && Math.hypot(w.x - 50.5, w.y - 30.5) < 5, w.t + ' ' + w.x + ',' + w.y);

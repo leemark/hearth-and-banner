@@ -264,6 +264,6 @@
     const first = L.find(k => !lock(s, p, k)); if (!first) { P.study.plan = L; return; } P.study.cur = first; P.study.plan = L.filter(k => k !== first);
     if (P.study.spare) { P.study.got[first] = (P.study.got[first] || 0) + P.study.spare; P.study.spare = 0; }
   }
-  const PEACE = { fineFame, showCost, showLock, say, who, scholars, writing, bookLock, wrote, of, computer, setup, run, route, cmd, lock, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, gain, quiet, warm, meet, fame };
+  const PEACE = { fineFame, showCost, showLock, say, who, scholars, writing, bookLock, wrote, of, computer, setup, run, route, cmd, lock, charm, charmOf, sources, fameRate, friend, rank, rankOf, others, marvels, town, worth, GOALS, RANK, STEPS, CHARM_R, mul, sum, gain, quiet, warm, meet, fame };
   if (inNode) module.exports = PEACE; else root.PEACE = PEACE;
 })(typeof window !== 'undefined' ? window : globalThis);

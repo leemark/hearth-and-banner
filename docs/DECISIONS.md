@@ -122,6 +122,8 @@ Each `#` is a pull request. Its description says what was checked and what was n
 
 ## The screen
 
+- **Move finished buildings in peaceful solo and shared worlds (owner).** Each person can rearrange their own town for free, even in existing saves. Keep the building and all its work. A move must leave roads, railways, other buildings and people unharmed. Allow a shift of one tile and use the original orientation unless the player turns the preview. Homes keep their level and start counting comforts and road access at their new address. Stations with track must stay on their line so passengers can still get there. Restrict moves to peaceful games so defences cannot jump across a battlefield.
+
 - **Turn a building before or after placing it (owner).** Two directions use the original isometric picture and its reflection. Each player can change their own town at any time for free, including in older saves. Preserve the square footprint and keep doors, work and paths independent. Walls and gates still join automatically, and a pier follows the shore. The small preview lets touch players see the direction before putting a finger on the map. In the command grid `X` is free for buildings, while `R` is already in use at several of them.
 
 From the playtest of the 27th. Each of these answers something that went wrong for a new player, or on a phone.

@@ -18,6 +18,7 @@
   const getVoyages = () => root.VOYAGES || (inNode ? require('./voyages.js') : null);
   const getCampaign = () => root.CAMPAIGN || (inNode ? require('./campaign.js') : null);
 
+  const SHORE = 'It has to stand beside open water';
   // Distance from a point to a rectangle.
   const rectDist = (x, y, x0, y0, x1, y1) => {
     const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
@@ -327,37 +328,38 @@
       return null;
     }
     canTurn(t) { return !!BUILDINGS[t] && !BUILDINGS[t].wall && t !== 'gate'; } // walls and gates join their neighbours
-    whyNot(p, t, x, y) { // canPlace said no: a sentence for the player
-      const B = BUILDINGS[t], sz = B.sz, W = this.W, F = this.fogs[p] || this.fogs[0], no = 'Cannot build there. '; x |= 0; y |= 0;
-      if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return no + 'It is the edge of the land';
-      for (let j = y; j < y + sz; j++) for (let i = x; i < x + sz; i++) {
-        const k = j * W + i, n = this.nodeAt[k] && this.ents.get(this.nodeAt[k]);
-        if (!this.players[p].level && !this.revealed && !F[k]) return no + 'You have not explored that far yet';
-        if (this.terr[k] >= 4) return no + (B.shore ? 'It stands on the shore, beside the water' : 'There is water in the way');
-        if (n) return no + ({ tree: 'Trees are', gold: 'Gold is', stone: 'Stone is', berries: 'Berries are' }[n.t] || 'Something is') + ' in the way';
-        if (this.rail[k]) return no + 'Track is in the way';
-        if (this.bldAt[k]) return no + 'Another building is in the way';
-      }
-      if (B.shore && getProjects().shore(this, x, y, sz) < 0) return 'It has to stand beside open water';
-      for (const u of this.units) if (u.p !== p && u.x > x - .1 && u.x < x + sz + .1 && u.y > y - .1 && u.y < y + sz + .1) return no + 'Somebody is standing in the way';
-      for (const n of this.animals || []) if (!n.dead && n.x > x - .1 && n.x < x + sz + .1 && n.y > y - .1 && n.y < y + sz + .1) return no + 'An animal is in the way';
-      return no + 'Something is in the way';
-    }
-    canPlace(p, t, x, y) {
-      const sz = BUILDINGS[t].sz, W = this.W, F = this.fogs[p] || this.fogs[0]; x |= 0; y |= 0;
-      if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return false;
+    // One footprint check for the preview and the order. A move can overlap its own ground,
+    // but must never spend resources, clear a road or replace a piece of wall.
+    plotError(p, t, x, y, moving) {
+      const B = BUILDINGS[t], sz = B.sz, W = this.W, F = this.fogs[p] || this.fogs[0]; x |= 0; y |= 0;
+      if (x < 1 || y < 1 || x + sz > W - 1 || y + sz > W - 1) return 'It is the edge of the land';
       for (let j = y; j < y + sz; j++) for (let i = x; i < x + sz; i++) {
         const k = j * W + i;
-        if (!this.players[p].level && !this.revealed && !F[k]) return false;
-        if (this.terr[k] >= 4 || this.nodeAt[k] || (this.rail[k] && t !== 'gate')) return false;
-        for (const c of this.sites) if (c.box ? i >= c.box[0] - 2 && i < c.box[2] + 2 && j >= c.box[1] - 2 && j < c.box[3] + 2 : Math.abs(c.x - i - .5) < 1.6 && Math.abs(c.y - j - .5) < 1.6) return false; // the banks beside a bridge stay clear
-        if (this.bldAt[k]) { const b = this.ents.get(this.bldAt[k]); if (!(t === 'gate' && b && b.p === p && BUILDINGS[b.t].wall)) return false; }
-        else if (this.block[k]) return false;
+        if (!this.players[p].level && !this.revealed && !F[k]) return 'You have not explored that far yet';
+        if (this.terr[k] >= 4) return B.shore ? 'It stands on the shore, beside the water' : 'There is water in the way';
+        if (this.nodeAt[k]) return ({ tree: 'Trees are', gold: 'Gold is', stone: 'Stone is', berries: 'Berries are' }[this.ents.get(this.nodeAt[k])?.t] || 'Something is') + ' in the way';
+        if (this.rail[k] && (t !== 'gate' || (moving && this.rail[k] !== p + 1))) return 'Track is in the way';
+        if (moving && this.road[k] && (this.road[k] !== p + 1 || (t !== 'gate' && t !== 'square'))) return 'A road is in the way';
+        for (const c of this.sites) if (c.box ? i >= c.box[0] - 2 && i < c.box[2] + 2 && j >= c.box[1] - 2 && j < c.box[3] + 2 : Math.abs(c.x - i - .5) < 1.6 && Math.abs(c.y - j - .5) < 1.6) return c.box ? 'Leave room for the bridge' : 'Leave room around this site';
+        if (this.bldAt[k]) {
+          const b = this.ents.get(this.bldAt[k]);
+          if (moving ? b !== moving : !(t === 'gate' && b && b.p === p && BUILDINGS[b.t].wall)) return 'Another building is in the way';
+        } else if (this.block[k]) return 'Something is in the way';
       }
-      if (BUILDINGS[t].shore && getProjects().shore(this, x, y, sz) < 0) return false;
-      for (const u of this.units) if (u.p !== p && u.x > x - .1 && u.x < x + sz + .1 && u.y > y - .1 && u.y < y + sz + .1) return false;
-      if (!BUILDINGS[t].walk && sz > 1) for (const n of this.animals || []) if (!n.dead && n.x > x - .1 && n.x < x + sz + .1 && n.y > y - .1 && n.y < y + sz + .1) return false;
-      return true;
+      if (B.shore && getProjects().shore(this, x, y, sz) < 0) return SHORE;
+      for (const u of this.units) if ((u.p !== p || (moving && !B.walk && t !== 'gate')) && u.x > x - .1 && u.x < x + sz + .1 && u.y > y - .1 && u.y < y + sz + .1) return 'Somebody is standing in the way';
+      if (!B.walk && (sz > 1 || moving)) for (const n of this.animals || []) if (!n.dead && n.x > x - .1 && n.x < x + sz + .1 && n.y > y - .1 && n.y < y + sz + .1) return 'An animal is in the way';
+      return null;
+    }
+    canPlace(p, t, x, y) { return !this.plotError(p, t, x, y); }
+    whyNot(p, t, x, y) { const no = this.plotError(p, t, x, y); return no === SHORE ? no : 'Cannot build there. ' + (no || 'Something is in the way'); }
+    moveError(p, b, x, y) {
+      if (!this.peace) return 'Buildings can only move in peaceful games';
+      if (!b || b.dead || b.k !== 'b' || b.p !== p) return 'Choose one of your own buildings';
+      if (!b.done) return 'Finish building it first';
+      if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= this.W || y >= this.W) return 'Choose a spot on the map';
+      if (x === b.x && y === b.y) return 'Choose a new spot';
+      return this.plotError(p, b.t, x, y, b) || (b.t === 'station' ? getRails().moveError(this, b, x, y) : null);
     }
     openNode(n) { // can someone stand beside it?
       if (NODES[n.t].animal) return true;
@@ -531,6 +533,24 @@
           if (b.sz === 1) for (const n of this.animals) if (!n.dead && n.x >= b.x && n.x < b.x + 1 && n.y >= b.y && n.y < b.y + 1) { const f = this.nearFree(n.x, n.y, -1); if (f) { n.x = n.tx = f[0]; n.y = n.ty = f[1]; } } // sheep step aside for walls
           this.emit('placed', { t: b.t, x: b.x, y: b.y, sz: b.sz, p, id: b.id });
           for (const u of vil) this.give(u, { t: 'build', id: b.id, prev: this.prevJob(u) }, o.q);
+          return true;
+        }
+        case 'relocate': {
+          const b = this.ents.get(o.id), no = this.moveError(p, b, o.x, o.y); if (no) return no;
+          // Keep the original building, including everyone inside it and everything under way.
+          this.stampB(b, false); b.x = o.x; b.y = o.y; this.stampB(b, true);
+          if (typeof o.flip === 'boolean' && o.flip !== !!b.flip && this.canTurn(b.t)) {
+            if (o.flip) b.flip = true; else delete b.flip;
+            if (this.saga) getSaga().turn(this, b);
+          }
+          for (const u of this.units) {
+            const a = u.ord; if (!a || (a.id !== b.id && a.d !== b.id && a.h !== b.id)) continue;
+            u.path = null; u.fail = u.rt = 0; // including a friend's traders and a farmer on the way back
+          }
+          if (b.t === 'station') getRails().moved(this, b);
+          if (b.t === 'house' || b.stage || BUILDINGS[b.t].charm) getPeace().charm(this, p);
+          this.see(); if (this.saga) getSaga().move(this, b);
+          this.emit('relocated', { id: b.id, p, t: b.t, x: b.x, y: b.y, sz: b.sz });
           return true;
         }
         case 'turn': {
@@ -1026,7 +1046,7 @@
       const str = JSON.stringify([this.peace.council, this.units.filter(u => u.ord?.t === 'civic').map(u => [u.id, u.ord.job, u.ord.id])]);
       for (let i = 0; i < str.length; i++) add(str.charCodeAt(i));
     }
-    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.hp); add(b.prog); if (b.flip) add(-b.id); if (b.lv) add(b.lv); if (b.stage) { add(b.stage); add(b.step); } if (b.crates) add(b.crates); if (b.sea) add(b.sea); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
+    add(this.tick); add(this.rng); add(this.nid); for (const u of this.units) { add(u.id); add(u.x); add(u.y); add(u.hp); } for (const b of this.blds) { add(b.id); add(b.x); add(b.y); add(b.hp); add(b.prog); if (b.flip) add(-b.id); if (b.lv) add(b.lv); if (b.stage) { add(b.stage); add(b.step); } if (b.crates) add(b.crates); if (b.sea) add(b.sea); } for (const P of this.players) for (const r of D.RES) add(P.res[r]); return h >>> 0;
   };
   const SIM = { Sim, DT, load: Sim.load };
   if (inNode) module.exports = SIM; else root.SIM = SIM;

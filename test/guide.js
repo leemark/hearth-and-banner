@@ -14,6 +14,7 @@ const ASK = { 'story of my town': 'saga', 'watch my town grow': 'saga', 'time-la
 Object.assign(ASK, { 'name my town': 'saving', 'multiple saves': 'saving', 'rename a town': 'saving', 'rename my town while playing': 'saving', 'separate solo game': 'saving', 'reopen a shared world': 'friend', 'carry on alone': 'friend', 'export my game': 'saving', 'restore a backup': 'saving', 'json file': 'saving', 'friend lost their save': 'friend' });
 Object.assign(ASK, { 'gifts and trade': 'friends', 'how to give supplies': 'friends', 'how to become allies': 'friends', 'trade route': 'trade' });
 Object.assign(ASK, { 'rotate a building': 'building', 'turn building': 'building', 'building facing': 'building' });
+Object.assign(ASK, { 'move building': 'building', 'move a house': 'building', 'relocate': 'building', 'move town centre': 'building' });
 Object.assign(ASK, { 'world council': 'council', 'after winning': 'council', 'renewable wood': 'council-land', 'trade agreement': 'agreement', 'tourism': 'council-festivals', 'shared landmarks': 'council-works' });
 for (const q in ASK) { const l = G.search(q).slice(0, 2).map(p => p.id); T(`"${q}" finds ${ASK[q]}`, l.includes(ASK[q]), l); }
 T('nonsense finds nothing', !G.search('zzqxv').length); T('odd input is harmless', !G.search('?? <b>').some(p => /<b>/.test(G.snippet(p, '?? <b>'))) && !G.search('').length);

@@ -30,6 +30,7 @@
     x: '<path d="m8 8 16 16M24 8 8 24" stroke="#f1e6cf" stroke-width="4"/>',
     back: '<path fill="#e7bd68" d="M14 5 3 16l11 11v-7h14v-8H14z"/>',
     turn: '<path fill="#ffdc87" d="M3 15A13 13 0 0 1 25 7l4-4v12H17l4-4A8 8 0 0 0 8 15z"/><path fill="#eeb455" d="M29 17A13 13 0 0 1 7 25l-4 4V17h12l-4 4a8 8 0 0 0 13-4z"/>',
+    relocate: '<path fill="#ffdc87" d="M16 1l6 7h-4v6h6v-4l7 6-7 6v-4h-6v6h4l-6 7-6-7h4v-6H8v4l-7-6 7-6v4h6V8h-4z"/>',
     build: '<path fill="#8c5630" d="m5 24 12-12 4 4L9 28z"/><path fill="#c9cdd2" d="m12 8 5-5c6 1 9 4 12 9l-5 5-3-3-3 1-4-4z"/>',
     walls: '<path fill="#b9b2a6" d="M3 28V9h5v4h5V9h6v4h5V9h5v19z"/><path d="M3 19h26M10 13v6M21 13v6M15 19v9M7 19v9M25 19v9" fill="none" stroke-width="1.2"/>',
     repair: '<path fill="#c9cdd2" d="M19 4a8 8 0 0 0-7 11L4 23a3.5 3.5 0 0 0 5 5l8-8a8 8 0 0 0 11-9l-5 5-5-2-1-5z"/>',
@@ -348,9 +349,11 @@
     }
     const same = es.every(e => e.t === es[0].t), done = es.filter(e => e.done), t = es[0].t, B = D.BUILDINGS[t];
     delCmd();
-    if (es.length === 1 && sim.canTurn(t)) order(11, 'turn', 'Turn building', 'Face the other way for free. The building stays on the same ground and work carries on.', () => {
+    const moving = V().mode?.move === es[0].id;
+    if (es.length === 1 && sim.canTurn(t)) order(11, 'turn', moving ? 'Turn preview' : 'Turn building', moving ? 'Face the other way when you move here.' : 'Face the other way for free. The building stays on the same ground and work carries on.', () => {
+      if (moving) return turnPlan();
       if (cmd({ c: 'turn', id: es[0].id }) === true) snd('click');
-    }, { on: !!es[0].flip });
+    }, { on: moving ? !!V().mode.flip : !!es[0].flip });
     if (!done.length) return out;
     if (same) {
       (B.trains || []).forEach((id, i) => {
@@ -387,6 +390,12 @@
     if (es.some(e => D.BUILDINGS[e.t].gar)) order(12, 'out', same && (t === 'library' || B.desks) ? 'Back to work' : 'Everyone out', 'Sends everyone inside back to what they were doing.', () => { for (const b of es) if ((b.gar || []).length && cmd({ c: 'ungarrison', b: b.id }) !== true) break; snd('order'); }, { lock: es.some(e => (e.gar || []).length) ? null : 'Nobody is inside' });
     if (same && t === 'tc') order(9, 'bell', me().bell ? 'Town bell: ringing' : 'Town bell', me().bell ? 'Sounds the all clear. Villagers go back to work.' : 'Calls every villager into the nearest shelter.', bell, { on: !!me().bell });
     if (es.every(e => D.BUILDINGS[e.t].trains && e.t !== 'station')) order(13, 'rally', 'Gather point', 'Choose where new units go. Pick a resource and new villagers start work there.', () => { snd('click'); setMode({ m: 'rally' }); });
+    if (sim.peace && es.length === 1) {
+      const i = t === 'library' ? 13 : t === 'barracks' ? 12 : 10; // keep the same key as upgrades leave the grid
+      order(i, 'relocate', 'Move building', 'Choose a new spot for free. Everyone inside, upgrades and work in progress go with it.' + (t === 'station' ? ' Stay beside the same line.' : ''), () => {
+        armed = 0; snd('click'); setMode(moving ? null : { m: 'place', t, move: es[0].id, flip: !!es[0].flip });
+      }, { on: moving, badge: 'Move' });
+    }
     return out;
   }
 
@@ -420,7 +429,7 @@
       o.b.tabIndex = 0;
       o.b.className = `cb ${c.kind}${c.lock ? ' locked' : ''}${poor ? ' poor' : ''}${c.danger ? ' danger' : ''}${c.on ? ' on' : ''}${c.cool ? ' cool' : ''}${c.big ? ' big' : ''}${c.glow ? ' glow' : ''}`;
       const ak = c.art ? c.art.join() : ''; if (o.ak !== ak) { o.ak = ak; if (c.art) paint(o.cv, ...c.art); }
-      if (c.icon === 'turn') o.b.classList.add('turn');
+      if (c.icon === 'turn' || c.icon === 'relocate') o.b.classList.add(c.icon);
       if (c.on == null) o.b.removeAttribute('aria-pressed'); else o.b.setAttribute('aria-pressed', String(c.on));
       o.cv.hidden = !c.art; set(o.sv, 'html', c.icon ? ic(c.icon) + (c.sign ? `<b>${c.sign}</b>` : '') : '');
       set(o.b.lastChild, 'text', c.name.replace(/^Train ./, m => m[6].toUpperCase())); set(o.kb, 'text', c.key); set(o.em, 'text', c.badge || '');
@@ -642,7 +651,7 @@
     if (!sim || G().demo) return;
     const es = selEnts(), sig = es.map(e => e.id).join();
     if (sig !== lastSel) {
-      const keep = es.length && es.every(e => e.k === 'u' && e.t === 'villager' && e.p === ME) && V().mode;
+      const keep = es.length && es.every(e => e.k === 'u' && e.t === 'villager' && e.p === ME) && V().mode && !V().mode.move;
       if (!keep) { page = 'orders'; if (V().mode?.m === 'place') setMode(null); }
       lastSel = sig; armed = 0; if (tipEl && tipEl.closest('#dock')) hideTip(); $('#grid').scrollLeft = 0;
     }
@@ -650,19 +659,19 @@
     if (es.length) { drawSel(es); drawCmds(es); }
     drawTip();
     const m = V().mode, el = $('#mode'), turn = m?.m === 'place' && sim.canTurn(m.t);
-    set(el, 'hidden', !m); set(el, 'cls', turn ? 'turnable' : '');
+    set(el, 'hidden', !m); set(el, 'cls', turn || m?.move ? 'turnable' : '');
     // The fourth key in the villager's grid now turns the preview.
     if (btns[3]) set(btns[3].kb, 'hidden', turn);
     if (m) {
       const pic = $('#place-pic'), button = $('#turn-place');
       set(pic, 'hidden', !turn); set(button, 'hidden', !turn);
       if (turn) {
-        const seed = m.t === 'house' ? sim.nid % 3 : 1, key = [m.t, me().color, me().age, seed].join();
-        if (pic._key !== key) { pic._key = key; paint(pic, 'b', m.t, me().color, me().age, { seed }); }
+        const t = m.move ? artT(es[0]) : m.t, seed = m.move || (m.t === 'house' ? sim.nid % 3 : 1), key = [t, me().color, me().age, seed].join();
+        if (pic._key !== key) { pic._key = key; paint(pic, 'b', t, me().color, me().age, { seed }); }
         pic.classList.toggle('flipped', !!m.flip); set(button, 'aria-pressed', String(!!m.flip));
       }
       const T = touch(), w = m.m === 'place' ? D.BUILDINGS[m.t].wall : 0;
-      set(el.firstChild, 'text', m.m === 'road' ? (T ? 'Road: drag with one finger, or use two to move the map' : 'Road: drag to lay it, Esc when you are done') : m.m === 'rail' ? (T ? 'Track: drag with one finger' : 'Track: drag from station to station, Esc when you are done') : m.m === 'place' ? `${D.BUILDINGS[m.t].n} · ${w ? 'Drag to draw a line' : T ? 'Tap or slide to place' : 'Click to place, Shift for several'}` : m.m === 'amove' ? (T ? 'Tap' : 'Click') + ' where they should attack' : (T ? 'Tap' : 'Click') + ({ patrol: ' the far end of the patrol', garrison: ' a town centre, watchtower or castle to shelter in', line: ' one of your stations' }[m.m] || ' where new units should gather'));
+      set(el.firstChild, 'text', m.move ? (T ? 'Tap or slide to move' : (m.t === 'house' ? lvName(es[0].lv || 1) : D.BUILDINGS[m.t].n) + ' · Click a green spot to move') : m.m === 'road' ? (T ? 'Road: drag with one finger, or use two to move the map' : 'Road: drag to lay it, Esc when you are done') : m.m === 'rail' ? (T ? 'Track: drag with one finger' : 'Track: drag from station to station, Esc when you are done') : m.m === 'place' ? `${D.BUILDINGS[m.t].n} · ${w ? 'Drag to draw a line' : T ? 'Tap or slide to place' : 'Click to place, Shift for several'}` : m.m === 'amove' ? (T ? 'Tap' : 'Click') + ' where they should attack' : (T ? 'Tap' : 'Click') + ({ patrol: ' the far end of the patrol', garrison: ' a town centre, watchtower or castle to shelter in', line: ' one of your stations' }[m.m] || ' where new units should gather'));
     }
   }
 
@@ -695,7 +704,7 @@
     drawTownName(a.children[1], !editable && adv ? next + ' ' + percent : town);
     set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : town ? 'named' : ''); set(a, 'title', editable ? '' : town);
     // While arranging the town, keep the middle of the map clear even on pause.
-    const compact = G().paused && ($('#mode').classList.contains('turnable') || (!$('#dock').hidden && cmds[11]?.icon === 'turn'));
+    const compact = G().paused && ($('#mode').classList.contains('turnable') || (!$('#dock').hidden && cmds.some(c => c.icon === 'turn' || c.icon === 'relocate')));
     set($('#clock'), 'text', compact ? 'Paused' : time(sim.tick * dt())); set($('#clock'), 'cls', compact ? 'paused' : ''); drawSky();
     const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
     set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
@@ -1613,6 +1622,7 @@
     event(ev) {
       if (!sim || G().demo) return; const mineEv = ev.p === ME; if (['say', 'tale', 'voyage', 'ping', 'met', 'friends', 'thanks', 'gifted', 'peacewin'].includes(ev.e) && ev.p != null && !mineEv) return; // news for the other person
       switch (ev.e) {
+        case 'relocated': needAt = wayAt = ''; break;
         case 'council': if (ev.p == null || mineEv) { if (council) council.say(ev.text); else UI.toast(ev.text, 'gold'); } break;
         case 'age': if (mineEv) UI.banner(D.AGES[ev.age], D.TECHS['age' + ev.age].d, 'good'); else UI.toast(`${names(ev.p)} has reached the ${D.AGES[ev.age]}`); break;
         case 'tech': if (mineEv && D.TECHS[ev.id] && !D.TECHS[ev.id].to) UI.toast(D.TECHS[ev.id].n + ' is ready', 'good'); break;
