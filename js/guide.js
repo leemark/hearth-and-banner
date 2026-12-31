@@ -772,9 +772,10 @@ The red button plays your whole town from the first fire until now, in about a m
 - [[saga|The story of your town]] is saved with it.
 ## Your towns
 In **New game**, type a **Town name** of up to 28 characters, roll the die for a suggestion or leave it blank for a surprise. You can give two towns the same name and keep both.
+In a solo or [[friend|shared game]], press your town’s name beside the pencil under the age. Type a new name or roll the die, then press **Keep**. Press **Cancel** to keep the old name. Campaign missions keep their story titles.
 Open **Your towns** on the title screen for **Worlds you share** and **Solo games**. The menu in a solo game lists your solo saves.
 - **Open** goes to another town. The one you are in is saved first.
-- **Rename** lets you change your town’s name. Press **Keep** or **Cancel**. In a [[friend|shared world]], you can also press your town’s name beside the little pencil while you play. If you rename while apart, your friend sees it when you next connect.
+- **Rename** changes the name of the town you choose. If you rename while apart, your friend sees it when you next connect.
 - **Remove** deletes it for good and asks once more before it does.
 - **Go back to this save**, beside the town you are in, returns to how it was when it was last saved.
 - A town stays on the list even if you leave before giving an order. Finished battles and missions are removed.

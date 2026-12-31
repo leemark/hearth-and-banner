@@ -63,6 +63,8 @@ It works in every game except the campaign, and is there when a game is won or l
 ## Naming and saving towns
 Choose **New game** and type a **Town name**, roll the die for a suggestion or leave it blank for a surprise. The name appears under the age, on your town centre and in your story. You can give two towns the same name and keep both.
 
+In a solo or shared game, click or tap your town’s name beside the pencil under the age. Type a new name or roll the die, then press **Keep** or `Enter`. **Cancel** or `Esc` keeps the old name. Campaign missions keep their story titles.
+
 The game saves every minute and when you leave the page. On the title screen, **Continue** opens your latest solo game and **Reopen** returns to your latest shared world. **Your towns** lists both kinds, with the land, age and time played. Use **Rename** to change your town’s name.
 
 Saves live in this browser. Clearing site data removes them. Each campaign mission has one save. If you see **On this page only**, make a backup before closing the page.
@@ -77,7 +79,7 @@ If the same invite link is already saved here, **Restore with a new link** keeps
 ## Playing with a friend
 Choose **Play with a friend** on the title screen, name your town, make an invite link and send it. Your friend can name their town when they join. You each see both names in the menu and under **Gifts & trade** (`N`). You each run your own town in the same peaceful world, with your own map, discoveries and ways to win. As soon as either of you finds the other town, you can both trade and share goods. Press `Enter` to talk. Pause and speed are shared.
 
-To rename your town while playing together, click or tap its name under the age at the top of the screen. Type a name and press **Keep**. Your friend sees it straight away and the game keeps going. If you rename while apart, they see it when you next connect.
+Press your town’s name beside the pencil to rename it. Your friend sees the change straight away and the game keeps going. If you rename while apart, they see it when you next connect.
 
 ### Becoming allies
 Open **Gifts & trade** from the menu or press `N`. On a phone, tap **Gifts** under the crown.

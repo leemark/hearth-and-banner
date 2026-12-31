@@ -661,10 +661,10 @@
     let adv = null; for (const b of sim.blds) if (b.p === ME && b.queue) for (const q of b.queue) if (D.TECHS[q.id] && D.TECHS[q.id].to) adv = q;
     const a = $('#age'), f = adv ? 1 - adv.left / adv.total : 0, town = townName();
     // During an advance, keep the name in reach and put progress on the age line.
-    const shared = NT() && town, next = adv && D.TECHS[adv.id].n, percent = Math.floor(f * 100) + '%';
-    set(a.children[0], 'html', shared && adv ? `<em>${next}</em> ${percent}` : D.AGES[p.age]);
-    drawTownName(a.children[1], !shared && adv ? next + ' ' + percent : town);
-    set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : town ? 'named' : ''); set(a, 'title', shared ? '' : town);
+    const editable = G().canRename, next = adv && D.TECHS[adv.id].n, percent = Math.floor(f * 100) + '%';
+    set(a.children[0], 'html', editable && adv ? `<em>${next}</em> ${percent}` : D.AGES[p.age]);
+    drawTownName(a.children[1], !editable && adv ? next + ' ' + percent : town);
+    set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : town ? 'named' : ''); set(a, 'title', editable ? '' : town);
     set($('#clock'), 'text', time(sim.tick * dt())); drawSky();
     const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
     set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
@@ -1111,11 +1111,10 @@
     if (document.body.classList.contains('title')) savedButton(); else if (r === true || r === 'full') townSaid += ' Find it under Your towns on the title screen.';
     towns();
   }
-  // Keep the save's id and date when a town changes its name.
   // The same button stays under the pointer as the clock and the selection panel update.
   const editButton = `<button type="button" class="town-edit" aria-haspopup="dialog"><span></span>${ic('edit')}</button>`;
   function drawTownName(el, town) {
-    if (!NT() || !town) return set(el, 'html', esc(town));
+    if (!G().canRename || !town) return set(el, 'html', esc(town));
     if (el._html !== editButton) {
       set(el, 'html', editButton);
       tipOn(el.firstChild, () => `<h3>Rename your town</h3><p>${esc(townName())}</p>`);
@@ -1125,15 +1124,15 @@
     set(el.firstChild, 'aria-label', 'Rename your town, ' + town);
   }
   function renameNow(button, keyboard) {
-    const back = dialogKind, code = NT().room.code, draft = back === 'realm' && $('#dialog .sayf input').value;
+    const back = dialogKind, draft = back === 'realm' && NT() ? $('#dialog .sayf input').value : null;
     snd('click');
     openDialog('rename', `<h2>Rename your town</h2><form>${townBox('new-town', true)}
       <div class="two"><button type="submit" class="big">Keep</button><button type="button" data-cancel>Cancel</button></div></form>`, 'rename-town');
     const f = $('#dialog form'); wireTownBox(f);
-    editName(f, townName(), name => G().renameShared(code, name), () => {
+    editName(f, townName(), G().renameCurrent, () => {
       drawTop(); refresh();
-      if (back === 'realm') { realm(); $('#dialog .sayf input').value = draft; }
-      else if (back === 'pause') netMenu();
+      if (back === 'realm') { realm(); if (draft !== null) $('#dialog .sayf input').value = draft; }
+      else if (back === 'pause') pauseMenu();
       else closeDialog();
       if (keyboard) (back ? $('#dialog .town-edit') : button).focus({ preventScroll: true });
     });
@@ -1221,7 +1220,7 @@
     if (!sim || G().demo) return; if (NT()) return netMenu();
     if (G().pause) G().pause(true);
     const adv = store.get('adviser', 'on') === 'off' && !sim.mission;
-    openDialog('pause', `<h2 class="place">${townName() ? esc(townName()) + ' <small>paused</small>' : 'Game paused'}</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
+    openDialog('pause', `<h2 class="place">${townName() ? '<span data-town></span> <small>paused</small>' : 'Game paused'}</h2><div class="col"><button type="button" class="big" data-first data-a="resume">Resume</button>
       ${sim.over ? '' : `<div class="two"><button type="button" data-a="save">Save</button>${copyBtn}</div>`}<div class="${told() ? 'two' : 'col'}"><button type="button" data-a="towns">Your towns</button>${bookBtn()}</div>
       <div class="two"><button type="button" data-a="help">Guide</button><button type="button" data-a="controls">Map controls</button></div><div class="${sim.over ? 'col' : 'two'}"><button type="button" data-a="sky">Sky and seasons</button>${sim.over ? '' : '<button type="button" data-a="cheats">Cheats</button>'}</div>${adv ? '<button type="button" data-a="adviser">Bring back the adviser</button>' : ''}${document.fullscreenEnabled ? `<button type="button" data-a="full">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
@@ -1230,6 +1229,7 @@
   }
   function wireMenu() {
     const d = $('#dialog');
+    const town = d.querySelector('[data-town]'); if (town) drawTownName(town, townName());
     d.querySelectorAll('[data-v]').forEach(r => r.addEventListener('input', () => { const k = r.dataset.v; prefs[k] = r.value / 100; prefs[k + 'On'] = +r.value > 0; store.set('prefs', prefs); applySound(); soundButtons(); }));
     d.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { if (G().setSpeed) G().setSpeed(+b.dataset.s); d.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); snd('click'); }));
   }
@@ -1373,7 +1373,6 @@
       <label class="vol">Sound<input type="range" min="0" max="100" value="${prefs.sfxOn ? prefs.sfx * 100 : 0}" data-v="sfx"></label><label class="vol">Music<input type="range" min="0" max="100" value="${prefs.musicOn ? prefs.music * 100 : 0}" data-v="music"></label>
       <div class="speeds" role="group" aria-label="Game speed for both of you">${[1, 1.5, 2, 3].map(s => `<button type="button" data-s="${s}" aria-pressed="${(G().speed || 1) === s}">${s}×</button>`).join('')}</div>
       <button type="button" data-a="leave">Save and go to the title</button></div><p class="note">One backup holds both towns. Keep it private and share the invite link.</p>`);
-    drawTownName($('#dialog [data-town]'), townName() || 'Menu');
     wireMenu();
   }
   const wake = () => { try { if (has('AUDIO')) AUDIO.start(); } catch (e) { /* optional */ } applySound(); snd('click'); };
@@ -1567,7 +1566,7 @@
           if (status && !ev.ask) { status.textContent = ev.text; status.until = sim.tick + 8 / dt(); }
           UI.toast(ev.text, ev.e === 'gifted' ? 'gold' : 'good'); if (ev.e === 'gifted') snd('order'); break;
         }
-        case 'peacewin': if (NT() && dialogKind) UI.banner(PC().GOALS.find(g => g.id === ev.id).n, 'You have reached one of the ways to win.', 'good'); else peaceWon(ev.id); break;
+        case 'peacewin': if (dialogKind === 'rename' || (NT() && dialogKind)) UI.banner(PC().GOALS.find(g => g.id === ev.id).n, 'You have reached one of the ways to win.', 'good'); else peaceWon(ev.id); break;
         case 'raid': lastAlert = { x: ev.x, y: ev.y }; UI.banner(ev.text, touch() ? '' : 'Press Space to see where', 'bad'); break;
         case 'ping': lastAlert = { x: ev.x, y: ev.y }; break;
         case 'goal': UI.toast((ev.opt ? 'Extra goal met: ' : 'Done: ') + ev.text, 'gold'); snd('click'); break;

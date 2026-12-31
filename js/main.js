@@ -142,6 +142,12 @@
       try { const j = JSON.parse(s); if (!j.id) j.id = t; return restore(j); } catch (e) { console.error(e); return false; }
     },
     dropTown(id) { if (slot && !GAME.demo && !GAME.sim.over && slot.id === id) return false; delete mem[id]; box.del(TOWN + id); box.set(LIST, JSON.stringify(index())); noSpace = false; return true; },
+    get canRename() { return !broken && !!GAME.sim && !GAME.sim.mission && !GAME.sim.over && !!GAME.townName(); },
+    renameCurrent(name) {
+      if (!GAME.canRename) return false;
+      // Use the open town's id, even if another save has the same name or was saved more recently.
+      return net() ? GAME.renameShared(NET.room.code, name) : GAME.renameTown(slot.id, name);
+    },
     renameTown(id, name) {
       name = cleanName(name); if (!name) return false;
       const t = box.get(TOWN + id); if (!t && !mem[id]) return false;
