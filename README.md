@@ -14,11 +14,15 @@ A medieval strategy game that runs in the browser. Gather food, wood, gold and s
 | Move the map | Two fingers on a touchpad, hold the right button and drag, arrow keys, screen edges, or click the minimap |
 | Zoom | Pinch, mouse wheel, `+` and `-`, or the buttons by the minimap. Speeds and wheel behaviour are under Menu, Map controls |
 | Commands | Keys by position: Q W E R T / A S D F G / Z X C V B |
+| Turn a building before placing it | **Turn** or `R`. Hold `Shift` while placing several to keep them facing the same way |
+| Turn one of your buildings in place | Select it and press **Turn building** (the two curved arrows) or `X`, even during construction |
 | Control groups | Ctrl+1 to 9 to set, 1 to 9 to recall |
 | Shelter in a town centre, tower or castle | Alt + right click, or the Shelter command. `G` rings the town bell for every villager |
 | Captain: select, War cry, Earthbreaker, Hearthlight | `Y`  `U`  `I`  `O` (or `D` `F` `G` while selected) |
 | Idle villager, town centre, last alert, pause | `.`  `H`  `Space`  `P` (`Shift` + `.` for all idle villagers) |
 | World Council in peaceful games | `Shift` + `N` or open it from the menu or your realm |
+
+Buildings have two facing directions. Turning is free and keeps the same tiles, workers and orders. Both players see the change and your save remembers it. Walls and gates line up with their neighbours automatically.
 
 ## Help in the game
 Press `?` (or the **?** button, or Guide in the menu and How to play on the title screen) for a guide to everything in the game. Type a word or a question to search it. Pages show how things stand in your own game, such as what a wonder still needs.

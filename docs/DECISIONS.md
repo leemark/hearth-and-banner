@@ -122,6 +122,8 @@ Each `#` is a pull request. Its description says what was checked and what was n
 
 ## The screen
 
+- **Turn a building before or after placing it (owner).** Two directions use the original isometric picture and its reflection. Each player can change their own town at any time for free, including in older saves. Preserve the square footprint and keep doors, work and paths independent. Walls and gates still join automatically, and a pier follows the shore. The small preview lets touch players see the direction before putting a finger on the map. In the command grid `X` is free for buildings, while `R` is already in use at several of them.
+
 From the playtest of the 27th. Each of these answers something that went wrong for a new player, or on a phone.
 
 - **A box round the first camp picks the villagers.** It used to pick the Captain and the scout, as in most games of this kind, and the first order of every new game then did nothing. In a peaceful game villagers always come first. In a war soldiers do, but the Captain and a scout alone are not an army.

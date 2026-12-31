@@ -89,6 +89,9 @@ assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n =
     order(p, 'host', { id: p ? 'lanterns' : 'harvest' });
     order(p, 'fund', { id: 'gate', stage: 0 });
     order(p, 'staff', { id: 'gate', stage: 0 });
+    const id = PEACE.town(H.sim, p).id, o = { c: 'turn', id };
+    assert.strictEqual(p ? H.cmd(1, o) : G.cmd(o), true); H.flush(); G.advance(150, 1e9);
+    assert.strictEqual(G.sim.ents.get(id).flip, true); assert.equal(G.sim.hash(), H.sim.hash(), 'turn while paused');
   }
   H.rate(2, false, 0);
   for (let i = 0; i < 1500; i++) {
@@ -100,6 +103,8 @@ assert(told[0] && told[1], 'both people answered a story'); assert(helm.some(n =
   assert.equal(G.sim.me, 0); assert.equal(G.fixes, 0);
   assert.equal(H.sim.hash(), G.sim.hash()); assert.equal(JSON.stringify(G.sim), JSON.stringify(H.sim));
   assert(G.sim.peace.council.towns.every(t => t.last.guests > 0));
+  for (const p of [0, 1]) assert.strictEqual(PEACE.town(G.sim, p).flip, true);
+  console.log('ok   Both players turned their town centres and kept them through the reconnect');
   console.log('ok   Council on pause, reversed seats, work, festivals and trade survive a reconnect');
 }
 console.log('ok');

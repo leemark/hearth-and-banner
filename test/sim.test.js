@@ -12,6 +12,39 @@ const T = {
     assert.strictEqual(s.cmd(0, { c: 'train', b: b.id, id: 'footman' }), true); run(s, 16); assert(s.units.some(u => u.t === 'footman'));
     assert.match(s.cmd(0, { c: 'train', b: b.id, id: 'spearman' }), /Village/); assert.match(s.cmd(0, { c: 'research', b: tc.id, id: 'age2' }), /Needs 2/);
   },
+  turnBuildings() {
+    const s = mk(2, { rich: true, mode: 'peace' }), tc = s.blds[0], ids = vils(s).map(u => u.id);
+    const turn = (b, p = 0) => s.cmd(p, { c: 'turn', id: b.id });
+    const plot = t => {
+      for (let r = 4; r < 14; r++) for (let i = -r; i < r; i++) {
+        const x = tc.x + i, y = tc.y + r;
+        if (s.canPlace(0, t, x, y)) return { x, y };
+      }
+      assert.fail('No room for ' + t);
+    };
+    assert.strictEqual(s.cmd(0, { c: 'build', ids, t: 'barracks', flip: true, ...plot('barracks') }), true);
+    const b = s.blds[s.blds.length - 1]; assert.strictEqual(b.flip, true);
+    const workers = JSON.stringify(vils(s)), tiles = s.bldAt.slice(), blocked = s.block.slice();
+    assert.strictEqual(turn(b), true); assert(!b.flip); assert(!b.done);
+    assert.strictEqual(JSON.stringify(vils(s)), workers);
+    assert.strictEqual(turn(b), true); run(s, 50); assert(b.done && b.flip);
+    assert.deepStrictEqual(s.bldAt, tiles); assert.deepStrictEqual(s.block, blocked);
+    assert.strictEqual(s.cmd(0, { c: 'train', b: tc.id, id: 'villager' }), true);
+    assert.strictEqual(s.cmd(0, { c: 'rally', ids: [tc.id], x: tc.x + 5, y: tc.y + 5 }), true);
+    const hash = s.hash(), before = JSON.stringify(tc), res = { ...s.players[0].res };
+    assert.strictEqual(turn(tc), true); assert.notStrictEqual(s.hash(), hash);
+    assert.strictEqual(JSON.stringify(tc), JSON.stringify({ ...JSON.parse(before), flip: true }));
+    assert.deepStrictEqual(s.players[0].res, res);
+    const saved = SIM.load(JSON.stringify(s)); assert.strictEqual(saved.hash(), s.hash());
+    for (const x of [tc, b]) assert.strictEqual(saved.ents.get(x.id).flip, true);
+    assert.strictEqual(turn(tc), true); assert.strictEqual(s.hash(), hash); assert.strictEqual(JSON.stringify(tc), before);
+    for (const x of [vils(s)[0], s.blds[1], { id: -1 }]) assert.match(turn(x), /own buildings/);
+    assert.match(turn(b, 1), /own buildings/); assert.strictEqual(b.flip, true);
+    assert.strictEqual(s.cmd(0, { c: 'build', ids, t: 'palisade', flip: true, ...plot('palisade') }), true);
+    const wall = s.blds[s.blds.length - 1]; assert(!wall.flip); assert.match(turn(wall), /line up/);
+    s.killB(b, -1); assert.match(turn(b), /own buildings/);
+    for (const t in D.BUILDINGS) assert.strictEqual(s.canTurn(t), !['palisade', 'wall', 'gate'].includes(t), t);
+  },
   university() { // ideas for the whole town, two of them for peaceful games only
     const s = mk(1), P = s.players[0], at = { x: 1, y: 1, sz: 1 }, tc = s.blds[0], F = s.fogs[0], seen = () => { s.see(); return F.reduce((n, v) => n + (v === 2), 0); }; P.age = 5; s.uc = {};
     assert.match(s.lock(0, 't', 'lectures'), /peaceful/); assert(!s.techsAt(0, 'university').includes('lectures')); assert(s.techsAt(0, 'university').includes('cleanwater'));

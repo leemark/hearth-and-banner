@@ -29,6 +29,7 @@
     off: '<path d="M4 28 28 4" stroke="#ff6a4a" stroke-width="3.5"/>',
     x: '<path d="m8 8 16 16M24 8 8 24" stroke="#f1e6cf" stroke-width="4"/>',
     back: '<path fill="#e7bd68" d="M14 5 3 16l11 11v-7h14v-8H14z"/>',
+    turn: '<path fill="#ffdc87" d="M3 15A13 13 0 0 1 25 7l4-4v12H17l4-4A8 8 0 0 0 8 15z"/><path fill="#eeb455" d="M29 17A13 13 0 0 1 7 25l-4 4V17h12l-4 4a8 8 0 0 0 13-4z"/>',
     build: '<path fill="#8c5630" d="m5 24 12-12 4 4L9 28z"/><path fill="#c9cdd2" d="m12 8 5-5c6 1 9 4 12 9l-5 5-3-3-3 1-4-4z"/>',
     walls: '<path fill="#b9b2a6" d="M3 28V9h5v4h5V9h6v4h5V9h5v19z"/><path d="M3 19h26M10 13v6M21 13v6M15 19v9M7 19v9M25 19v9" fill="none" stroke-width="1.2"/>',
     repair: '<path fill="#c9cdd2" d="M19 4a8 8 0 0 0-7 11L4 23a3.5 3.5 0 0 0 5 5l8-8a8 8 0 0 0 11-9l-5 5-5-2-1-5z"/>',
@@ -97,13 +98,13 @@
   /* ---------- sprites cut from ART, trimmed and cached ---------- */
   const cuts = new Map();
   function sprite(k, t, color, age, extra) {
-    const key = [k, t, color, age, (extra && extra.lv) || ''].join();
+    const key = [k, t, color, age, extra?.lv, extra?.seed].join();
     if (cuts.has(key)) return cuts.get(key);
     let sp = null;
     try {
       if (k === 'u' && t === 'train') sp = has('ART_RAILS') ? ART_RAILS.car('engine', color, 1, 0) : null; else if (k === 'u' && has('ART_UNITS')) sp = ART_UNITS.get(t, color, age, Math.PI * .42, 'idle', 0, extra || {});
       else if (k === 's' && has('ART_BUILDINGS') && ART_BUILDINGS.site) sp = ART_BUILDINGS.site(t, color, age);
-      else if (k === 'b' && has('ART_BUILDINGS')) sp = ART_BUILDINGS.get(t, color, age, { prog: 1, seed: 1, food: 1, nb: t === 'palisade' || t === 'wall' || t === 'gate' ? 3 : 0, icon: true });
+      else if (k === 'b' && has('ART_BUILDINGS')) sp = ART_BUILDINGS.get(t, color, age, { prog: 1, seed: extra?.seed ?? 1, food: 1, nb: t === 'palisade' || t === 'wall' || t === 'gate' ? 3 : 0, icon: true });
       else if (k === 'r' && has('ART_TERRAIN')) sp = ART_TERRAIN.node(sim, extra.n);
     } catch (e) { sp = null; }
     if (!sp || !sp.c) return null;
@@ -145,7 +146,7 @@
   const dt = () => (has('SIM') && SIM.DT) || .05;
   const num = v => Math.round(v * 10) / 10;
   const selEnts = () => { const es = (V().sel || []).map(id => sim.ents.get(id)).filter(e => e && !(e.k !== 'r' && e.hp <= 0)); return es.length > 1 ? es.filter(e => e.k === 'u' || e.k === 'b') : es; };
-  const lvOf = e => (e.t === 'hero' ? { lv: e.lv || 1 } : null);
+  const lvOf = e => (e.t === 'hero' ? { lv: e.lv || 1 } : e.t === 'house' ? { seed: e.id % 3 } : null);
   const people = () => sim.players.filter(p => !p.wild);
 
   function applySound() {
@@ -209,6 +210,10 @@
     const c = sim.costOf('b', t, ME), m = sim.missing(ME, c);
     if (m) return err('Not enough ' + D.RES_NAME[m].toLowerCase());
     glow = null; snd('click'); setMode({ m: 'place', t });
+  }
+  function turnPlan() {
+    const m = V().mode; if (m?.m !== 'place' || !sim.canTurn(m.t)) return false;
+    m.flip = !m.flip; snd('click'); refresh(); return true;
   }
   function shortest(bs) { return bs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a)); }
   function train(bs, id, n) {
@@ -343,6 +348,9 @@
     }
     const same = es.every(e => e.t === es[0].t), done = es.filter(e => e.done), t = es[0].t, B = D.BUILDINGS[t];
     delCmd();
+    if (es.length === 1 && sim.canTurn(t)) order(11, 'turn', 'Turn building', 'Face the other way for free. The building stays on the same ground and work carries on.', () => {
+      if (cmd({ c: 'turn', id: es[0].id }) === true) snd('click');
+    }, { on: !!es[0].flip });
     if (!done.length) return out;
     if (same) {
       (B.trains || []).forEach((id, i) => {
@@ -412,6 +420,7 @@
       o.b.tabIndex = 0;
       o.b.className = `cb ${c.kind}${c.lock ? ' locked' : ''}${poor ? ' poor' : ''}${c.danger ? ' danger' : ''}${c.on ? ' on' : ''}${c.cool ? ' cool' : ''}${c.big ? ' big' : ''}${c.glow ? ' glow' : ''}`;
       const ak = c.art ? c.art.join() : ''; if (o.ak !== ak) { o.ak = ak; if (c.art) paint(o.cv, ...c.art); }
+      if (c.icon === 'turn') o.b.classList.add('turn');
       if (c.on == null) o.b.removeAttribute('aria-pressed'); else o.b.setAttribute('aria-pressed', String(c.on));
       o.cv.hidden = !c.art; set(o.sv, 'html', c.icon ? ic(c.icon) + (c.sign ? `<b>${c.sign}</b>` : '') : '');
       set(o.b.lastChild, 'text', c.name.replace(/^Train ./, m => m[6].toUpperCase())); set(o.kb, 'text', c.key); set(o.em, 'text', c.badge || '');
@@ -582,14 +591,16 @@
       set($('#many p'), 'text', es.length + ' selected: ' + ord.slice(0, 4).map(t => kinds[t] + ' ' + plural(kinds[t], nm(t).toLowerCase())).join(', '));
       const list = es.slice().sort((a, b) => ord.indexOf(a.t) - ord.indexOf(b.t) || a.id - b.id).slice(0, 60);
       list.forEach((e, i) => {
-        const b = manyBtn(i), f = Math.max(0, e.hp / maxHp(e)), k = [e.k, e.t, e.p, e.stage, me().age].join(); b._id = e.id; set(b, 'hidden', false);
+        const b = manyBtn(i), f = Math.max(0, e.hp / maxHp(e)), k = [e.k, e.t, e.p, e.stage, me().age, e.t === 'house' ? e.id % 3 : ''].join(); b._id = e.id; set(b, 'hidden', false);
         if (b._k !== k + (e.lv || '')) { b._k = k + (e.lv || ''); paint(b.firstChild, e.k, artT(e), sim.players[e.p].color, sim.players[e.p].age, lvOf(e)); }
+        b.firstChild.classList.toggle('flipped', !!e.flip);
         const u = b.lastChild.firstChild; set(u, 'w', Math.round(f * 100) + '%'); set(u, 'cls', hpCls(f)); set(b, 'aria-label', `${nm(e.t)}, ${Math.round(f * 100)}% health`);
       });
       for (let i = list.length; i < many.length; i++) set(many[i], 'hidden', true);
       return;
     }
     const e = es[0], bar = one.bar.firstChild, btx = one.bar.lastChild;
+    one.cv.classList.toggle('flipped', !!e.flip);
     set(one.bar, 'hidden', false);
     if (e.k === 's') return drawSite(e);
     const pk = [e.id, e.t, e.p, e.lv, e.stage, e.k === 'r' ? 0 : sim.players[e.p].age].join();
@@ -630,14 +641,28 @@
   function refresh() {
     if (!sim || G().demo) return;
     const es = selEnts(), sig = es.map(e => e.id).join();
-    if (sig !== lastSel) { const keep = es.length && es.every(e => e.k === 'u' && e.t === 'villager') && V().mode; lastSel = sig; if (!keep) page = 'orders'; armed = 0; if (tipEl && tipEl.closest('#dock')) hideTip(); $('#grid').scrollLeft = 0; }
+    if (sig !== lastSel) {
+      const keep = es.length && es.every(e => e.k === 'u' && e.t === 'villager' && e.p === ME) && V().mode;
+      if (!keep) { page = 'orders'; if (V().mode?.m === 'place') setMode(null); }
+      lastSel = sig; armed = 0; if (tipEl && tipEl.closest('#dock')) hideTip(); $('#grid').scrollLeft = 0;
+    }
     set($('#dock'), 'hidden', !es.length); document.body.classList.toggle('has-sel', !!es.length);
     if (es.length) { drawSel(es); drawCmds(es); }
     drawTip();
-    const m = V().mode, el = $('#mode'); set(el, 'hidden', !m);
+    const m = V().mode, el = $('#mode'), turn = m?.m === 'place' && sim.canTurn(m.t);
+    set(el, 'hidden', !m); set(el, 'cls', turn ? 'turnable' : '');
+    // The fourth key in the villager's grid now turns the preview.
+    if (btns[3]) set(btns[3].kb, 'hidden', turn);
     if (m) {
+      const pic = $('#place-pic'), button = $('#turn-place');
+      set(pic, 'hidden', !turn); set(button, 'hidden', !turn);
+      if (turn) {
+        const seed = m.t === 'house' ? sim.nid % 3 : 1, key = [m.t, me().color, me().age, seed].join();
+        if (pic._key !== key) { pic._key = key; paint(pic, 'b', m.t, me().color, me().age, { seed }); }
+        pic.classList.toggle('flipped', !!m.flip); set(button, 'aria-pressed', String(!!m.flip));
+      }
       const T = touch(), w = m.m === 'place' ? D.BUILDINGS[m.t].wall : 0;
-      set(el.firstChild, 'text', m.m === 'road' ? (T ? 'Road: drag with one finger, or use two to move the map' : 'Road: drag to lay it, Esc when you are done') : m.m === 'rail' ? (T ? 'Track: drag with one finger' : 'Track: drag from station to station, Esc when you are done') : m.m === 'place' ? `${D.BUILDINGS[m.t].n}: ${w ? 'drag to draw a line' : T ? 'tap to place, or slide to aim' : 'click to place, Shift to place several'}` : m.m === 'amove' ? (T ? 'Tap' : 'Click') + ' where they should attack' : (T ? 'Tap' : 'Click') + ({ patrol: ' the far end of the patrol', garrison: ' a town centre, watchtower or castle to shelter in', line: ' one of your stations' }[m.m] || ' where new units should gather'));
+      set(el.firstChild, 'text', m.m === 'road' ? (T ? 'Road: drag with one finger, or use two to move the map' : 'Road: drag to lay it, Esc when you are done') : m.m === 'rail' ? (T ? 'Track: drag with one finger' : 'Track: drag from station to station, Esc when you are done') : m.m === 'place' ? `${D.BUILDINGS[m.t].n} · ${w ? 'Drag to draw a line' : T ? 'Tap or slide to place' : 'Click to place, Shift for several'}` : m.m === 'amove' ? (T ? 'Tap' : 'Click') + ' where they should attack' : (T ? 'Tap' : 'Click') + ({ patrol: ' the far end of the patrol', garrison: ' a town centre, watchtower or castle to shelter in', line: ' one of your stations' }[m.m] || ' where new units should gather'));
     }
   }
 
@@ -651,7 +676,11 @@
     press($('#b-sky'), () => { if (!NT() && G().pause) G().pause(true); skyPage(); }); tipOn($('#b-sky'), () => { const k = skyNow(); return k ? `<h3>${skyWords(k).split('. ')[0].replace(/\.$/, '')}</h3><p>${V().sky.weather ? k.say + '. ' : ''}Only to look at: it changes nothing for your town.</p>` : ''; });
     press($('#b-sfx'), () => toggleSound('sfx')); press($('#b-music'), () => toggleSound('music')); tipOn($('#b-sfx'), () => '<h3>Sound<kbd>M</kbd></h3>'); tipOn($('#b-music'), () => '<h3>Music</h3>');
     $('#b-menu').innerHTML = ic('menu'); $('#b-menu').setAttribute('aria-label', 'Game menu'); press($('#b-menu'), () => pauseMenu()); $('#b-help').textContent = '?'; $('#b-help').setAttribute('aria-label', 'Guide'); press($('#b-help'), () => guide()); tipOn($('#b-help'), () => '<h3>Guide<kbd>?</kbd></h3><p>Search for anything in the game.</p>'); tipOn($('#b-menu'), () => '<h3>Game menu<kbd>Esc</kbd></h3>');
-    press($('#mode button'), () => { setMode(null); refresh(); });
+    const cancel = $('#mode button');
+    cancel.insertAdjacentHTML('beforebegin', `<canvas id="place-pic" width="104" height="104" aria-hidden="true" hidden></canvas><button type="button" class="plain" id="turn-place" aria-label="Turn preview" aria-keyshortcuts="R" hidden>${ic('turn')}Turn<kbd>R</kbd></button>`);
+    press($('#turn-place'), turnPlan);
+    tipOn($('#turn-place'), () => '<h3>Turn building</h3><p>Face the other way. You can turn it again after building.</p>');
+    press(cancel, () => { setMode(null); refresh(); });
   }
   const big = n => (n >= 1e6 ? (Math.floor(n / 1e5) / 10).toFixed(1) + 'm' : n >= 1e5 ? Math.floor(n / 1e3) + 'k' : Math.floor(n).toLocaleString('en')); // what fits beside an icon
   function drawTop() {
@@ -665,10 +694,12 @@
     set(a.children[0], 'html', editable && adv ? `<em>${next}</em> ${percent}` : D.AGES[p.age]);
     drawTownName(a.children[1], !editable && adv ? next + ' ' + percent : town);
     set(a.children[2], 'w', f * 100 + '%'); set(a, 'cls', adv ? 'adv' : town ? 'named' : ''); set(a, 'title', editable ? '' : town);
-    set($('#clock'), 'text', time(sim.tick * dt())); drawSky();
+    // While arranging the town, keep the middle of the map clear even on pause.
+    const compact = G().paused && ($('#mode').classList.contains('turnable') || (!$('#dock').hidden && cmds[11]?.icon === 'turn'));
+    set($('#clock'), 'text', compact ? 'Paused' : time(sim.tick * dt())); set($('#clock'), 'cls', compact ? 'paused' : ''); drawSky();
     const id = $('#b-idle'); set(id.children[1], 'text', String(w.idle || 0)); set(id, 'cls', w.idle ? 'some' : ''); set(id, 'aria-label', (w.idle || 0) + ' idle villagers');
     set($('#b-speed'), 'text', (G().speed || 1) + '×'); set($('#b-speed'), 'aria-label', 'Game speed ' + (G().speed || 1));
-    set($('#pausedflag'), 'hidden', !G().paused || !$('#shade').hidden || ended);
+    set($('#pausedflag'), 'hidden', !G().paused || compact || !$('#shade').hidden || ended);
     drawCaptain();
     drawRealm();
     let won = null; if (!sim.peace) for (const b of sim.blds) if (b.t === 'wonder' && b.done && b.hp > 0) won = b;
@@ -1656,6 +1687,7 @@
       }
       if (e.repeat && !'.,+=-_'.includes(k)) return false;
       const low = k.length === 1 ? k.toLowerCase() : k;
+      if ((e.code === 'KeyR' || low === 'r') && turnPlan()) return true;
       switch (low) {
         case '.': case '>': cycle('v', e.shiftKey); return true;
         case ',': case '<': cycle('s', e.shiftKey); return true;

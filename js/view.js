@@ -130,15 +130,23 @@
   function later(map, b, s, make) { // a second picture of a building, made when there is time and remade when the first one changes
     let c = map.get(b.id); if (c && c.of === s) return c.v; if (spare <= 0) return null; const t = performance.now(); if (!c) map.set(b.id, c = {}); c.of = s; c.v = attempt(make) || null; spare -= performance.now() - t; return c.v;
   }
-  function putB(it) { // a building, with as much snow on it as has fallen
+  // Every building has a square footprint. Its north and south corners share the same screen X.
+  function mirror(x) { ctx.save(); ctx.translate(2 * x, 0); ctx.scale(-1, 1); }
+  function putB(it, live) { // turn all the layers together, sharing the original sprites
+    const b = it.e; if (b.flip) mirror(it.x);
     const k = sky.look ? sky.look.roof : 0, sn = k > 0 ? later(winter, it.e, it.s, () => bldSprite(it.e, true)) : null; if (!sn || k < 1) put(it.s, it.x, it.y); if (sn) { ctx.globalAlpha = k; put(sn, it.x, it.y); ctx.globalAlpha = 1; }
+    if (live != null) {
+      if (b.t === 'house' && b.done && blooms.has(b.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(b.id)); if (f) put(f, it.x, it.y); }
+      buildingLife(it, live);
+    }
+    if (b.flip) ctx.restore();
   }
   function lights() { // what shines at night, and how brightly: it.gl and it.ga are for the windows, lamps for the pools of light on the ground
     lamps.length = 0; const pale = sky.look && sky.look.roof > .5 ? .78 : 1; for (const it of order) it.ga = 0; const n = sky.dark, A = root.ART_BUILDINGS, F = root.ART_SKY; if (sky.f > .5 && A && A.glow) for (const it of order) {
       const e = it.e; if (it.k === 'b' && e.done && !e.grow && !(e.step > 0) && e.t !== 'farm' && !D.BUILDINGS[e.t].wall) {
         const g = later(lit2, e, it.s, () => A.glow(artOf(e), colorOf(e.p), ageOf(e.p), { seed: e.id, nosails: e.t === 'mill' && !!millOff() })); if (!g || !n || fogAt(e.x + e.sz / 2, e.y + e.sz / 2) < 2) continue;
         let a = clamp(n * 1.35 - hash(e.id, 3) * .35, 0, 1); if (e.t === 'house' && hash(e.id, 4) < .5) a *= 1 - .7 * clamp((sky.f - .82 - hash(e.id, 5) * .05) / .02, 0, 1); // every house lights up in its own time, and some go to bed early
-        it.gl = g; it.ga = a; lamps.push({ x: it.x + g.x * .3 + (g.x + g.w) * .3, y: it.y + e.sz * 18, r: 40 + e.sz * 32, a: a * (.18 + .36 * g.n) * pale });
+        it.gl = g; it.ga = a; lamps.push({ x: it.x + (2 * g.x + g.w) * (e.flip ? -.3 : .3), y: it.y + e.sz * 18, r: 40 + e.sz * 32, a: a * (.18 + .36 * g.n) * pale });
       }
     }
     if (n > .03) for (const it of order) {
@@ -573,7 +581,11 @@
   }
   function platform(b) { // travellers wait for the train
     const n = Math.min(7, Math.round(b.folk / 2.2)), F = root.FOLK; if (!F) return;
-    for (let i = 0; i < n; i++) { const x = b.x + .55 + i * .34, y = b.y + 2.42 + hash(b.id, i) * .2, o = { id: -b.id * 16 - i - 5e6, k: .84, a: 1, x: b.x + b.sz, y: b.y + .2, st: 'idle', look: (b.id + i * 5) % 6, age: ageOf(b.p), f: hash(b.id, i + 9) * 6 }, s = folkSprite(o); if (s) add('f', o, s, isoX(x, y), isoY(x, y) - 4, b.x + b.y + b.sz + .1 + i * .01); }
+    for (let i = 0; i < n; i++) {
+      const a = .55 + i * .34, c = 2.42 + hash(b.id, i) * .2, x = b.x + (b.flip ? c : a), y = b.y + (b.flip ? a : c);
+      const o = { id: -b.id * 16 - i - 5e6, k: .84, a: 1, x, y, st: 'idle', look: (b.id + i * 5) % 6, age: ageOf(b.p), f: hash(b.id, i + 9) * 6 }, s = folkSprite(o);
+      if (s) add('f', o, s, isoX(x, y), isoY(x, y) - 4, b.x + b.y + b.sz + .1 + i * .01);
+    }
   }
   let wakeC = null; function wake() { if (wakeC) return wakeC; const c = mk(40, 20), g = c.getContext('2d'); g.strokeStyle = 'rgba(240,252,255,.5)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(20, 10, 15, 6, 0, 0, TAU); g.stroke(); return wakeC = { c, ax: 10, ay: 5, w: 20, h: 10 }; }
   // What the ships have brought home: plants at the doors and in the gardens, treasures by the town centre, animals about the town.
@@ -705,15 +717,16 @@
     if (Math.random() < live * .9) { const x = it.x + R(-150, 150), h = R(110, 190), c = ['#ff6a5a', '#7ad0ff', '#ffe06a', '#b48cff', '#8ef08a'][Math.random() * 5 | 0]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, v = R(34, 52); part({ k: 2, x, y: it.y + 40, h, vx: Math.cos(a) * v, vy: 0, vh: Math.sin(a) * v + 14, g: 34, life: R(.9, 1.5), s: R(1.5, 2.6), c: i % 5 ? c : '#fff6d0', a: 1 }); } }
   }
   function buildingLife(it, live) {
-    const b = it.e, fx = fxOf(artOf(b)), col = colorOf(b.p), room = parts.length < 420;
+    const b = it.e, fx = fxOf(artOf(b)), col = colorOf(b.p), room = parts.length < 420, dir = b.flip ? -1 : 1;
     if (b.done) {
       if (b.t === 'tc' && sim.peace?.council && root.ART_COUNCIL && root.PEACE.town(sim, b.p) === b)
         root.ART_COUNCIL.centre(ctx, it.x, it.y, sim.peace.council, b.p, col);
       if (b.t === 'mill') sails(it.x, it.y, b.p, animT * .8 + hash(b.id, 5) * 6);
-      if (fx.flag) for (const f of fx.flag) banner(it.x + f[0], it.y + f[1], col, now / 1000 + hash(b.id, 3) * 9, b.sz > 3 ? 19 : 15, b.sz > 3 ? 11 : 9);
+      if (fx.flag) for (const f of fx.flag) banner(it.x + f[0], it.y + f[1], col, now / 1000 + hash(b.id, 3) * 9, dir * (b.sz > 3 ? 19 : 15), b.sz > 3 ? 11 : 9);
       if (b.stage && b.t !== 'watergarden') birds(it.x, it.y + b.sz * 14 - (b.t === 'cathedral' && b.stage > 2 ? 130 : 84), b.id, b.stage + 1, b.t === 'harbour');
       if (b.t === 'fair' && b.openT != null && room) fete(it, live);
-      if (fx.smoke && room && !(D.BUILDINGS[b.t].desks && !(b.gar && b.gar.length))) for (const f of fx.smoke) if (Math.random() < live * 1.7) part({ k: 1, x: it.x + f[0], y: it.y, h: -f[1], vx: R(4, 10), vy: 0, vh: R(13, 20), g: 0, life: R(2, 3.4), s: R(3, 4.6), c: SMOKE[0], a: .42 });
+      // Smoke is drawn later in world space. The wind still blows the same way.
+      if (fx.smoke && room && !(D.BUILDINGS[b.t].desks && !(b.gar && b.gar.length))) for (const f of fx.smoke) if (Math.random() < live * 1.7) part({ k: 1, x: it.x + dir * f[0], y: it.y, h: -f[1], vx: R(4, 10), vy: 0, vh: R(13, 20), g: 0, life: R(2, 3.4), s: R(3, 4.6), c: SMOKE[0], a: .42 });
     }
     const q = b.hp / maxHp(b); if (!b.done || q > .6) return;
     const n = Math.min(1 + b.sz * 2, 1 + Math.floor((.6 - q) * 14)), s = it.s, F = flames();
@@ -721,7 +734,7 @@
       let lx = .5, ly = .6; for (let k = 0; k < 6; k++) { lx = .2 + hash(b.id * 7 + i, k * 2 + 11) * .6; ly = .3 + hash(b.id * 7 + i, k * 2 + 12) * .5; if (solid(it, it.x - s.ax + lx * s.w, it.y - s.ay + ly * s.h)) break; }
       const X = it.x - s.ax + lx * s.w, Y = it.y - s.ay + ly * s.h, z = (.4 + hash(b.id, i) * .35) * (1.3 - q) * (b.sz > 1 ? 1 : .6);
       ctx.drawImage(F[Math.floor(now / 80 + i * 3) % 8], X - 32 * z, Y - 70 * z, 64 * z, 80 * z);
-      if (room && Math.random() < live * 3) part({ k: 1, x: X, y: it.y, h: it.y - Y + 22 * z, vx: R(6, 14), vy: 0, vh: R(20, 34), g: 0, life: R(1.6, 3), s: R(4, 7), c: BLACK[i & 1], a: .5 });
+      if (room && Math.random() < live * 3) part({ k: 1, x: b.flip ? 2 * it.x - X : X, y: it.y, h: it.y - Y + 22 * z, vx: R(6, 14), vy: 0, vh: R(20, 34), g: 0, life: R(1.6, 3), s: R(4, 7), c: BLACK[i & 1], a: .5 });
     }
   }
 
@@ -880,7 +893,7 @@
         banner(it.x + 5, it.y - 33, it.e.pennant, animT, 10, 6);
       }
       ctx.globalAlpha = 1; continue;
-    } if (it.k === 'b') putB(it); else put(it.s, it.x, it.y); if (it.k === 'b') { if (it.e.t === 'house' && it.e.done && blooms.has(it.e.p)) { const f = attempt(() => root.ART_BUILDINGS.bloom(it.e.id)); if (f) put(f, it.x, it.y); } buildingLife(it, live); } else if (it.k === 's') siteLife(it, live); }
+    } if (it.k === 'b') putB(it, live); else put(it.s, it.x, it.y); if (it.k === 's') siteLife(it, live); }
     if (cov) { ctx.globalAlpha = .42; for (const it of order) if (it.cov) put(it.s, it.x, it.y); ctx.globalAlpha = 1; }
     festLife(live); rockets(live); drawProj(); drawAbove(); drawParts(live);
     const AS = root.ART_SKY; if (AS && root.SKY) {
@@ -990,8 +1003,10 @@
         const x = t.x + i, y = t.y + j, k = y * W + x, off = x < 0 || y < 0 || x >= W || y >= W, bad = off || (!ok && (sim.block[k] || sim.terr[k] >= 4 || (sim.nodeAt && sim.nodeAt[k])));
         diamond(x, y, 1, -.03); ctx.fillStyle = bad ? 'rgba(232,52,34,.55)' : ok ? 'rgba(126,214,84,.38)' : 'rgba(232,92,54,.3)'; ctx.fill(); ctx.strokeStyle = ok ? 'rgba(214,255,180,.6)' : 'rgba(255,170,140,.6)'; ctx.lineWidth = .8; ctx.stroke();
       }
-      const s = bSprite(m.t, 0, 1, 1, 1, B.wall || m.t === 'gate' ? wallBits(t.x, t.y, 0, set) : 0);
-      ctx.globalAlpha = .6; ctx.drawImage(tinted(s.c, ok ? '#7ede58' : '#f0402a'), isoX(t.x, t.y) - s.ax, isoY(t.x, t.y) - s.ay, s.w, s.h); if (m.t === 'mill') sails(isoX(t.x, t.y), isoY(t.x, t.y), 0, .6); ctx.globalAlpha = 1;
+      const X = isoX(t.x, t.y), Y = isoY(t.x, t.y), s = bSprite(m.t, ME, 1, sim.nid, 1, B.wall || m.t === 'gate' ? wallBits(t.x, t.y, ME, set) : 0);
+      if (m.flip) mirror(X);
+      ctx.globalAlpha = .6; ctx.drawImage(tinted(s.c, ok ? '#7ede58' : '#f0402a'), X - s.ax, Y - s.ay, s.w, s.h); if (m.t === 'mill') sails(X, Y, ME, .6); ctx.globalAlpha = 1;
+      if (m.flip) ctx.restore();
     });
     if (B.shore && shoreHint(m.t, B, at)) return;
     if (sim.peace && root.PEACE && (B.charm || m.t === 'house')) charmHint(m.t, B, at);
@@ -1110,7 +1125,7 @@
       const path = linePath(drag.wall, at).filter(t => sim.canPlace(ME, m.t, t.x, t.y));
       for (const t of path) { const r = cmd({ c: 'build', ids: who, t: m.t, x: t.x, y: t.y, q }); if (typeof r === 'string') { err = r; break; } any = true; q = true; }
       if (!path.length) cmd({ c: 'build', ids: who, t: m.t, x: at.x, y: at.y, q });
-    } else any = typeof cmd({ c: 'build', ids: who, t: m.t, x: at.x, y: at.y, q }) !== 'string';
+    } else any = typeof cmd({ c: 'build', ids: who, t: m.t, x: at.x, y: at.y, q, flip: !!m.flip }) !== 'string';
     drag = null; if (any) { snd('place'); if (!shift) setMode(null); }
   }
 
